@@ -119,9 +119,10 @@ async function researchWeb() {
     const data = await response.json();
 
     if (!response.ok) {
+      const providerStatus = Number.isInteger(data.provider_status) ? " (Tavily HTTP " + data.provider_status + ")" : "";
       const message = data.research_status === "not_configured"
         ? "Web araştırması henüz etkinleştirilmedi. Tavily anahtarı sunucuya güvenli biçimde eklenmiş olsa da araştırma kodu henüz canlı sürüme alınmadı."
-        : (data.error || "Araştırma isteği başarısız oldu.");
+        : (data.error || "Araştırma isteği başarısız oldu.") + providerStatus;
       addMessageToChat("assistant", message);
       return;
     }
