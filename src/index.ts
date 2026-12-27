@@ -426,8 +426,9 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const searchQueries = currentPolicyQuestion
       ? [
           query,
-          `Türkiye yapay zekâ ulusal strateji eylem planı ${currentYear} ${currentYear + 4} güncel resmî belge site:sanayi.gov.tr OR site:dijital.gov.tr OR site:tubitak.gov.tr`,
-          `yapay zekâ strateji eylem planı genelge ${currentYear} site:resmigazete.gov.tr`,
+          `Türkiye yapay zekâ ulusal strateji eylem planı ${currentYear} ${currentYear + 4} güncel resmî belge site:sanayi.gov.tr OR site:sp.gov.tr OR site:dijital.gov.tr OR site:tubitak.gov.tr`,
+          `Türkiye Yapay Zekâ Eylem Planı 2026-2030 resmî PDF site:sanayi.gov.tr/yapayzekaeylemplani OR site:sp.gov.tr/temel-politika-belgeleri`,
+          `yapay zekâ strateji eylem planı genelge ${currentYear} site:resmigazete.gov.tr OR site:mevzuat.gov.tr`,
         ]
       : [query];
 
@@ -445,7 +446,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           max_results: currentPolicyQuestion ? 5 : 8,
           include_answer: false,
           include_published_date: true,
-          include_domains: ["gov.tr", "resmigazete.gov.tr", "meb.gov.tr", "sanayi.gov.tr", "tubitak.gov.tr", "dijital.gov.tr"],
+          include_domains: ["gov.tr", "resmigazete.gov.tr", "meb.gov.tr", "sanayi.gov.tr", "sp.gov.tr", "mevzuat.gov.tr", "tubitak.gov.tr", "dijital.gov.tr"],
           include_domains_mode: "prefer",
         }),
       })
