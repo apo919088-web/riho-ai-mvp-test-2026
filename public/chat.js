@@ -202,7 +202,9 @@ async function researchWeb() {
 function isPdfSource(source) {
   try {
     const url = new URL(source.url);
-    return /\.pdf$/i.test(url.pathname) || /pdf/i.test(source.title || "");
+    const host = url.hostname.toLowerCase();
+    const officialHost = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+    return url.protocol === "https:" && officialHost && (/\.pdf$/i.test(url.pathname) || /pdf/i.test(source.title || ""));
   } catch {
     return false;
   }
