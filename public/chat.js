@@ -59,6 +59,25 @@ function renderChatHistory() {
   }
 }
 
+/**
+ * Keep the full conversation in local storage, but send only a bounded recent
+ * context to the API so long-running chats cannot exceed the Worker body limit.
+ */
+function buildRequestMessages(messages, maxBytes = 48_000) {
+  const selected = [];
+  let usedBytes = new TextEncoder().encode('{"messages":[]}').byteLength;
+
+  for (let index = messages.length - 1; index >= 0 && selected.length < 40; index--) {
+    const message = messages[index];
+    const entryBytes = new TextEncoder().encode(JSON.stringify(message)).byteLength + 1;
+    if (usedBytes + entryBytes > maxBytes) break;
+    selected.unshift(message);
+    usedBytes += entryBytes;
+  }
+
+  return selected;
+}
+
 userInput.addEventListener("input", function () {
   this.style.height = "auto";
   this.style.height = this.scrollHeight + "px";
@@ -95,7 +114,7 @@ async function researchWeb() {
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: researchMessages }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000) }),
     });
     const data = await response.json();
 
@@ -193,7 +212,7 @@ async function sendMessage() {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: chatHistory }),
+      body: JSON.stringify({ messages: buildRequestMessages(chatHistory) }),
     });
 
     if (!response.ok) {
