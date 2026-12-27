@@ -1,230 +1,210 @@
 /**
- * LLM Chat App Frontend
- *
- * Handles the chat UI interactions and communication with the backend API.
+ * RIHO AI chat frontend.
+ * Persists completed conversation messages locally and renders all message
+ * content as text (never as HTML).
  */
 
-// DOM elements
 const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
 const sendButton = document.getElementById("send-button");
 const typingIndicator = document.getElementById("typing-indicator");
 
-// Chat state
-let chatHistory = [
-	{
-		role: "assistant",
-		content:
-			"Hello! I'm an LLM chat app powered by Cloudflare Workers AI. How can I help you today?",
-	},
+const STORAGE_KEY = "riho-ai-chat-history-v1";
+const DEFAULT_HISTORY = [
+  {
+    role: "assistant",
+    content: "Merhaba! Ben RIHO AI. Sana nasıl yardımcı olabilirim?",
+  },
 ];
+
+let chatHistory = loadChatHistory();
 let isProcessing = false;
 
-// Auto-resize textarea as user types
+function loadChatHistory() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return [...DEFAULT_HISTORY];
+    const parsed = JSON.parse(saved);
+    if (
+      !Array.isArray(parsed) ||
+      !parsed.every(
+        (item) =>
+          item &&
+          ["user", "assistant"].includes(item.role) &&
+          typeof item.content === "string",
+      )
+    ) {
+      return [...DEFAULT_HISTORY];
+    }
+    return parsed.length ? parsed.slice(-100) : [...DEFAULT_HISTORY];
+  } catch (error) {
+    console.warn("Could not load saved chat history:", error);
+    return [...DEFAULT_HISTORY];
+  }
+}
+
+function saveChatHistory() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory.slice(-100)));
+  } catch (error) {
+    console.warn("Could not save chat history:", error);
+  }
+}
+
+function renderChatHistory() {
+  chatMessages.replaceChildren();
+  for (const message of chatHistory) {
+    addMessageToChat(message.role, message.content);
+  }
+}
+
 userInput.addEventListener("input", function () {
-	this.style.height = "auto";
-	this.style.height = this.scrollHeight + "px";
+  this.style.height = "auto";
+  this.style.height = this.scrollHeight + "px";
 });
 
-// Send message on Enter (without Shift)
-userInput.addEventListener("keydown", function (e) {
-	if (e.key === "Enter" && !e.shiftKey) {
-		e.preventDefault();
-		sendMessage();
-	}
+userInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
 });
 
-// Send button click handler
 sendButton.addEventListener("click", sendMessage);
 
-/**
- * Sends a message to the chat API and processes the response
- */
+renderChatHistory();
+
 async function sendMessage() {
-	const message = userInput.value.trim();
+  const message = userInput.value.trim();
+  if (!message || isProcessing) return;
 
-	// Don't send empty messages
-	if (message === "" || isProcessing) return;
+  isProcessing = true;
+  userInput.disabled = true;
+  sendButton.disabled = true;
 
-	// Disable input while processing
-	isProcessing = true;
-	userInput.disabled = true;
-	sendButton.disabled = true;
+  chatHistory.push({ role: "user", content: message });
+  chatHistory = chatHistory.slice(-100);
+  saveChatHistory();
+  addMessageToChat("user", message);
 
-	// Add user message to chat
-	addMessageToChat("user", message);
+  userInput.value = "";
+  userInput.style.height = "auto";
+  typingIndicator.classList.add("visible");
 
-	// Clear input
-	userInput.value = "";
-	userInput.style.height = "auto";
+  const assistantMessageEl = document.createElement("div");
+  assistantMessageEl.className = "message assistant-message";
+  const assistantTextEl = document.createElement("p");
+  assistantMessageEl.appendChild(assistantTextEl);
+  chatMessages.appendChild(assistantMessageEl);
 
-	// Show typing indicator
-	typingIndicator.classList.add("visible");
+  let responseText = "";
 
-	// Add message to history
-	chatHistory.push({ role: "user", content: message });
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: chatHistory }),
+    });
 
-	try {
-		// Create new assistant response element
-		const assistantMessageEl = document.createElement("div");
-		assistantMessageEl.className = "message assistant-message";
-		assistantMessageEl.innerHTML = "<p></p>";
-		chatMessages.appendChild(assistantMessageEl);
-		const assistantTextEl = assistantMessageEl.querySelector("p");
+    if (!response.ok) {
+      throw new Error("Chat request failed with status " + response.status);
+    }
+    if (!response.body) throw new Error("Response body is unavailable");
 
-		// Scroll to bottom
-		chatMessages.scrollTop = chatMessages.scrollHeight;
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let finished = false;
 
-		// Send request to API
-		const response = await fetch("/api/chat", {
-			method: "POST",
-			headers: {
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify({
-				messages: chatHistory,
-			}),
-		});
+    while (!finished) {
+      const { done, value } = await reader.read();
+      if (done) {
+        buffer += decoder.decode();
+        finished = true;
+      } else {
+        buffer += decoder.decode(value, { stream: true });
+      }
 
-		// Handle errors
-		if (!response.ok) {
-			throw new Error("Failed to get response");
-		}
-		if (!response.body) {
-			throw new Error("Response body is null");
-		}
+      const parsed = consumeSseEvents(buffer, finished);
+      buffer = parsed.buffer;
 
-		// Process streaming response
-		const reader = response.body.getReader();
-		const decoder = new TextDecoder();
-		let responseText = "";
-		let buffer = "";
-		const flushAssistantText = () => {
-			assistantTextEl.textContent = responseText;
-			chatMessages.scrollTop = chatMessages.scrollHeight;
-		};
+      for (const data of parsed.events) {
+        if (data === "[DONE]") {
+          finished = true;
+          break;
+        }
 
-		let sawDone = false;
-		while (true) {
-			const { done, value } = await reader.read();
+        try {
+          const jsonData = JSON.parse(data);
+          let chunk = "";
+          if (typeof jsonData.response === "string") {
+            chunk = jsonData.response;
+          } else if (typeof jsonData.choices?.[0]?.delta?.content === "string") {
+            chunk = jsonData.choices[0].delta.content;
+          }
 
-			if (done) {
-				// Process any remaining complete events in buffer
-				const parsed = consumeSseEvents(buffer + "\n\n");
-				for (const data of parsed.events) {
-					if (data === "[DONE]") {
-						break;
-					}
-					try {
-						const jsonData = JSON.parse(data);
-						// Handle both Workers AI format (response) and OpenAI format (choices[0].delta.content)
-						let content = "";
-						if (
-							typeof jsonData.response === "string" &&
-							jsonData.response.length > 0
-						) {
-							content = jsonData.response;
-						} else if (jsonData.choices?.[0]?.delta?.content) {
-							content = jsonData.choices[0].delta.content;
-						}
-						if (content) {
-							responseText += content;
-							flushAssistantText();
-						}
-					} catch (e) {
-						console.error("Error parsing SSE data as JSON:", e, data);
-					}
-				}
-				break;
-			}
+          if (chunk) {
+            responseText += chunk;
+            assistantTextEl.textContent = responseText;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+          }
+        } catch (error) {
+          console.warn("Skipping an unreadable streaming event:", error);
+        }
+      }
+    }
 
-			// Decode chunk
-			buffer += decoder.decode(value, { stream: true });
-			const parsed = consumeSseEvents(buffer);
-			buffer = parsed.buffer;
-			for (const data of parsed.events) {
-				if (data === "[DONE]") {
-					sawDone = true;
-					buffer = "";
-					break;
-				}
-				try {
-					const jsonData = JSON.parse(data);
-					// Handle both Workers AI format (response) and OpenAI format (choices[0].delta.content)
-					let content = "";
-					if (
-						typeof jsonData.response === "string" &&
-						jsonData.response.length > 0
-					) {
-						content = jsonData.response;
-					} else if (jsonData.choices?.[0]?.delta?.content) {
-						content = jsonData.choices[0].delta.content;
-					}
-					if (content) {
-						responseText += content;
-						flushAssistantText();
-					}
-				} catch (e) {
-					console.error("Error parsing SSE data as JSON:", e, data);
-				}
-			}
-			if (sawDone) {
-				break;
-			}
-		}
-
-		// Add completed response to chat history
-		if (responseText.length > 0) {
-			chatHistory.push({ role: "assistant", content: responseText });
-		}
-	} catch (error) {
-		console.error("Error:", error);
-		addMessageToChat(
-			"assistant",
-			"Sorry, there was an error processing your request.",
-		);
-	} finally {
-		// Hide typing indicator
-		typingIndicator.classList.remove("visible");
-
-		// Re-enable input
-		isProcessing = false;
-		userInput.disabled = false;
-		sendButton.disabled = false;
-		userInput.focus();
-	}
+    if (responseText) {
+      chatHistory.push({ role: "assistant", content: responseText });
+      chatHistory = chatHistory.slice(-100);
+      saveChatHistory();
+    } else {
+      assistantTextEl.textContent = "Yanıt alınamadı. Lütfen tekrar dene.";
+    }
+  } catch (error) {
+    console.error("RIHO AI chat error:", error);
+    assistantTextEl.textContent =
+      "Bağlantıda bir sorun oluştu. Lütfen tekrar dene.";
+  } finally {
+    typingIndicator.classList.remove("visible");
+    isProcessing = false;
+    userInput.disabled = false;
+    sendButton.disabled = false;
+    userInput.focus();
+  }
 }
 
-/**
- * Helper function to add message to chat
- */
 function addMessageToChat(role, content) {
-	const messageEl = document.createElement("div");
-	messageEl.className = `message ${role}-message`;
-	messageEl.innerHTML = `<p>${content}</p>`;
-	chatMessages.appendChild(messageEl);
-
-	// Scroll to bottom
-	chatMessages.scrollTop = chatMessages.scrollHeight;
+  const messageEl = document.createElement("div");
+  messageEl.className = "message " + role + "-message";
+  const paragraph = document.createElement("p");
+  paragraph.textContent = content;
+  messageEl.appendChild(paragraph);
+  chatMessages.appendChild(messageEl);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-function consumeSseEvents(buffer) {
-	let normalized = buffer.replace(/\r/g, "");
-	const events = [];
-	let eventEndIndex;
-	while ((eventEndIndex = normalized.indexOf("\n\n")) !== -1) {
-		const rawEvent = normalized.slice(0, eventEndIndex);
-		normalized = normalized.slice(eventEndIndex + 2);
+function consumeSseEvents(buffer, flush = false) {
+  const normalized = buffer.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const blocks = normalized.split("\n\n");
+  const remainder = flush ? "" : blocks.pop();
+  const events = [];
 
-		const lines = rawEvent.split("\n");
-		const dataLines = [];
-		for (const line of lines) {
-			if (line.startsWith("data:")) {
-				dataLines.push(line.slice("data:".length).trimStart());
-			}
-		}
-		if (dataLines.length === 0) continue;
-		events.push(dataLines.join("\n"));
-	}
-	return { events, buffer: normalized };
+  for (const block of blocks) {
+    const dataLines = block
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).replace(/^ /, ""));
+    if (dataLines.length) events.push(dataLines.join("\n"));
+  }
+
+  if (flush && blocks.length === 0 && normalized.trim()) {
+    const dataLines = normalized
+      .split("\n")
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).replace(/^ /, ""));
+    if (dataLines.length) events.push(dataLines.join("\n"));
+  }
+
+  return { events, buffer: remainder };
 }
