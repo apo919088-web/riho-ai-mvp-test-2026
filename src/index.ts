@@ -24,6 +24,8 @@ export default {
       if (request.method !== "POST") {
         return new Response("Method not allowed", { status: 405, headers: { Allow: "POST" } });
       }
+      const limited = await enforceRateLimit(request, env.CHAT_RATE_LIMITER);
+      if (limited) return limited;
       return handleChatRequest(request, env);
     }
 
@@ -31,12 +33,40 @@ export default {
       if (request.method !== "POST") {
         return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
       }
+      const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
+      if (limited) return limited;
       return handleResearchRequest(request, env);
     }
 
     return new Response("Not found", { status: 404 });
   },
 } satisfies ExportedHandler<Env>;
+
+
+/**
+ * Cloudflare's built-in limiter is approximate and scoped per edge location.
+ * IP is the available anonymous-user key until RIHO accounts/authentication exist.
+ */
+async function enforceRateLimit(
+  request: Request,
+  limiter: { limit: (options: { key: string }) => Promise<{ success: boolean }> },
+): Promise<Response | null> {
+  try {
+    const key = request.headers.get("cf-connecting-ip") || "unknown";
+    const result = await limiter.limit({ key });
+    if (!result.success) {
+      return jsonResponse(
+        { error: "Too many requests. Please try again shortly." },
+        429,
+        { "retry-after": "60" },
+      );
+    }
+    return null;
+  } catch (error) {
+    console.error("Rate limiter unavailable:", error);
+    return jsonResponse({ error: "Service temporarily unavailable" }, 503);
+  }
+}
 
 async function readJsonBody(request: Request): Promise<unknown> {
   const declaredLength = Number(request.headers.get("content-length") || 0);
@@ -51,7 +81,11 @@ async function readJsonBody(request: Request): Promise<unknown> {
 
 async function handleChatRequest(request: Request, env: Env): Promise<Response> {
   try {
-    const body = await readJsonBody(request) as { messages?: unknown };
+    const parsed = await readJsonBody(request);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ error: "Invalid request body" }, 400);
+    }
+    const body = parsed as { messages?: unknown };
     if (!Array.isArray(body.messages)) {
       return jsonResponse({ error: "messages must be an array" }, 400);
     }
@@ -113,7 +147,11 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
   }
 
   try {
-    const body = await readJsonBody(request) as { query?: unknown; messages?: unknown };
+    const parsed = await readJsonBody(request);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ error: "Invalid request body" }, 400);
+    }
+    const body = parsed as { query?: unknown; messages?: unknown };
     if (typeof body.query !== "string" || !body.query.trim() || body.query.length > 500) {
       return jsonResponse({ error: "query must be 1–500 characters" }, 400);
     }
