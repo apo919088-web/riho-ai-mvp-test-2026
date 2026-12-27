@@ -10,53 +10,151 @@ const sendButton = document.getElementById("send-button");
 const researchButton = document.getElementById("research-button");
 const typingIndicator = document.getElementById("typing-indicator");
 
-const STORAGE_KEY = "riho-ai-chat-history-v1";
-const DEFAULT_HISTORY = [
-  {
-    role: "assistant",
-    content: "Merhaba! Ben RIHO AI. Sana nasıl yardımcı olabilirim?",
-  },
-];
+const STORAGE_KEY = "riho-ai-conversations-v1";
+const LEGACY_STORAGE_KEY = "riho-ai-chat-history-v1";
+const WELCOME_MESSAGE = {
+  role: "assistant",
+  content: "Merhaba! Ben RIHO AI. Sana nasıl yardımcı olabilirim?",
+};
 
-let chatHistory = loadChatHistory();
+let conversations = [];
+let currentConversationId = "";
+let chatHistory = [];
 let isProcessing = false;
 
-function loadChatHistory() {
+function createConversationRecord(messages = [WELCOME_MESSAGE]) {
+  return {
+    id: createConversationId(),
+    title: "Yeni sohbet",
+    messages: messages.slice(-100),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+}
+
+function createConversationId() {
+  return "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
+}
+
+function validMessages(messages) {
+  return Array.isArray(messages) && messages.length > 0 &&
+    messages.every((item) => item && ["user", "assistant"].includes(item.role) &&
+      typeof item.content === "string");
+}
+
+function loadConversations() {
   try {
     const saved = localStorage.getItem(STORAGE_KEY);
-    if (!saved) return [...DEFAULT_HISTORY];
-    const parsed = JSON.parse(saved);
-    if (
-      !Array.isArray(parsed) ||
-      !parsed.every(
-        (item) =>
-          item &&
-          ["user", "assistant"].includes(item.role) &&
-          typeof item.content === "string",
-      )
-    ) {
-      return [...DEFAULT_HISTORY];
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && Array.isArray(parsed.conversations)) {
+        conversations = parsed.conversations
+          .filter((item) => item && typeof item.id === "string" && validMessages(item.messages))
+          .slice(0, 50);
+        currentConversationId = conversations.some((item) => item.id === parsed.currentId)
+          ? parsed.currentId
+          : conversations[0]?.id || "";
+      }
+    } else {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        const messages = JSON.parse(legacy);
+        if (validMessages(messages)) conversations = [createConversationRecord(messages)];
+      }
     }
-    return parsed.length ? parsed.slice(-100) : [...DEFAULT_HISTORY];
   } catch (error) {
-    console.warn("Could not load saved chat history:", error);
-    return [...DEFAULT_HISTORY];
+    console.warn("Could not load saved conversations:", error);
+  }
+
+  if (!conversations.length) conversations = [createConversationRecord()];
+  if (!currentConversationId || !conversations.some((item) => item.id === currentConversationId)) {
+    currentConversationId = conversations[0].id;
+  }
+  const active = conversations.find((item) => item.id === currentConversationId);
+  chatHistory = active ? active.messages.slice(-100) : [WELCOME_MESSAGE];
+  persistConversations();
+}
+
+function persistConversations() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      currentId: currentConversationId,
+      conversations: conversations.slice(0, 50),
+    }));
+  } catch (error) {
+    console.warn("Could not save conversations:", error);
   }
 }
 
 function saveChatHistory() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(chatHistory.slice(-100)));
-  } catch (error) {
-    console.warn("Could not save chat history:", error);
+  const active = conversations.find((item) => item.id === currentConversationId);
+  if (!active) return;
+  active.messages = chatHistory.slice(-100);
+  active.updatedAt = Date.now();
+  const firstUserMessage = chatHistory.find((item) => item.role === "user");
+  active.title = firstUserMessage
+    ? firstUserMessage.content.trim().slice(0, 42) || "Yeni sohbet"
+    : "Yeni sohbet";
+  conversations.sort((a, b) => b.updatedAt - a.updatedAt);
+  persistConversations();
+  renderConversationOptions();
+}
+
+function renderConversationOptions() {
+  const selector = document.getElementById("conversation-select");
+  if (!selector) return;
+  selector.replaceChildren();
+  for (const conversation of conversations) {
+    const option = document.createElement("option");
+    option.value = conversation.id;
+    option.textContent = conversation.title;
+    selector.appendChild(option);
   }
+  selector.value = currentConversationId;
 }
 
 function renderChatHistory() {
   chatMessages.replaceChildren();
-  for (const message of chatHistory) {
-    addMessageToChat(message.role, message.content);
+  for (const message of chatHistory) addMessageToChat(message.role, message.content);
+  renderConversationOptions();
+}
+
+function startNewConversation() {
+  if (isProcessing) return;
+  const conversation = createConversationRecord();
+  conversations.unshift(conversation);
+  currentConversationId = conversation.id;
+  chatHistory = conversation.messages.slice();
+  persistConversations();
+  renderChatHistory();
+  userInput.value = "";
+  userInput.focus();
+}
+
+function switchConversation(conversationId) {
+  if (isProcessing || !conversations.some((item) => item.id === conversationId)) return;
+  currentConversationId = conversationId;
+  const active = conversations.find((item) => item.id === currentConversationId);
+  chatHistory = active.messages.slice(-100);
+  persistConversations();
+  renderChatHistory();
+}
+
+function deleteCurrentConversation() {
+  if (isProcessing) return;
+  if (conversations.length === 1) {
+    chatHistory = [WELCOME_MESSAGE];
+    const only = conversations[0];
+    only.title = "Yeni sohbet";
+    only.messages = chatHistory.slice();
+    only.updatedAt = Date.now();
+  } else {
+    conversations = conversations.filter((item) => item.id !== currentConversationId);
+    currentConversationId = conversations[0].id;
+    chatHistory = conversations[0].messages.slice(-100);
   }
+  persistConversations();
+  renderChatHistory();
 }
 
 /**
@@ -93,7 +191,14 @@ userInput.addEventListener("keydown", function (event) {
 sendButton.addEventListener("click", sendMessage);
 researchButton.addEventListener("click", researchWeb);
 
+loadConversations();
 renderChatHistory();
+
+document.getElementById("new-chat-button").addEventListener("click", startNewConversation);
+document.getElementById("conversation-select").addEventListener("change", (event) => {
+  switchConversation(event.target.value);
+});
+document.getElementById("delete-chat-button").addEventListener("click", deleteCurrentConversation);
 
 async function researchWeb() {
   const query = userInput.value.trim();
