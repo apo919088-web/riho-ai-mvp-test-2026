@@ -205,6 +205,24 @@ async function handleDiscoverOfficialPdfs(request: Request): Promise<Response> {
     if (new TextEncoder().encode(html).byteLength > 2_000_000) return jsonResponse({ error: "Official page exceeds the 2 MB reading limit" }, 413);
 
     const found = new Map<string, { title: string; url: string }>();
+
+    // The Ministry publishes this plan at a stable, known PDF path. Prefer this
+    // exact document over unrelated PDFs linked from pages that merely mention AI.
+    if (
+      page.hostname.toLowerCase() === "www.sanayi.gov.tr" &&
+      page.pathname.replace(/\\/+$/, "") === "/yapayzekaeylemplani"
+    ) {
+      const officialPlanPdf = new URL("/yapayzekaeylemplani/pdf/merge.pdf", page.origin).toString();
+      return jsonResponse({
+        status: "found",
+        page_url: page.toString(),
+        documents: [{
+          title: "Türkiye Yapay Zekâ Eylem Planı (2026-2030) — Sanayi ve Teknoloji Bakanlığı",
+          url: officialPlanPdf,
+        }],
+        message: "Bakanlığın bu plan için yayımladığı doğrudan PDF adresi bulundu. PDF'nin indirilebilirliği ve okunabilirliği ayrıca kontrol edilir.",
+      });
+    }
     const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
     let match: RegExpExecArray | null;
     while ((match = anchorPattern.exec(html)) !== null) {
