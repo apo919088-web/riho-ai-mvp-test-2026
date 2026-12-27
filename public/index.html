@@ -76,7 +76,12 @@
         color: white; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
         box-shadow: 0 5px 18px rgba(15, 126, 216, .2);
       }
-      #send-button:disabled, #research-button:disabled { opacity: .55; cursor: not-allowed; }\n      #research-button { min-height: 46px; padding: 0 13px; border: 1px solid rgba(76, 190, 255, .38); border-radius: 13px; background: rgba(15, 74, 116, .55); color: #a9e2ff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }\n      .source-list { margin: 10px 0 0; padding-left: 18px; }\n      .source-list li { margin: 8px 0; }\n      .source-list a { color: #79caff; overflow-wrap: anywhere; }\n      .source-note { color: #91a9c2; font-size: 12px; margin-top: 8px !important; }
+      #send-button:disabled, #research-button:disabled { opacity: .55; cursor: not-allowed; }
+      #research-button { min-height: 46px; padding: 0 13px; border: 1px solid rgba(76, 190, 255, .38); border-radius: 13px; background: rgba(15, 74, 116, .55); color: #a9e2ff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+      .source-list { margin: 10px 0 0; padding-left: 18px; }
+      .source-list li { margin: 8px 0; }
+      .source-list a { color: #79caff; overflow-wrap: anywhere; }
+      .source-note { color: #91a9c2; font-size: 12px; margin-top: 8px !important; }
       footer { padding: 15px 8px 0; text-align: center; color: #718aa3; font-size: 11px; letter-spacing: .04em; }
       @media (max-width: 480px) {
         body { padding: 12px 10px max(14px, env(safe-area-inset-bottom)); }
@@ -110,7 +115,8 @@
         <div class="typing-indicator" id="typing-indicator">RIHO AI düşünüyor…</div>
         <div class="message-input">
           <textarea id="user-input" placeholder="Mesajını buraya yaz…" rows="1" autofocus aria-label="Mesajın"></textarea>
-          <button id="research-button" type="button" aria-label="Web’de araştır">Araştır</button>\n          <button id="send-button" type="button">Gönder</button>
+          <button id="research-button" type="button" aria-label="Web’de araştır">Araştır</button>
+          <button id="send-button" type="button">Gönder</button>
         </div>
       </section>
       <footer>RIHO AI · CONNECT • THINK • CREATE</footer>
