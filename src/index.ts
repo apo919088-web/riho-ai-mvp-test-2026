@@ -194,7 +194,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     if (!tavilyResponse.ok) {
       console.error("Tavily request failed with status:", tavilyResponse.status);
-      return jsonResponse({ error: "Research provider request failed" }, 502);
+      return jsonResponse({ error: "Research provider request failed", provider_status: tavilyResponse.status }, 502);
     }
 
     const data = await tavilyResponse.json() as {
