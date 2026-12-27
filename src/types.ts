@@ -16,6 +16,9 @@ export interface Env {
 
   /** Optional server-side Cloudflare secret; never expose to browser code. */
   TAVILY_API_KEY?: string;
+
+  /** Optional Preview-only Tavily secret; never expose to browser code. */
+  TAVILY_API_KEY_PREVIEW?: string;
 }
 
 export interface ChatMessage {

@@ -205,6 +205,24 @@ async function handleDiscoverOfficialPdfs(request: Request): Promise<Response> {
     if (new TextEncoder().encode(html).byteLength > 2_000_000) return jsonResponse({ error: "Official page exceeds the 2 MB reading limit" }, 413);
 
     const found = new Map<string, { title: string; url: string }>();
+
+    // The Ministry publishes this plan at a stable, known PDF path. Prefer this
+    // exact document over unrelated PDFs linked from pages that merely mention AI.
+    if (
+      page.hostname.toLowerCase() === "www.sanayi.gov.tr" &&
+      page.pathname.replace(/\/+$/, "") === "/yapayzekaeylemplani"
+    ) {
+      const officialPlanPdf = new URL("/yapayzekaeylemplani/pdf/merge.pdf", page.origin).toString();
+      return jsonResponse({
+        status: "found",
+        page_url: page.toString(),
+        documents: [{
+          title: "Türkiye Yapay Zekâ Eylem Planı (2026-2030) — Sanayi ve Teknoloji Bakanlığı",
+          url: officialPlanPdf,
+        }],
+        message: "Bakanlığın bu plan için yayımladığı doğrudan PDF adresi bulundu. PDF'nin indirilebilirliği ve okunabilirliği ayrıca kontrol edilir.",
+      });
+    }
     const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
     let match: RegExpExecArray | null;
     while ((match = anchorPattern.exec(html)) !== null) {
@@ -262,15 +280,26 @@ async function handlePdfProxy(request: Request): Promise<Response> {
     return jsonResponse({ error: "Only official HTTPS .gov.tr PDF sources are supported" }, 403);
   }
 
+  // Accept a single byte range only. PDF.js uses these requests to read large
+  // documents in chunks without buffering the complete PDF in Worker memory.
+  const range = request.headers.get("range");
+  if (range && !/^bytes=\d*-\d*$/.test(range)) {
+    return jsonResponse({ error: "Only a single PDF byte range is supported" }, 416);
+  }
+
   try {
     let upstream: Response | null = null;
     for (let hop = 0; hop <= 3; hop++) {
       if (!isAllowedUrl(target)) {
         return jsonResponse({ error: "PDF redirect left the official government domain" }, 403);
       }
+      const headers = new Headers({
+        accept: "application/pdf,application/octet-stream;q=0.9,*/*;q=0.1",
+      });
+      if (range) headers.set("range", range);
       upstream = await fetch(target.toString(), {
         redirect: "manual",
-        headers: { accept: "application/pdf,application/octet-stream;q=0.9,*/*;q=0.1" },
+        headers,
       });
       if (![301, 302, 303, 307, 308].includes(upstream.status)) break;
       const location = upstream.headers.get("location");
@@ -283,45 +312,38 @@ async function handlePdfProxy(request: Request): Promise<Response> {
     if (!upstream || !upstream.ok || !upstream.body) {
       return jsonResponse({ error: "Official PDF could not be downloaded", upstream_status: upstream?.status || 502 }, 502);
     }
-    const declaredLength = Number(upstream.headers.get("content-length") || 0);
-    const maxBytes = 8 * 1024 * 1024;
-    if (declaredLength > maxBytes) {
-      return jsonResponse({ error: "PDF is larger than the 8 MB reading limit" }, 413);
+
+    // A server that ignores Range must not send a full large document in
+    // response to a PDF.js chunk request.
+    if (range && upstream.status !== 206) {
+      return jsonResponse({ error: "Official PDF source does not support byte-range reading", upstream_status: upstream.status }, 502);
+    }
+    if (!range && upstream.status !== 200 && upstream.status !== 206) {
+      return jsonResponse({ error: "Unexpected response from official PDF source", upstream_status: upstream.status }, 502);
     }
 
-    const reader = upstream.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > maxBytes) {
-        await reader.cancel();
-        return jsonResponse({ error: "PDF is larger than the 8 MB reading limit" }, 413);
-      }
-      chunks.push(value);
+    const contentType = (upstream.headers.get("content-type") || "").toLowerCase();
+    if (contentType && !contentType.includes("pdf") && !contentType.includes("octet-stream")) {
+      return jsonResponse({ error: "The official source did not return a PDF response" }, 415);
     }
 
-    const bytes = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-    const signature = new TextDecoder().decode(bytes.subarray(0, 5));
-    if (signature !== "%PDF-") {
-      return jsonResponse({ error: "The official source did not return a valid PDF file" }, 415);
+    // Stream the upstream body directly. Do not collect chunks or create a
+    // second in-memory copy of the PDF; PDF.js requests only the pages it needs.
+    const responseHeaders = new Headers({
+      "content-type": "application/pdf",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-disposition": "inline; filename=official-document.pdf",
+      "accept-ranges": upstream.headers.get("accept-ranges") || "bytes",
+    });
+    for (const name of ["content-length", "content-range"]) {
+      const value = upstream.headers.get(name);
+      if (value) responseHeaders.set(name, value);
     }
 
-    return new Response(bytes, {
-      headers: {
-        "content-type": "application/pdf",
-        "content-length": String(bytes.byteLength),
-        "cache-control": "no-store",
-        "x-content-type-options": "nosniff",
-        "content-disposition": "inline; filename=official-document.pdf",
-      },
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: responseHeaders,
     });
   } catch (error) {
     console.error("Official PDF fetch failed:", error);
@@ -448,7 +470,9 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
 }
 
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
-  if (!env.TAVILY_API_KEY) {
+  // Preview can use its own uniquely named secret; Production keeps using TAVILY_API_KEY.
+  const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
+  if (!tavilyApiKey) {
     return jsonResponse({
       error: "Web research is not configured yet",
       research_status: "not_configured",
@@ -512,7 +536,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           "accept": "application/json",
         },
         body: JSON.stringify({
-          api_key: env.TAVILY_API_KEY,
+          api_key: tavilyApiKey,
           query: searchQuery,
           search_depth: "basic",
           max_results: currentPolicyQuestion ? 5 : 8,
