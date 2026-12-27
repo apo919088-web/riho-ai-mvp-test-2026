@@ -235,7 +235,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     return jsonResponse({
       research_status: "retrieved_not_verified",
-      response: typeof aiResult.response === "string" ? aiResult.response : "",
+      response: typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "",
       message: "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       sources,
     });
