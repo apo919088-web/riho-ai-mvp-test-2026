@@ -1,23 +1,18 @@
 /**
- * Type definitions for the LLM chat application.
+ * Type definitions for RIHO AI.
  */
-
 export interface Env {
-	/**
-	 * Binding for the Workers AI API.
-	 */
-	AI: Ai;
+  /** Cloudflare Workers AI binding. */
+  AI: Ai;
 
-	/**
-	 * Binding for static assets.
-	 */
-	ASSETS: { fetch: (request: Request) => Promise<Response> };
+  /** Static asset binding. */
+  ASSETS: { fetch: (request: Request) => Promise<Response> };
+
+  /** Optional server-side Cloudflare secret; never expose to browser code. */
+  TAVILY_API_KEY?: string;
 }
 
-/**
- * Represents a chat message.
- */
 export interface ChatMessage {
-	role: "system" | "user" | "assistant";
-	content: string;
+  role: "system" | "user" | "assistant";
+  content: string;
 }
