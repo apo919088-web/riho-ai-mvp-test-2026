@@ -197,7 +197,17 @@ async function sendMessage() {
     });
 
     if (!response.ok) {
-      throw new Error("Chat request failed with status " + response.status);
+      let serverMessage = "";
+      try {
+        const errorBody = await response.clone().json();
+        if (typeof errorBody.error === "string") serverMessage = errorBody.error;
+      } catch {
+        // Keep the diagnostic limited to the HTTP status if the body is not JSON.
+      }
+      throw new Error(
+        "RIHO AI sunucu hatası (HTTP " + response.status + ")" +
+        (serverMessage ? ": " + serverMessage : "")
+      );
     }
     if (!response.body) throw new Error("Response body is unavailable");
 
@@ -254,7 +264,9 @@ async function sendMessage() {
   } catch (error) {
     console.error("RIHO AI chat error:", error);
     assistantTextEl.textContent =
-      "Bağlantıda bir sorun oluştu. Lütfen tekrar dene.";
+      error instanceof Error && error.message.startsWith("RIHO AI sunucu hatası")
+        ? error.message
+        : "Bağlantı kurulamadı. İnternet bağlantını kontrol edip tekrar dene.";
   } finally {
     typingIndicator.classList.remove("visible");
     isProcessing = false;
