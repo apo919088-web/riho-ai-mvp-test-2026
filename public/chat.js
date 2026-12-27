@@ -154,6 +154,14 @@ async function researchWeb() {
       link.rel = "noopener noreferrer";
       link.textContent = "[" + (index + 1) + "] " + (source.title || source.url);
       item.appendChild(link);
+      if (isPdfSource(source)) {
+        const readButton = document.createElement("button");
+        readButton.type = "button";
+        readButton.className = "pdf-read-button";
+        readButton.textContent = "PDF'yi oku ve sayfa numaralarıyla yanıtla";
+        readButton.addEventListener("click", () => readPdfSource(source, query, readButton));
+        item.appendChild(readButton);
+      }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
       sourceDate.textContent = source.published_date
@@ -186,6 +194,119 @@ async function researchWeb() {
     userInput.disabled = false;
     researchButton.disabled = false;
     sendButton.disabled = false;
+    userInput.focus();
+  }
+}
+
+
+function isPdfSource(source) {
+  try {
+    const url = new URL(source.url);
+    const host = url.hostname.toLowerCase();
+    const officialHost = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+    return url.protocol === "https:" && officialHost && (/\.pdf$/i.test(url.pathname) || /pdf/i.test(source.title || ""));
+  } catch {
+    return false;
+  }
+}
+
+async function readPdfSource(source, query, button) {
+  if (isProcessing) return;
+  if (!window.pdfjsLib) {
+    addMessageToChat("assistant", "PDF okuyucu yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.");
+    return;
+  }
+
+  isProcessing = true;
+  button.disabled = true;
+  const originalLabel = button.textContent;
+  button.textContent = "PDF indiriliyor ve okunuyor…";
+  userInput.disabled = true;
+  sendButton.disabled = true;
+  researchButton.disabled = true;
+  typingIndicator.classList.add("visible");
+
+  try {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+    const download = await fetch("/api/pdf?url=" + encodeURIComponent(source.url));
+    if (!download.ok) {
+      let detail = "PDF indirilemedi (HTTP " + download.status + ").";
+      try {
+        const errorData = await download.json();
+        if (errorData.error) detail = errorData.error;
+      } catch {}
+      throw new Error(detail);
+    }
+
+    const bytes = await download.arrayBuffer();
+    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    const pages = [];
+    let totalChars = 0;
+    const maxPages = Math.min(pdf.numPages, 40);
+
+    for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const pageText = content.items
+        .map((item) => item && typeof item.str === "string" ? item.str : "")
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (pageText) {
+        const remaining = 36_000 - totalChars;
+        if (remaining <= 0) break;
+        const clipped = pageText.slice(0, Math.min(4000, remaining));
+        pages.push({ pageNumber, text: clipped });
+        totalChars += clipped.length;
+      }
+      if (totalChars >= 36_000) break;
+      button.textContent = "PDF okunuyor… " + pageNumber + "/" + maxPages;
+    }
+
+    if (!pages.length) {
+      throw new Error("PDF'de seçilebilir metin bulunamadı. Belge taranmış görüntülerden oluşuyor olabilir; OCR henüz desteklenmiyor.");
+    }
+
+    button.textContent = "RIHO AI belgeyi inceliyor…";
+    const analysis = await fetch("/api/document", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        document_title: source.title || "Resmî PDF belgesi",
+        document_url: source.url,
+        total_pages: pdf.numPages,
+        pages,
+      }),
+    });
+    const result = await analysis.json();
+    if (!analysis.ok) throw new Error(result.error || "PDF analizi başarısız oldu.");
+
+    const answer = typeof result.response === "string" && result.response.trim()
+      ? result.response
+      : "PDF metni çıkarıldı ancak RIHO AI yanıt oluşturamadı.";
+    addMessageToChat("assistant", answer);
+    chatHistory.push({ role: "assistant", content: answer });
+    chatHistory = chatHistory.slice(-100);
+    saveChatHistory();
+
+    const note = result.document?.partial
+      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Yanıt yalnızca okunan sayfalara dayanır."
+      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. " + (result.message || "");
+    addMessageToChat("assistant", note);
+  } catch (error) {
+    console.error("RIHO AI PDF reading error:", error);
+    addMessageToChat("assistant", error instanceof Error ? error.message : "PDF okunurken bir hata oluştu.");
+  } finally {
+    button.disabled = false;
+    button.textContent = originalLabel;
+    typingIndicator.classList.remove("visible");
+    isProcessing = false;
+    userInput.disabled = false;
+    sendButton.disabled = false;
+    researchButton.disabled = false;
     userInput.focus();
   }
 }

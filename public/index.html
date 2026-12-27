@@ -81,6 +81,8 @@
       .source-list { margin: 10px 0 0; padding-left: 18px; }
       .source-list li { margin: 8px 0; }
       .source-list a { color: #79caff; overflow-wrap: anywhere; }
+      .pdf-read-button { margin: 5px 0 2px; padding: 7px 11px; border: 1px solid rgba(76, 190, 255, .4); border-radius: 9px; background: rgba(15, 74, 116, .5); color: #a9e2ff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+      .pdf-read-button:disabled { opacity: .55; cursor: wait; }
       .source-note { color: #91a9c2; font-size: 12px; margin-top: 8px !important; }
       footer { padding: 15px 8px 0; text-align: center; color: #718aa3; font-size: 11px; letter-spacing: .04em; }
       @media (max-width: 480px) {
@@ -121,6 +123,7 @@
       </section>
       <footer>RIHO AI · CONNECT • THINK • CREATE</footer>
     </main>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" referrerpolicy="no-referrer"></script>
     <script src="chat.js"></script>
   </body>
 </html>
