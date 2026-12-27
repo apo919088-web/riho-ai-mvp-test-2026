@@ -291,18 +291,15 @@ async function readPdfSource(source, query, button) {
     window.pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    const download = await fetch("/api/pdf?url=" + encodeURIComponent(source.url));
-    if (!download.ok) {
-      let detail = "PDF indirilemedi (HTTP " + download.status + ").";
-      try {
-        const errorData = await download.json();
-        if (errorData.error) detail = errorData.error;
-      } catch {}
-      throw new Error(detail);
-    }
-
-    const bytes = await download.arrayBuffer();
-    const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(bytes) }).promise;
+    // Give PDF.js the same-origin proxy URL. It can then request byte ranges
+    // instead of downloading the entire PDF into browser memory at once.
+    const pdfUrl = "/api/pdf?url=" + encodeURIComponent(source.url);
+    const pdf = await window.pdfjsLib.getDocument({
+      url: pdfUrl,
+      disableStream: true,
+      disableAutoFetch: true,
+      rangeChunkSize: 256 * 1024,
+    }).promise;
     const pages = [];
     let totalChars = 0;
     const maxPages = Math.min(pdf.numPages, 40);
