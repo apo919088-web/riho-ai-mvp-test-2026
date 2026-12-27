@@ -154,6 +154,12 @@ async function researchWeb() {
       link.rel = "noopener noreferrer";
       link.textContent = "[" + (index + 1) + "] " + (source.title || source.url);
       item.appendChild(link);
+      const sourceDate = document.createElement("p");
+      sourceDate.className = "source-date";
+      sourceDate.textContent = source.published_date
+        ? "Yayınlanma / güncellenme tarihi (Tavily tahmini): " + source.published_date
+        : "Yayınlanma tarihi tespit edilemedi.";
+      item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
         snippet.textContent = source.snippet;
