@@ -210,7 +210,7 @@ async function handleDiscoverOfficialPdfs(request: Request): Promise<Response> {
     // exact document over unrelated PDFs linked from pages that merely mention AI.
     if (
       page.hostname.toLowerCase() === "www.sanayi.gov.tr" &&
-      page.pathname.replace(/\\/+$/, "") === "/yapayzekaeylemplani"
+      page.pathname.replace(/\/+$/, "") === "/yapayzekaeylemplani"
     ) {
       const officialPlanPdf = new URL("/yapayzekaeylemplani/pdf/merge.pdf", page.origin).toString();
       return jsonResponse({
