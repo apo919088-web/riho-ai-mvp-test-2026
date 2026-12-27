@@ -6,7 +6,7 @@
 
 const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
-const sendButton = document.getElementById("send-button");
+const sendButton = document.getElementById("send-button");\nconst researchButton = document.getElementById("research-button");
 const typingIndicator = document.getElementById("typing-indicator");
 
 const STORAGE_KEY = "riho-ai-chat-history-v1";
@@ -70,9 +70,77 @@ userInput.addEventListener("keydown", function (event) {
   }
 });
 
-sendButton.addEventListener("click", sendMessage);
+sendButton.addEventListener("click", sendMessage);\nresearchButton.addEventListener("click", researchWeb);
 
 renderChatHistory();
+
+async function researchWeb() {
+  const query = userInput.value.trim();
+  if (!query || isProcessing) return;
+
+  isProcessing = true;
+  researchButton.disabled = true;
+  sendButton.disabled = true;
+  typingIndicator.classList.add("visible");
+
+  try {
+    const response = await fetch("/api/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query }),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      const message = data.research_status === "not_configured"
+        ? "Web araştırması henüz etkinleştirilmedi. Sunucuya Tavily anahtarı güvenli biçimde eklendiğinde kullanılabilecek."
+        : (data.error || "Araştırma isteği başarısız oldu.");
+      addMessageToChat("assistant", message);
+      return;
+    }
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "message assistant-message";
+    const heading = document.createElement("p");
+    heading.textContent = "Araştırma sonuçları (bağımsız doğrulama yapılmadı):";
+    wrapper.appendChild(heading);
+
+    const list = document.createElement("ul");
+    list.className = "source-list";
+    for (const source of (Array.isArray(data.sources) ? data.sources : [])) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title || source.url;
+      item.appendChild(link);
+      if (source.snippet) {
+        const snippet = document.createElement("p");
+        snippet.textContent = source.snippet;
+        item.appendChild(snippet);
+      }
+      list.appendChild(item);
+    }
+    wrapper.appendChild(list);
+
+    const note = document.createElement("p");
+    note.className = "source-note";
+    note.textContent = data.message || "Kaynaklar araştırma sonucu olarak getirildi; doğrulukları ayrıca kontrol edilmelidir.";
+    wrapper.appendChild(note);
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  } catch (error) {
+    console.error("RIHO AI research error:", error);
+    addMessageToChat("assistant", "Araştırma sırasında bağlantı sorunu oluştu. Lütfen tekrar dene.");
+  } finally {
+    typingIndicator.classList.remove("visible");
+    isProcessing = false;
+    researchButton.disabled = false;
+    sendButton.disabled = false;
+    userInput.focus();
+  }
+}
 
 async function sendMessage() {
   const message = userInput.value.trim();
