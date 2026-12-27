@@ -161,6 +161,13 @@ async function researchWeb() {
         readButton.textContent = "PDF'yi oku ve sayfa numaralarıyla yanıtla";
         readButton.addEventListener("click", () => readPdfSource(source, query, readButton));
         item.appendChild(readButton);
+      } else if (isOfficialPageSource(source)) {
+        const discoverButton = document.createElement("button");
+        discoverButton.type = "button";
+        discoverButton.className = "pdf-read-button";
+        discoverButton.textContent = "Resmî sayfadaki PDF'leri bul";
+        discoverButton.addEventListener("click", () => discoverOfficialPdfs(source, query, item, discoverButton));
+        item.appendChild(discoverButton);
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
@@ -198,6 +205,60 @@ async function researchWeb() {
   }
 }
 
+
+
+function isOfficialPageSource(source) {
+  try {
+    const url = new URL(source.url);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" && (host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr")) &&
+      !/\.pdf(?:$|[?#])/i.test(url.pathname + url.search);
+  } catch { return false; }
+}
+
+async function discoverOfficialPdfs(source, query, item, button) {
+  if (isProcessing) return;
+  isProcessing = true;
+  button.disabled = true;
+  const original = button.textContent;
+  button.textContent = "Resmî sayfa inceleniyor…";
+  try {
+    const response = await fetch("/api/discover-pdfs?url=" + encodeURIComponent(source.url));
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Resmî sayfa açılamadı.");
+    const list = document.createElement("ul");
+    list.className = "source-list";
+    for (const document of (Array.isArray(data.documents) ? data.documents : [])) {
+      const entry = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = document.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = document.title + " — PDF bağlantısını aç";
+      entry.appendChild(link);
+      const readButton = document.createElement("button");
+      readButton.type = "button";
+      readButton.className = "pdf-read-button";
+      readButton.textContent = "Bu PDF'yi oku ve sayfa numaralarıyla yanıtla";
+      readButton.addEventListener("click", () => readPdfSource({ title: document.title, url: document.url }, query, readButton));
+      entry.appendChild(readButton);
+      list.appendChild(entry);
+    }
+    if (data.documents?.length) {
+      item.appendChild(list);
+      button.textContent = "PDF bağlantıları bulundu";
+    } else {
+      button.textContent = "PDF bulunamadı";
+      addMessageToChat("assistant", data.message || "Resmî sayfada ilgili PDF bağlantısı bulunamadı.");
+    }
+  } catch (error) {
+    button.textContent = original;
+    addMessageToChat("assistant", error instanceof Error ? error.message : "PDF bağlantıları bulunamadı.");
+  } finally {
+    isProcessing = false;
+    button.disabled = false;
+  }
+}
 
 function isPdfSource(source) {
   try {

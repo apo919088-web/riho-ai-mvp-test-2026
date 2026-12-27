@@ -38,6 +38,13 @@ export default {
       return handleResearchRequest(request, env);
     }
 
+    if (url.pathname === "/api/discover-pdfs") {
+      if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET" });
+      const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
+      if (limited) return limited;
+      return handleDiscoverOfficialPdfs(request);
+    }
+
     if (url.pathname === "/api/pdf") {
       if (request.method !== "GET") {
         return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET" });
@@ -162,6 +169,71 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
  * PDF parsing happens in the user's browser so Free Workers' 10 ms CPU
  * budget is not consumed by PDF.js. Redirects are revalidated at every hop.
  */
+
+/**
+ * Finds PDF links on an official government HTML page. Every redirect and
+ * extracted link is restricted to HTTPS Turkish government hosts.
+ */
+async function handleDiscoverOfficialPdfs(request: Request): Promise<Response> {
+  const raw = new URL(request.url).searchParams.get("url");
+  if (!raw || raw.length > 2048) return jsonResponse({ error: "A valid official page URL is required" }, 400);
+  const allowed = (u: URL) => {
+    const h = u.hostname.toLowerCase();
+    return u.protocol === "https:" && (h === "resmigazete.gov.tr" || h.endsWith(".resmigazete.gov.tr") || h.endsWith(".gov.tr")) &&
+      !u.username && !u.password && (!u.port || u.port === "443");
+  };
+  let page: URL;
+  try { page = new URL(raw); } catch { return jsonResponse({ error: "Invalid page URL" }, 400); }
+  if (!allowed(page)) return jsonResponse({ error: "Only official HTTPS .gov.tr pages are supported" }, 403);
+
+  try {
+    let response: Response | null = null;
+    for (let hop = 0; hop <= 3; hop++) {
+      if (!allowed(page)) return jsonResponse({ error: "Redirect left the official government domain" }, 403);
+      response = await fetch(page.toString(), { redirect: "manual", headers: { accept: "text/html,application/xhtml+xml" } });
+      if (![301, 302, 303, 307, 308].includes(response.status)) break;
+      const location = response.headers.get("location");
+      if (!location || hop === 3) return jsonResponse({ error: "Too many or invalid page redirects" }, 502);
+      page = new URL(location, page);
+    }
+    if (!response?.ok || !response.body) return jsonResponse({ error: "Official page could not be fetched", upstream_status: response?.status || 502 }, 502);
+    const type = response.headers.get("content-type") || "";
+    if (!type.toLowerCase().includes("html")) return jsonResponse({ error: "Official URL did not return an HTML page" }, 415);
+    const declared = Number(response.headers.get("content-length") || 0);
+    if (declared > 2_000_000) return jsonResponse({ error: "Official page exceeds the 2 MB reading limit" }, 413);
+    const html = await response.text();
+    if (new TextEncoder().encode(html).byteLength > 2_000_000) return jsonResponse({ error: "Official page exceeds the 2 MB reading limit" }, 413);
+
+    const found = new Map<string, { title: string; url: string }>();
+    const anchorPattern = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
+    let match: RegExpExecArray | null;
+    while ((match = anchorPattern.exec(html)) !== null) {
+      const hrefMatch = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(match[1]);
+      if (!hrefMatch) continue;
+      const href = (hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").replace(/&amp;/gi, "&").trim();
+      const label = (match[2].replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&amp;/gi, "&").replace(/\s+/g, " ").trim()).slice(0, 240);
+      try {
+        const candidate = new URL(href, page);
+        if (!allowed(candidate)) continue;
+        const isPdf = /\.pdf(?:$|[?#])/i.test(candidate.pathname + candidate.search) || /\.pdf$/i.test(candidate.pathname);
+        if (!isPdf) continue;
+        const relevance = (label + " " + candidate.toString()).toLocaleLowerCase("tr");
+        if (!/(yapay|zekâ|zeka|eylem|action|artificial|intelligence|strateji|strategy|plan)/i.test(relevance)) continue;
+        if (!found.has(candidate.toString())) found.set(candidate.toString(), {
+          title: label || "Resmî PDF belgesi",
+          url: candidate.toString(),
+        });
+      } catch { /* Ignore malformed links. */ }
+    }
+    const documents = [...found.values()].slice(0, 8);
+    return jsonResponse({ status: documents.length ? "found" : "not_found", page_url: page.toString(), documents,
+      message: documents.length ? "Resmî sayfada PDF bağlantıları bulundu; belgeyi açmadan önce başlığını kontrol edin." : "Resmî sayfa açıldı ancak ilgili PDF bağlantısı otomatik bulunamadı." });
+  } catch (error) {
+    console.error("Official PDF discovery failed:", error);
+    return jsonResponse({ error: "Official page PDF discovery failed" }, 502);
+  }
+}
+
 async function handlePdfProxy(request: Request): Promise<Response> {
   const rawUrl = new URL(request.url).searchParams.get("url");
   if (!rawUrl || rawUrl.length > 2048) {
