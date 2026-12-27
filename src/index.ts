@@ -348,7 +348,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
         url: documentUrl.toString(),
         total_pages: Number.isInteger(body.total_pages) ? body.total_pages : null,
         pages_read: pages.map((page) => page.pageNumber),
-        partial: Number.isInteger(body.total_pages) && (body.total_pages as number) > pages.length,
+        partial: Number.isInteger(body.total_pages) && pages[pages.length - 1].pageNumber < (body.total_pages as number),
       },
       message: "Yanıt, PDF'den çıkarılan sayfa metnine dayanmaktadır. PDF sayfa numaraları PDF görüntüleyici sırasıdır; taranmış/görüntü tabanlı sayfalardaki metin OCR olmadan okunamaz.",
     });
