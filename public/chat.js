@@ -7,6 +7,7 @@
 const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
 const sendButton = document.getElementById("send-button");
+const researchButton = document.getElementById("research-button");
 const typingIndicator = document.getElementById("typing-indicator");
 
 const STORAGE_KEY = "riho-ai-chat-history-v1";
@@ -71,8 +72,97 @@ userInput.addEventListener("keydown", function (event) {
 });
 
 sendButton.addEventListener("click", sendMessage);
+researchButton.addEventListener("click", researchWeb);
 
 renderChatHistory();
+
+async function researchWeb() {
+  const query = userInput.value.trim();
+  if (!query || isProcessing) return;
+
+  isProcessing = true;
+  userInput.disabled = true;
+  researchButton.disabled = true;
+  sendButton.disabled = true;
+  typingIndicator.classList.add("visible");
+
+  try {
+    const researchMessages = [
+      ...chatHistory,
+      { role: "user", content: query },
+    ].slice(-100);
+
+    const response = await fetch("/api/research", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, messages: researchMessages }),
+    });
+    const data = await response.json();
+
+    if (!response.ok) {
+      const message = data.research_status === "not_configured"
+        ? "Web araştırması henüz etkinleştirilmedi. Tavily anahtarı sunucuya güvenli biçimde eklenmiş olsa da araştırma kodu henüz canlı sürüme alınmadı."
+        : (data.error || "Araştırma isteği başarısız oldu.");
+      addMessageToChat("assistant", message);
+      return;
+    }
+
+    chatHistory.push({ role: "user", content: query });
+    const answer = typeof data.response === "string" && data.response.trim()
+      ? data.response
+      : "Uygun bir yanıt oluşturulamadı. Kaynakları aşağıda inceleyebilirsin.";
+    chatHistory.push({ role: "assistant", content: answer });
+    chatHistory = chatHistory.slice(-100);
+    saveChatHistory();
+
+    addMessageToChat("user", query);
+    addMessageToChat("assistant", answer);
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "message assistant-message";
+    const heading = document.createElement("p");
+    heading.textContent = "Kullanılan web kaynakları (bağımsız doğrulama yapılmadı):";
+    wrapper.appendChild(heading);
+
+    const list = document.createElement("ul");
+    list.className = "source-list";
+    for (const [index, source] of (Array.isArray(data.sources) ? data.sources : []).entries()) {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "[" + (index + 1) + "] " + (source.title || source.url);
+      item.appendChild(link);
+      if (source.snippet) {
+        const snippet = document.createElement("p");
+        snippet.textContent = source.snippet;
+        item.appendChild(snippet);
+      }
+      list.appendChild(item);
+    }
+    wrapper.appendChild(list);
+
+    const note = document.createElement("p");
+    note.className = "source-note";
+    note.textContent = data.message || "Kaynaklar ayrıca doğrulanmalıdır.";
+    wrapper.appendChild(note);
+    chatMessages.appendChild(wrapper);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    userInput.value = "";
+    userInput.style.height = "auto";
+  } catch (error) {
+    console.error("RIHO AI research error:", error);
+    addMessageToChat("assistant", "Araştırma sırasında bağlantı sorunu oluştu. Lütfen tekrar dene.");
+  } finally {
+    typingIndicator.classList.remove("visible");
+    isProcessing = false;
+    userInput.disabled = false;
+    researchButton.disabled = false;
+    sendButton.disabled = false;
+    userInput.focus();
+  }
+}
 
 async function sendMessage() {
   const message = userInput.value.trim();
