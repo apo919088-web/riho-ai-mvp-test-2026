@@ -142,6 +142,8 @@ function switchConversation(conversationId) {
 
 function deleteCurrentConversation() {
   if (isProcessing) return;
+  const confirmed = window.confirm("Bu sohbeti silmek istediğine emin misin? Bu işlem geri alınamaz.");
+  if (!confirmed) return;
   if (conversations.length === 1) {
     chatHistory = [WELCOME_MESSAGE];
     const only = conversations[0];
