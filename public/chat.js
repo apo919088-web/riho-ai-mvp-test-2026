@@ -6,7 +6,8 @@
 
 const chatMessages = document.getElementById("chat-messages");
 const userInput = document.getElementById("user-input");
-const sendButton = document.getElementById("send-button");\nconst researchButton = document.getElementById("research-button");
+const sendButton = document.getElementById("send-button");
+const researchButton = document.getElementById("research-button");
 const typingIndicator = document.getElementById("typing-indicator");
 
 const STORAGE_KEY = "riho-ai-chat-history-v1";
@@ -70,7 +71,8 @@ userInput.addEventListener("keydown", function (event) {
   }
 });
 
-sendButton.addEventListener("click", sendMessage);\nresearchButton.addEventListener("click", researchWeb);
+sendButton.addEventListener("click", sendMessage);
+researchButton.addEventListener("click", researchWeb);
 
 renderChatHistory();
 
