@@ -470,7 +470,9 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
 }
 
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
-  if (!env.TAVILY_API_KEY) {
+  // Preview can use its own uniquely named secret; Production keeps using TAVILY_API_KEY.
+  const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
+  if (!tavilyApiKey) {
     return jsonResponse({
       error: "Web research is not configured yet",
       research_status: "not_configured",
@@ -534,7 +536,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           "accept": "application/json",
         },
         body: JSON.stringify({
-          api_key: env.TAVILY_API_KEY,
+          api_key: tavilyApiKey,
           query: searchQuery,
           search_depth: "basic",
           max_results: currentPolicyQuestion ? 5 : 8,
