@@ -5,6 +5,12 @@ export interface Env {
   /** Cloudflare Workers AI binding. */
   AI: Ai;
 
+  /** Approximate per-IP limit for chat requests. */
+  CHAT_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+
+  /** Approximate per-IP limit for web research requests. */
+  RESEARCH_RATE_LIMITER: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
+
   /** Static asset binding. */
   ASSETS: { fetch: (request: Request) => Promise<Response> };
 
