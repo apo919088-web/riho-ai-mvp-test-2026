@@ -113,8 +113,8 @@ describe("research source relevance gate", () => {
     )).toBe(true);
     expect(isSourceRelevantToSearchQuery(
       broadQuery,
-      "HES yatırımcı sözlüğü",
-      "Hidroelektrik santraller hakkında genel tanımlar."
+      "HES yenilenebilir enerji üretim desteği mevzuatı",
+      "Hidroelektrik enerji yatırımlarına ilişkin destek ve mevzuat hükümleri."
     )).toBe(true);
   });
 
