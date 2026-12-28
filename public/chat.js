@@ -401,6 +401,7 @@ async function researchWeb() {
       coverageList.className = "source-list";
       const coverageLabels = {
         sources_selected: "Kaynak seçildi",
+        authority_candidates_only: "Yetkili kurum adayı korundu; konu kanıtı olarak henüz doğrulanmadı",
         no_results: "Sonuç bulunamadı",
         results_not_selected: "Konuyla eşleşen aday bulundu ancak son listeye alınmadı",
         no_eligible_sources: data.official_only
@@ -416,6 +417,7 @@ async function researchWeb() {
           Number(coverage.government_domain_results || 0) + " kamu alan adı, " +
           Number(coverage.authority_domain_candidates || 0) + " yetkili kurum alan adı adayı, " +
           Number(coverage.topic_relevant_candidates ?? coverage.eligible_sources_found ?? 0) + " konuyla eşleşen aday, " +
+          Number(coverage.authority_discovery_candidates_selected || 0) + " yalnızca kurum adayı, " +
           Number(coverage.selected_sources || 0) + " seçilen kaynak)";
         coverageList.appendChild(item);
       }
