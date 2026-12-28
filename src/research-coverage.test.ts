@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, isSourceRelevantToSearchQuery } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries, isLikelyCompetentAuthorityDomain, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, support, application, law, and the original topic", () => {
@@ -13,7 +13,7 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(true);
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(true);
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
-    expect(planned.some((item) => item.includes("yatırım teşvikleri destek programları"))).toBe(true);
+    expect(planned.some((item) => item.includes("TKDK IPARD III 302-7"))).toBe(true);
     expect(planned.some((item) => item.includes("gerekli belgeler"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).not.toContain("planner query one");
@@ -63,6 +63,7 @@ describe("research source discovery hints", () => {
     const domains = buildResearchDomainHints("Türkiye biyokütle biyogaz yatırım desteği başvuru");
     expect(domains).toContain("tarimorman.gov.tr");
     expect(domains).toContain("tkdk.gov.tr");
+    expect(domains).toContain("ipard.tarimorman.gov.tr");
     expect(domains).toContain("tubitak.gov.tr");
     expect(domains).toContain("kosgeb.gov.tr");
   });
@@ -125,5 +126,22 @@ describe("research source relevance gate", () => {
       "Lisanssız Rüzgar Enerji Santrali Başvurularının Teknik Değerlendirme Sonuçları",
       "Rüzgar enerjisine dayalı başvuruların teknik değerlendirme raporu ve TÜBİTAK izin süreci."
     )).toBe(true);
+  });
+});
+
+
+describe("competent-authority discovery hints", () => {
+  it("recognizes TKDK and IPARD domains as candidates for an IPARD 302-7 call", () => {
+    const query = "Türkiye TKDK IPARD III 302-7 yenilenebilir enerji yatırımları güncel başvuru çağrısı";
+    expect(isLikelyCompetentAuthorityDomain("https://www.tkdk.gov.tr/duyurular/13-cagri", query)).toBe(true);
+    expect(isLikelyCompetentAuthorityDomain("https://ipard.tarimorman.gov.tr/", query)).toBe(true);
+    expect(isLikelyCompetentAuthorityDomain("https://example.com/ipard", query)).toBe(false);
+  });
+
+  it("does not treat an unrelated public domain as a competent YEKDEM authority", () => {
+    expect(isLikelyCompetentAuthorityDomain(
+      "https://www.ankara.bel.tr/duyuru",
+      "Türkiye YEKDEM 2026 güncel alım fiyatları EPDK kurul kararı"
+    )).toBe(false);
   });
 });
