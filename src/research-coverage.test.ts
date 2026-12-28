@@ -181,6 +181,17 @@ describe("competent-authority discovery hints", () => {
     expect(isLikelyCompetentAuthorityDomain("https://example.com/ipard", query)).toBe(false);
   });
 
+  it("recognizes EPDK and the Energy Ministry as authority discovery candidates for their mechanisms", () => {
+    expect(isLikelyCompetentAuthorityDomain(
+      "https://www.epdk.gov.tr/Detay/Icerik/3-0-0/elektrik",
+      "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı"
+    )).toBe(true);
+    expect(isLikelyCompetentAuthorityDomain(
+      "https://www.enerji.gov.tr/duyuru/yeka-ges-2026",
+      "YEKA GES-2026 yarışma sonuçları"
+    )).toBe(true);
+  });
+
   it("does not treat an unrelated public domain as a competent YEKDEM authority", () => {
     expect(isLikelyCompetentAuthorityDomain(
       "https://www.ankara.bel.tr/duyuru",
