@@ -77,13 +77,14 @@ describe("research source discovery hints", () => {
 
 
 describe("named renewable-energy mechanisms", () => {
-  it("creates a dedicated current-source search for explicitly requested YEKDEM and YEKA", () => {
-    const query = "Türkiye GES RES HES biyokütle YEKDEM YEKA 2026 destek başvuru mevzuat";
+  it("creates separate current-source searches for YEKDEM, YEKA, and the current IPARD 302-7 call", () => {
+    const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
     const planned = buildResearchSearchQueries(query, [], query, 9);
     expect(planned).toHaveLength(9);
     expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
-    expect(planned).toContain(query);
+    expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026 302-7"))).toBe(true);
+    expect(planned).not.toContain(query);
   });
 });
 
@@ -93,6 +94,22 @@ describe("research source relevance gate", () => {
       "Türkiye güneş enerjisi GES devlet desteği teşvik hibe 2026",
       "YEKA GES-2026 yarışma şartnamesi",
       "Güneş enerjisine dayalı kapasite tahsisi ve yarışma başvuru belgeleri."
+    )).toBe(true);
+  });
+
+  it("rejects a YEKA contract as evidence for YEKDEM rates when YEKDEM appears only in the definitions", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKDEM 2026 güncel destekleme mekanizması alım fiyatları EPDK kurul kararı",
+      "YEKA RES-2026 sözleşmesi",
+      "Sözleşme tanımlarında YEKDEM ifadesi açıklanmıştır."
+    )).toBe(false);
+  });
+
+  it("accepts an EPDK source whose title directly identifies YEKDEM", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKDEM 2026 güncel destekleme mekanizması alım fiyatları EPDK kurul kararı",
+      "Yenilenebilir Enerji Kaynaklarını Destekleme Mekanizması YEKDEM",
+      "YEKDEM kapsamındaki üretim tesislerine uygulanacak fiyatlar."
     )).toBe(true);
   });
 
