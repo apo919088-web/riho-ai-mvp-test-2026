@@ -302,6 +302,7 @@
         const setOpen = (open) => {
           body.classList.toggle("sidebar-open", open);
           menu.setAttribute("aria-hidden", String(!open));
+          menu.inert = !open;
           toggle.setAttribute("aria-expanded", String(open));
           toggle.setAttribute("aria-label", open ? "Menüyü kapat" : "Menüyü aç");
         };
