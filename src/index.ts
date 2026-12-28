@@ -548,8 +548,8 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const query = body.query.trim();
     // Enforce explicit official-only requests on the server, not only in the AI prompt.
     const officialOnlyRequested =
-      /\b(?:yalnızca|sadece|only)\b[\s\S]{0,220}\b(?:resm[iî]|official|government|public)\b[\s\S]{0,120}\b(?:kaynak|source|kurum|kuruluş|institution|agency)/i.test(query) ||
-      /\b(?:resm[iî]|official)\s+(?:kaynaklar?|sources?)\b[\s\S]{0,120}\b(?:yalnızca|sadece|only)\b/i.test(query);
+      /(?:^|[^\p{L}\p{N}])(?:yalnızca|sadece|only)(?=$|[^\p{L}\p{N}])[\s\S]{0,220}(?:^|[^\p{L}\p{N}])(?:resm[iî]|official|government|public)(?=$|[^\p{L}\p{N}])[\s\S]{0,120}(?:^|[^\p{L}\p{N}])(?:kaynak|source|kurum|kuruluş|institution|agency)(?=$|[^\p{L}\p{N}])/iu.test(query) ||
+      /(?:^|[^\p{L}\p{N}])(?:resm[iî]|official)(?=$|[^\p{L}\p{N}])\s+(?:kaynaklar?|sources?)(?=$|[^\p{L}\p{N}])[\s\S]{0,120}(?:^|[^\p{L}\p{N}])(?:yalnızca|sadece|only)(?=$|[^\p{L}\p{N}])/iu.test(query);
 
     // Convert the user's long research brief into concise Tavily search queries.
     // The original brief and chat history remain intact for the final answer.
