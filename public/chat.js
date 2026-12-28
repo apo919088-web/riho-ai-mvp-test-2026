@@ -411,6 +411,8 @@ async function researchWeb() {
         const status = coverageLabels[coverage.status] || "Durum bilinmiyor";
         item.textContent = (index + 1) + ". " + coverage.query + " — " + status +
           " (" + Number(coverage.results_found || 0) + " sonuç, " +
+          Number(coverage.government_domain_results || 0) + " kamu alan adı, " +
+          Number(coverage.eligible_sources_found || 0) + " uygun kaynak, " +
           Number(coverage.selected_sources || 0) + " seçilen kaynak)";
         coverageList.appendChild(item);
       }
