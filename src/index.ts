@@ -579,6 +579,40 @@ export function buildResearchSearchQueries(
 
 
 /**
+ * Conservative query-to-source relevance gate. A .gov.tr URL is not enough:
+ * the title/excerpt must mention the requested technology and, for support
+ * searches, contain a programme/mechanism signal. Generic glossaries are not
+ * treated as evidence of a technology-specific support programme.
+ */
+export function isSourceRelevantToSearchQuery(
+  searchQuery: string,
+  title: string,
+  snippet: string,
+): boolean {
+  const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
+    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const query = normalize(searchQuery);
+  const source = normalize(title + " " + snippet);
+
+  const technologyGroups: Array<{ pattern: RegExp; evidence: RegExp }> = [
+    { pattern: /\\bges\\b|gunes enerjisi|solar/u, evidence: /\\bges\\b|gunes enerjisi|solar|fotovoltaik/u },
+    { pattern: /\\bres\\b|ruzgar enerjisi|wind/u, evidence: /\\bres\\b|ruzgar enerjisi|wind|ruzgar kaynagina/u },
+    { pattern: /\\bhes\\b|hidroelektrik|hydroelectric/u, evidence: /\\bhes\\b|hidroelektrik|hydroelectric|hidro enerji/u },
+    { pattern: /biyokutle|biyogaz|biomass|biogas|atik[- ]tan enerji/u, evidence: /biyokutle|biyogaz|biomass|biogas|organik atik|atik[- ]tan enerji/u },
+  ];
+  const requestedTechnology = technologyGroups.find((group) => group.pattern.test(query));
+  if (requestedTechnology && !requestedTechnology.evidence.test(source)) return false;
+
+  const supportFocused = /destek|tesvik|hibe|finansman|kredi|grant|subsidy|support|yatirim/u.test(query);
+  if (supportFocused) {
+    if (/sozluk|glossary|terimler sozlugu|yatirimci sozlugu/u.test(normalize(title))) return false;
+    const supportSignal = /hibe|destek|tesvik|finansman|kredi|yarism|kapasite tahsis|yekdem|yeka|alım|alim|fiyat|odeme|grant|subsidy|support|funding|loan|call for/u;
+    if (!supportSignal.test(source)) return false;
+  }
+  return true;
+}
+
+/**
  * Prefer competent Turkish public authorities during discovery without making
  * them a hard Tavily filter. The final official-only gate remains server-side.
  */
@@ -825,7 +859,10 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     });
 
     const eligibleSources = [...uniqueSources.values()].filter((source) =>
-      !officialOnlyRequested || source.source_type === "government_domain"
+      (!officialOnlyRequested || source.source_type === "government_domain") &&
+      source.query_indexes.some((queryIndex) =>
+        isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet)
+      )
     );
     const byRelevance = (a: typeof eligibleSources[number], b: typeof eligibleSources[number]) => {
       const scoreA = a.score ?? -1;
@@ -838,7 +875,10 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     // First reserve up to two sources per successful query, round-robin.
     // Then use any remaining slots for the strongest overall evidence.
     const sortedByQuery = resultSets.map((_, queryIndex) =>
-      eligibleSources.filter((source) => source.query_indexes.includes(queryIndex)).sort(byRelevance)
+      eligibleSources.filter((source) =>
+        source.query_indexes.includes(queryIndex) &&
+        isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet)
+      ).sort(byRelevance)
     );
     const selected = new Map<string, (typeof eligibleSources)[number]>();
     for (let round = 0; round < 2 && selected.size < 12; round++) {
@@ -899,8 +939,15 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         const resultCount = resultSets[queryIndex]?.length || 0;
         const querySources = [...uniqueSources.values()].filter((source) => source.query_indexes.includes(queryIndex));
         const governmentDomainResults = querySources.filter((source) => source.source_type === "government_domain").length;
-        const eligibleSourcesFound = officialOnlyRequested ? governmentDomainResults : querySources.length;
-        const selectedCount = sources.filter((source) => source.query_indexes.includes(queryIndex)).length;
+        const topicRelevantSources = querySources.filter((source) =>
+          (!officialOnlyRequested || source.source_type === "government_domain") &&
+          isSourceRelevantToSearchQuery(searchQuery, source.title, source.snippet)
+        );
+        const eligibleSourcesFound = topicRelevantSources.length;
+        const selectedCount = sources.filter((source) =>
+          source.query_indexes.includes(queryIndex) &&
+          isSourceRelevantToSearchQuery(searchQuery, source.title, source.snippet)
+        ).length;
         return {
           query: searchQuery,
           status: searchAttempts[queryIndex]?.response?.ok
@@ -908,6 +955,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
             : "search_failed",
           results_found: resultCount,
           government_domain_results: governmentDomainResults,
+          topic_relevant_candidates: eligibleSourcesFound,
           eligible_sources_found: eligibleSourcesFound,
           selected_sources: selectedCount,
         };
