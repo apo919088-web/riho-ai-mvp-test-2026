@@ -1004,7 +1004,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         snippet: "YEKA GES-2026 Yarışmalarının sonuçları; gerçekleşen yarışmalar ve saha bazında kazanan şirketler.",
       },
       {
-        match: (value: string) => /yeka/u.test(value) && /res/u.test(value),
+        match: (value: string) => /yeka/u.test(value) && (/\\bres\\b|ruzgar|wind/u.test(value)),
         title: "Enerji ve Tabii Kaynaklar Bakanlığı — YEKA RES-2026 yarışma sonuçları",
         url: "https://www.enerji.gov.tr/haber-detay?id=31958",
         snippet: "YEKA RES-2026 yarışmaları yapıldı; gerçekleşen yarışmalar ve saha bazında kazanan şirketler.",
