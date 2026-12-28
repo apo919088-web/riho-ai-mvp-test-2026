@@ -592,6 +592,28 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       }
     }
 
+    // Deterministic fallback: do not block research if the AI planner returns
+    // unavailable or malformed output.
+    if (searchQueries.length === 0) {
+      if (query.length < 1_500) {
+        searchQueries = [query];
+      } else {
+        const words = query.split(/\\s+/u);
+        let chunk = "";
+        for (const word of words) {
+          const candidate = chunk ? chunk + " " + word : word;
+          if (candidate.length >= 1_400 && chunk) {
+            if (searchQueries.length < 3) searchQueries.push(chunk);
+            chunk = word;
+          } else {
+            chunk = candidate;
+          }
+          if (searchQueries.length === 3) break;
+        }
+        if (chunk && searchQueries.length < 3) searchQueries.push(chunk);
+      }
+    }
+
     if (searchQueries.length === 0) {
       return jsonResponse({
         error: "Araştırma sorgusu hazırlanamadı. Lütfen tekrar deneyin veya metni biraz kısaltın.",
