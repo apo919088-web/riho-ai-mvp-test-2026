@@ -537,7 +537,20 @@ async function researchWeb() {
       if (evidenceStageLabels[source.evidence_stage]) {
         sourceDate.textContent += " Kanıt türü: " + evidenceStageLabels[source.evidence_stage] + ".";
       }
+      if (source.extraction_status === "extracted") {
+        sourceDate.textContent += " Resmî sayfa metni doğrudan çıkarıldı; hukukî geçerlilik ayrıca kontrol edilmelidir.";
+      } else if (source.extraction_status === "failed") {
+        sourceDate.textContent += " Tam metin çıkarılamadı; arama özeti tek başına kanıt değildir.";
+      } else if (source.extraction_status === "pdf_page_reader_required") {
+        sourceDate.textContent += " PDF, sayfa numaralı okuyucuyla ayrıca incelenmelidir.";
+      }
       item.appendChild(sourceDate);
+      if (source.extracted_content) {
+        const extracted = document.createElement("p");
+        extracted.className = "source-extract";
+        extracted.textContent = "Resmî sayfadan çıkarılan metin (ilk bölüm): " + source.extracted_content.slice(0, 1200);
+        item.appendChild(extracted);
+      }
       if (source.snippet) {
         const snippet = document.createElement("p");
         snippet.textContent = source.snippet;
