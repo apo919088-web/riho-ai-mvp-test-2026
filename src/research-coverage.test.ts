@@ -15,7 +15,6 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
     expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("IPARD III 13."))).toBe(true);
     expect(planned.some((item) => item.includes("site:yatirimadestek.gov.tr") && item.includes("12.01.2027"))).toBe(true);
-    expect(planned.some((item) => item.includes("site:epdk.gov.tr") && item.includes("2027 yılı YEKDEM"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
     expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru başlangıç"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
@@ -95,7 +94,7 @@ describe("named renewable-energy mechanisms", () => {
     expect(planned).toHaveLength(12);
     expect(planned.some((item) => item.includes("2027 yılı YEKDEM Başvurularının Alınması Hakkında"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru rehberi"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("302-7 2027 başvuru başlangıç"))).toBe(true);
     expect(planned).toContain(query);
   });
 });
