@@ -286,3 +286,29 @@ describe("official evidence-stage classification", () => {
     )).toBe("ipard_application_guide");
   });
 });
+
+describe("official result evidence matching", () => {
+  it("accepts the EPDK 2027 final YEK list although its title omits the YEKDEM acronym", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı",
+      "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
+      "2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişiler, EPDK'nın 24/12/2026 tarihli ve 15163 sayılı Kararı ile belirlenmiştir.",
+      "https://epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+    )).toBe(true);
+  });
+
+  it("accepts official YEKA GES/RES result pages when the generic page title omits the mechanism", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKA GES-2026 yarışma sonuçları",
+      "Haberler - T.C. Enerji ve Tabii Kaynaklar Bakanlığı",
+      "YEKA GES-2026 Yarışmalarının sonuçları aşağıdaki gibidir. Toplam 11 yarışma sonucu açıklanmıştır.",
+      "https://www.enerji.gov.tr/haber-detay?id=31961"
+    )).toBe(true);
+    expect(isSourceRelevantToSearchQuery(
+      "YEKA RES-2026 yarışma sonuçları",
+      "Haberler - T.C. Enerji ve Tabii Kaynaklar Bakanlığı",
+      "YEKA RES-2026 yarışmaları yapıldı. 7 alan için yarışma sonuçları açıklandı.",
+      "https://www.enerji.gov.tr/haber-detay?id=31958"
+    )).toBe(true);
+  });
+});
