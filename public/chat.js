@@ -524,6 +524,19 @@ async function researchWeb() {
           : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
         : "Yayınlanma tarihi tespit edilemedi.");
+      const evidenceStageLabels = {
+        yekdem_final_list: "EPDK · 2027 Nihai YEK Listesi",
+        yekdem_application_notice: "EPDK · YEKDEM başvuru duyurusu",
+        yekdem_tariff_evidence: "YEKDEM · tarife/fiyat kanıtı; kapsam ayrıca kontrol edilmeli",
+        yeka_competition_results: "YEKA · yarışma sonucu",
+        yeka_competition_schedule: "YEKA · yarışma takvimi/duyurusu",
+        yeka_competition_notice_or_documents: "YEKA · şartname/yarışma belgesi; sonuç değildir",
+        ipard_13th_call_notice: "IPARD III · 13. çağrı duyurusu",
+        ipard_application_guide: "IPARD III · başvuru rehberi",
+      };
+      if (evidenceStageLabels[source.evidence_stage]) {
+        sourceDate.textContent += " Kanıt türü: " + evidenceStageLabels[source.evidence_stage] + ".";
+      }
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
