@@ -678,13 +678,15 @@ export function classifyResearchEvidence(title: string, snippet: string, sourceU
   let host = "";
   try { host = new URL(sourceUrl).hostname.toLowerCase(); } catch { /* URL may be absent in unit tests. */ }
 
-  if (/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(titleText)) {
+  if (/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(titleText) ||
+      (/nihai yek listesi/u.test(titleText) && (host === "epdk.gov.tr" || host.endsWith(".epdk.gov.tr")))) {
     if (/nihai yek listesi/u.test(titleText)) return "yekdem_final_list";
     if (/basvurularinin alinmasi|basvuru.*yekdem|yekdem.*basvuru/u.test(titleText)) return "yekdem_application_notice";
     if (/fiyat cetveli|alim fiyatlari|destekleme fiyatlari|tarife/u.test(text)) return "yekdem_tariff_evidence";
     return "yekdem_related";
   }
-  if (/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText)) {
+  if (/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText) ||
+      /yeka\s+(ges|res)[- ]?20\d{2}/u.test(text)) {
     if (/sonuc|kazanan|tahsis edildi|yarismalari yapildi|yarismalar yapildi|yarismalar tamamlandi|yarismasi gerceklestirildi/u.test(text)) return "yeka_competition_results";
     if (/yarismalari.*yapilacak|yarismalari.*yapilacaktir|yarismalarina iliskin duyuru|yarismaya iliskin duyuru|basvuru.*alinacak/u.test(text)) return "yeka_competition_schedule";
     if (/sartname|sozlesme taslagi|yarismalarina iliskin|yarismaya iliskin|yarisma ilani/u.test(text)) return "yeka_competition_notice_or_documents";
