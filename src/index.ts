@@ -570,6 +570,32 @@ export function buildResearchSearchQueries(
   return [...selected, ...supplemental];
 }
 
+
+/**
+ * Prefer competent Turkish public authorities during discovery without making
+ * them a hard Tavily filter. The final official-only gate remains server-side.
+ */
+export function buildResearchDomainHints(query: string): string[] {
+  const normalized = query.toLocaleLowerCase("tr-TR").normalize("NFD")
+    .replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const domains = new Set([
+    "enerji.gov.tr",
+    "epdk.gov.tr",
+    "resmigazete.gov.tr",
+    "mevzuat.gov.tr",
+    "yatirimadestek.gov.tr",
+    "sanayi.gov.tr",
+    "teias.gov.tr",
+  ]);
+  if (/(biyokutle|biyogaz|biyoyakit|tarim|hayvancilik|organik atik)/u.test(normalized)) {
+    for (const domain of ["tarimorman.gov.tr", "tkdk.gov.tr", "tubitak.gov.tr", "kosgeb.gov.tr"]) domains.add(domain);
+  }
+  if (/(hibe|destek|tesvik|finansman|kredi|yatirim|basvuru)/u.test(normalized)) {
+    for (const domain of ["kosgeb.gov.tr", "tubitak.gov.tr", "tkdk.gov.tr", "ticaret.gov.tr"]) domains.add(domain);
+  }
+  return [...domains];
+}
+
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
   // Preview can use its own uniquely named secret; Production keeps using TAVILY_API_KEY.
   const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
@@ -708,6 +734,8 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
             max_results: 8,
             include_answer: false,
             include_published_date: true,
+            include_domains: buildResearchDomainHints(searchQuery),
+            include_domains_mode: "prefer",
           }),
         });
         if (!response.ok) {
@@ -862,13 +890,18 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       partial: partialResearch,
       search_coverage: searchQueries.map((searchQuery, queryIndex) => {
         const resultCount = resultSets[queryIndex]?.length || 0;
+        const querySources = [...uniqueSources.values()].filter((source) => source.query_indexes.includes(queryIndex));
+        const governmentDomainResults = querySources.filter((source) => source.source_type === "government_domain").length;
+        const eligibleSourcesFound = officialOnlyRequested ? governmentDomainResults : querySources.length;
         const selectedCount = sources.filter((source) => source.query_indexes.includes(queryIndex)).length;
         return {
           query: searchQuery,
           status: searchAttempts[queryIndex]?.response?.ok
-            ? resultCount === 0 ? "no_results" : selectedCount === 0 ? "results_not_selected" : "sources_selected"
+            ? resultCount === 0 ? "no_results" : eligibleSourcesFound === 0 ? "no_eligible_sources" : selectedCount === 0 ? "results_not_selected" : "sources_selected"
             : "search_failed",
           results_found: resultCount,
+          government_domain_results: governmentDomainResults,
+          eligible_sources_found: eligibleSourcesFound,
           selected_sources: selectedCount,
         };
       }),
