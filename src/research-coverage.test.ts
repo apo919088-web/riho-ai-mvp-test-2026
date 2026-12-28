@@ -48,3 +48,28 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(false);
   });
 });
+
+
+describe("research source discovery hints", () => {
+  it("prefers Turkish energy regulators and primary legal publication domains", () => {
+    const domains = buildResearchDomainHints("Türkiye GES güneş enerjisi güncel mevzuat");
+    expect(domains).toContain("enerji.gov.tr");
+    expect(domains).toContain("epdk.gov.tr");
+    expect(domains).toContain("resmigazete.gov.tr");
+    expect(domains).toContain("mevzuat.gov.tr");
+  });
+
+  it("adds relevant agriculture and innovation authorities for biomass searches", () => {
+    const domains = buildResearchDomainHints("Türkiye biyokütle biyogaz yatırım desteği başvuru");
+    expect(domains).toContain("tarimorman.gov.tr");
+    expect(domains).toContain("tkdk.gov.tr");
+    expect(domains).toContain("tubitak.gov.tr");
+    expect(domains).toContain("kosgeb.gov.tr");
+  });
+
+  it("keeps domain hints broad and deduplicated for prefer mode", () => {
+    const domains = buildResearchDomainHints("Türkiye yenilenebilir enerji yatırım teşvikleri");
+    expect(new Set(domains).size).toBe(domains.length);
+    expect(domains.length).toBeLessThanOrEqual(20);
+  });
+});
