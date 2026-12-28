@@ -554,7 +554,11 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     // Convert the user's long research brief into concise Tavily search queries.
     // The original brief and chat history remain intact for the final answer.
     let searchQueries: string[] = [];
-    try {
+    if (query.length <= 300) {
+      // Short queries are already suitable for Tavily; avoid an unnecessary AI planning call.
+      searchQueries = [query];
+    } else {
+      try {
       const plannerResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
         messages: [
           {
@@ -580,8 +584,9 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           }
         }
       }
-    } catch (error) {
-      console.error("Research query planning failed:", error);
+      } catch (error) {
+        console.error("Research query planning failed:", error);
+      }
     }
 
     if (searchQueries.length === 0) {
