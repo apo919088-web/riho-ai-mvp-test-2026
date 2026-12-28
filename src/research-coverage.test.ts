@@ -84,7 +84,7 @@ describe("named renewable-energy mechanisms", () => {
     expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026 302-7"))).toBe(true);
-    expect(planned).not.toContain(query);
+    expect(planned).toContain(query);
   });
 });
 
