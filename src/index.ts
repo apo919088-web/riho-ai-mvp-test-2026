@@ -580,6 +580,22 @@ export function buildResearchSearchQueries(
 
 
 /**
+ * Treat a direct request for official sources as an official-source constraint,
+ * even when the user does not say "only". This prevents secondary sources from
+ * becoming the default evidence set for a request explicitly asking for official
+ * sources.
+ */
+export function isOfficialOnlyRequested(query: string): boolean {
+  const normalized = query.toLocaleLowerCase("tr-TR")
+    .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const explicitOnly = /(?:yalnizca|sadece|only)\b/u.test(normalized) &&
+    /(?:resmi|official|government|public)/u.test(normalized) &&
+    /(?:kaynak|source|kurum|kurulus|institution|agency)/u.test(normalized);
+  const directOfficialRequest = /(?:resmi|official)\s+(?:kaynak|source)/u.test(normalized);
+  return explicitOnly || directOfficialRequest;
+}
+
+/**
  * Conservative query-to-source relevance gate. A .gov.tr URL is not enough:
  * the title/excerpt must mention the requested technology and, for support
  * searches, contain a programme/mechanism signal. Generic glossaries are not
@@ -740,10 +756,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       .replace(/\p{Diacritic}/gu, "")
       // Turkish dotless ı is not decomposed by Unicode NFD.
       .replace(/ı/g, "i");
-    const officialOnlyRequested =
-      /(?:yalnizca|sadece|only)\b/u.test(normalizedQuery) &&
-      /(?:resmi|official|government|public)/u.test(normalizedQuery) &&
-      /(?:kaynak|source|kurum|kurulus|institution|agency)/u.test(normalizedQuery);
+    const officialOnlyRequested = isOfficialOnlyRequested(query);
 
     // Preserve enough of the opening research brief to include the actual
     // subject and its key constraints; a single opening sentence can be too vague.
