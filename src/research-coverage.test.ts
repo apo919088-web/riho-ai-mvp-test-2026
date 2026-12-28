@@ -7,7 +7,7 @@ describe("research search coverage planning", () => {
     const anchor = query.slice(0, 1_200);
     const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 12);
 
-    expect(planned).toHaveLength(12);
+    expect(planned).toHaveLength(10);
     expect(planned).toContain(anchor);
     expect(planned.some((item) => item.includes("güneş enerjisi GES"))).toBe(true);
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(true);
@@ -17,21 +17,21 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("site:yatirimadestek.gov.tr") && item.includes("12.01.2027"))).toBe(true);
     expect(planned.some((item) => item.includes("site:epdk.gov.tr") && item.includes("2027 yılı YEKDEM"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru rehberi"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru başlangıç"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).toContain("planner query one");
   });
 
   it("uses planner suggestions only in slots left after mandatory coverage", () => {
     const query = "Türkiye yenilenebilir enerji genel görünümü";
-    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"], query, 12);
+    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"], query, 8);
 
     expect(planned).toContain(query);
     expect(planned).toContain("planner one");
     expect(planned).toContain("planner two");
     expect(planned).toContain("planner three");
     expect(planned).not.toContain("planner four");
-    expect(planned.length).toBeLessThanOrEqual(12);
+    expect(planned.length).toBeLessThanOrEqual(8);
   });
 
   it("keeps the user's topic even when the requested query limit is tight", () => {
