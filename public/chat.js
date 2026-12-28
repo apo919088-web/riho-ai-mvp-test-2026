@@ -731,7 +731,7 @@ async function sendMessage() {
 
 function normalizeAssistantMarkdown(content) {
   return String(content || "")
-    .replace(/\\\\([\\\\*_{}\\[\\]()#+.!>\\-])/g, "$1")
+    .replace(/\\([\\*_{}\[\]()#+.!>-])/g, "$1")
     .replace(/&#91;/gi, "[")
     .replace(/&#93;/gi, "]")
     .replace(/&ast;/gi, "*")
@@ -739,7 +739,7 @@ function normalizeAssistantMarkdown(content) {
 }
 
 function appendInlineAssistantMarkdown(parent, text) {
-  const pattern = /\\*\\*([^*]+)\\*\\*|\\*([^*]+)\\*|`([^`]+)`|\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g;
+  const pattern = /\*\*([^*]+)\*\*|\*([^*]+)\*|\x60([^\x60]+)\x60|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
   let cursor = 0;
   let match;
   while ((match = pattern.exec(text)) !== null) {
@@ -774,7 +774,7 @@ function appendInlineAssistantMarkdown(parent, text) {
 }
 
 function renderAssistantMarkdown(container, content) {
-  const lines = normalizeAssistantMarkdown(content).split(/\\r?\\n/);
+  const lines = normalizeAssistantMarkdown(content).split(/\r?\n/);
   let activeList = null;
   let activeListType = "";
   for (const rawLine of lines) {
@@ -784,9 +784,9 @@ function renderAssistantMarkdown(container, content) {
       activeListType = "";
       continue;
     }
-    const heading = /^(#{1,3})\\s+(.+)$/.exec(line);
-    const bullet = /^[-*]\\s+(.+)$/.exec(line);
-    const numbered = /^\\d+[.)]\\s+(.+)$/.exec(line);
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    const bullet = /^[-*]\s+(.+)$/.exec(line);
+    const numbered = /^\d+[.)]\s+(.+)$/.exec(line);
     if (bullet || numbered) {
       const type = bullet ? "ul" : "ol";
       if (!activeList || activeListType !== type) {
