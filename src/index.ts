@@ -598,7 +598,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       if (query.length < 1_500) {
         searchQueries = [query];
       } else {
-        const words = query.split(/\\s+/u);
+        const words = query.split(/\s+/u);
         let chunk = "";
         for (const word of words) {
           const candidate = chunk ? chunk + " " + word : word;
