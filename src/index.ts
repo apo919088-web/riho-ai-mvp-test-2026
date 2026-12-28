@@ -536,7 +536,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   }
   if (/(yekdem)/u.test(normalized)) {
     queries.push('site:epdk.gov.tr "2027 yılı YEKDEM Başvurularının Alınması Hakkında" 30 Kasım 2026 üretim lisansı geçici kabul');
-    queries.push("site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı fiyat cetveli 31 Aralık 2026");
+    queries.push("site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı fiyat cetveli yayımlandı");
   }
   if (/(yeka)/u.test(normalized)) {
     queries.push('site:enerji.gov.tr "YEKA GES-2026" "YEKA RES-2026" yarışma sonuçları 3 Kasım 2026 900 1500 MWe');
