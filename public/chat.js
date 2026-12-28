@@ -142,8 +142,19 @@ function switchConversation(conversationId) {
 
 function deleteCurrentConversation() {
   if (isProcessing) return;
-  const confirmed = window.confirm("Bu sohbeti silmek istediğine emin misin? Bu işlem geri alınamaz.");
-  if (!confirmed) return;
+  const dialog = document.getElementById("delete-chat-dialog");
+  if (dialog && typeof dialog.showModal === "function") {
+    dialog.showModal();
+    return;
+  }
+  // Compatibility fallback for browsers without the HTML dialog API.
+  if (window.confirm("Bu sohbeti silmek istediğine emin misin? Bu işlem geri alınamaz.")) {
+    confirmDeleteCurrentConversation();
+  }
+}
+
+function confirmDeleteCurrentConversation() {
+  if (isProcessing || !conversations.some((item) => item.id === currentConversationId)) return;
   if (conversations.length === 1) {
     chatHistory = [WELCOME_MESSAGE];
     const only = conversations[0];
@@ -201,6 +212,11 @@ document.getElementById("conversation-select").addEventListener("change", (event
   switchConversation(event.target.value);
 });
 document.getElementById("delete-chat-button").addEventListener("click", deleteCurrentConversation);
+const deleteDialog = document.getElementById("delete-chat-dialog");
+document.getElementById("confirm-delete-chat-button").addEventListener("click", () => {
+  if (deleteDialog?.open) deleteDialog.close();
+  confirmDeleteCurrentConversation();
+});
 
 async function researchWeb() {
   const query = userInput.value.trim();
