@@ -529,7 +529,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   );
 
   if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım teşviki|yatirim tesviki|miktar|üst limit|limit)/u.test(normalized) && /(ipard|tkdk|302[- ]?7|yenilenebilir enerji)/u.test(normalized)) {
-    queries.push("site:tkdk.gov.tr OR site:ipard.tarimorman.gov.tr TKDK IPARD III 13. başvuru çağrı ilanı 2026 302-7 yenilenebilir enerji yatırımları başvuru rehberi");
+    queries.push("site:tkdk.gov.tr OR site:ipard.tarimorman.gov.tr TKDK IPARD III 302-7 yenilenebilir enerji yatırımları 13. başvuru çağrı ilanı 2026 başvuru rehberi");
   }
   if (/(yekdem)/u.test(normalized)) {
     queries.push("YEKDEM " + year + " güncel destekleme mekanizması alım fiyatları süreleri başvuru koşulları EPDK kurul kararı Resmî Gazete");
