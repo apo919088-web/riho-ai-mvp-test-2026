@@ -402,7 +402,8 @@ async function researchWeb() {
       const coverageLabels = {
         sources_selected: "Kaynak seçildi",
         no_results: "Sonuç bulunamadı",
-        results_not_selected: "Sonuç bulundu, kaynak listesine alınmadı",
+        results_not_selected: "Uygun kaynak bulundu ancak son listeye alınmadı",
+        no_eligible_sources: "Sonuç bulundu ancak resmî kaynak koşuluna uygun kaynak yok",
         search_failed: "Arama başarısız",
       };
       for (const [index, coverage] of data.search_coverage.entries()) {
