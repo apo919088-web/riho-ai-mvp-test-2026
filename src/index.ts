@@ -43,7 +43,7 @@ function buildAssistantGuidance(settings: {
       ? "Respond in English unless the user explicitly requests another language."
       : "Reply in the user's language unless asked otherwise.";
 
-  return "\\n\\nAssistant settings (user-selected): " + modeGuidance + " " + styleGuidance + " " + languageGuidance;
+  return "\n\nAssistant settings (user-selected): " + modeGuidance + " " + styleGuidance + " " + languageGuidance;
 }
 
 export default {
