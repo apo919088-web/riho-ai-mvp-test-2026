@@ -577,7 +577,7 @@ export function buildResearchSearchQueries(
  */
 export function buildResearchDomainHints(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR").normalize("NFD")
-    .replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+    .replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
   const domains = new Set([
     "enerji.gov.tr",
     "epdk.gov.tr",
