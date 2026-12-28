@@ -217,6 +217,9 @@ document.getElementById("confirm-delete-chat-button").addEventListener("click", 
   if (deleteDialog?.open) deleteDialog.close();
   confirmDeleteCurrentConversation();
 });
+document.getElementById("cancel-delete-chat-button").addEventListener("click", () => {
+  if (deleteDialog?.open) deleteDialog.close();
+});
 
 async function researchWeb() {
   const query = userInput.value.trim();
