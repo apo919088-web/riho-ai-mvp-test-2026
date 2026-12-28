@@ -402,10 +402,10 @@ async function researchWeb() {
       const coverageLabels = {
         sources_selected: "Kaynak seçildi",
         no_results: "Sonuç bulunamadı",
-        results_not_selected: "Uygun kaynak bulundu ancak son listeye alınmadı",
+        results_not_selected: "Konuyla eşleşen aday bulundu ancak son listeye alınmadı",
         no_eligible_sources: data.official_only
-          ? "Sonuç bulundu ancak resmî kaynak koşuluna uygun kaynak yok"
-          : "Sonuçlar güvenli ve uygun kaynak ölçütünü karşılamadı",
+          ? "Sonuç bulundu ancak konu ve resmî alan adı filtresine uyan aday yok"
+          : "Sonuçlar istenen teknoloji ve kanıt kapsamıyla eşleşmedi",
         search_failed: "Arama başarısız",
       };
       for (const [index, coverage] of data.search_coverage.entries()) {
@@ -414,7 +414,7 @@ async function researchWeb() {
         item.textContent = (index + 1) + ". " + coverage.query + " — " + status +
           " (" + Number(coverage.results_found || 0) + " sonuç, " +
           Number(coverage.government_domain_results || 0) + " kamu alan adı, " +
-          Number(coverage.eligible_sources_found || 0) + " uygun kaynak, " +
+          Number(coverage.topic_relevant_candidates ?? coverage.eligible_sources_found ?? 0) + " konuyla eşleşen aday, " +
           Number(coverage.selected_sources || 0) + " seçilen kaynak)";
         coverageList.appendChild(item);
       }
