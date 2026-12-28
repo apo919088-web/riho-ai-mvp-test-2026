@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchSearchQueries } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, support, application, law, and the original topic", () => {
