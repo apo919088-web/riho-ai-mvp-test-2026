@@ -680,6 +680,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       score: number | null;
       published_date: string | null;
       source_type: "official" | "secondary";
+      query_indexes: number[];
     }>();
     // Keep track of which independent search queries found each source.
     // A single global relevance sort can otherwise let one broad query crowd
