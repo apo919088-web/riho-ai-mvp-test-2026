@@ -1070,9 +1070,12 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       try {
         const extractionResponse = await fetch("https://api.tavily.com/extract", {
           method: "POST",
-          headers: { "content-type": "application/json", accept: "application/json" },
+          headers: {
+            "content-type": "application/json",
+            accept: "application/json",
+            authorization: "Bearer " + tavilyApiKey,
+          },
           body: JSON.stringify({
-            api_key: tavilyApiKey,
             urls: extractionTargets.map((source) => source.url),
             extract_depth: "basic",
             format: "markdown",
