@@ -550,17 +550,18 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const normalizedQuery = query
       .toLocaleLowerCase("tr-TR")
       .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "");
+      .replace(/\p{Diacritic}/gu, "")
+      // Turkish dotless ı is not decomposed by Unicode NFD.
+      .replace(/ı/g, "i");
     const officialOnlyRequested =
       /(?:yalnizca|sadece|only)\b/u.test(normalizedQuery) &&
       /(?:resmi|official|government|public)/u.test(normalizedQuery) &&
       /(?:kaynak|source|kurum|kurulus|institution|agency)/u.test(normalizedQuery);
 
-    // Keep a deterministic subject anchor from the user's opening sentence.
+    // Preserve enough of the opening research brief to include the actual
+    // subject and its key constraints; a single opening sentence can be too vague.
     // The planner may add useful angles, but it cannot replace the core topic.
-    const subjectAnchor = (query.split(/\r?\n/u).find((part) => part.trim().length > 20) || query)
-      .trim()
-      .slice(0, 1_200);
+    const subjectAnchor = query.trim().slice(0, 1_200);
     let searchQueries: string[] = [subjectAnchor];
 
     if (query.length > 300) {
