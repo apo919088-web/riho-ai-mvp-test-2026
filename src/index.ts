@@ -534,10 +534,17 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   if (/(başvuru|basvuru|gerekli belge|evrak|şart|sart|form|başvuru bağlant|basvuru baglant|nasıl başvur|nasil basvur)/u.test(normalized)) {
     queries.push("Türkiye yenilenebilir enerji lisanslı lisanssız üretim destek programı başvuru şartları gerekli belgeler resmî başvuru ekranı " + year);
   }
+  if (/(yekdem|yeka)/u.test(normalized)) {
+    const mechanisms = [
+      normalized.includes("yekdem") ? "YEKDEM 2026 güncel alım fiyatları süreleri başvuru koşulları EPDK kurul kararı" : "",
+      normalized.includes("yeka") ? "YEKA 2026 yarışma şartnamesi kapasite tahsisi sözleşme ve başvuru belgeleri Enerji Bakanlığı" : "",
+    ].filter(Boolean).join(" ve ");
+    queries.push("Türkiye yenilenebilir elektrik üretimi " + mechanisms + " yürürlükte resmî mevzuat ve birincil belgeler");
+  }
   if (/(mevzuat|yönetmelik|yonetmelik|kanun|resmî gazete|resmi gazete|yürürlük|yururluk|güncel düzenleme|guncel duzenleme)/u.test(normalized)) {
     queries.push("Türkiye yenilenebilir enerji güneş rüzgâr hidroelektrik biyokütle yürürlükte mevzuat yönetmelik tebliğ Resmî Gazete " + year);
   }
-  return [...new Set(queries)].slice(0, 8);
+  return [...new Set(queries)].slice(0, 9);
 }
 
 /**
@@ -549,9 +556,9 @@ export function buildResearchSearchQueries(
   query: string,
   plannerQueries: string[],
   subjectAnchor = query.trim().slice(0, 1_200),
-  maxQueries = 8,
+  maxQueries = 9,
 ): string[] {
-  const limit = Math.max(1, Math.min(8, Math.floor(maxQueries)));
+  const limit = Math.max(1, Math.min(9, Math.floor(maxQueries)));
   const mandatory = [...new Set([
     ...buildDeterministicCoverageQueries(query),
     subjectAnchor.trim(),
@@ -717,7 +724,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     // Preserve all deterministic coverage and the original subject anchor.
     // AI-generated suggestions may fill only the remaining query slots.
     const plannerQueries = searchQueries.filter((item) => item !== subjectAnchor);
-    searchQueries = buildResearchSearchQueries(query, plannerQueries, subjectAnchor, 8);
+    searchQueries = buildResearchSearchQueries(query, plannerQueries, subjectAnchor, 9);
 
     const searchAttempts = await Promise.all(searchQueries.map(async (searchQuery, queryIndex) => {
       try {
