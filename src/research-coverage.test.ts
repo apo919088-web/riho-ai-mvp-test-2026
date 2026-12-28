@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildResearchDomainHints, buildResearchSearchQueries, isLikelyCompetentAuthorityDomain, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
-  it("keeps every requested technology, support, application, law, and the original topic", () => {
+  it("keeps every requested technology, current call, law, and the original topic", () => {
     const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları ve güncel mevzuatı araştır.";
     const anchor = query.slice(0, 1_200);
     const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 8);
@@ -14,7 +14,7 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(true);
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
     expect(planned.some((item) => item.includes("TKDK IPARD III 302-7"))).toBe(true);
-    expect(planned.some((item) => item.includes("gerekli belgeler"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).not.toContain("planner query one");
   });
