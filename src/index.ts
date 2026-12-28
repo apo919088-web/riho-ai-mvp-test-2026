@@ -8,6 +8,7 @@ const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 12_000;
+const MAX_RESEARCH_QUERY_CHARS = 5_000;
 
 const SYSTEM_PROMPT =
   "You are RIHO AI, a helpful, friendly, and reliable assistant. Reply in the user's language unless asked otherwise. Be accurate, clear, and useful. Explain ideas with appropriate depth, but stay focused. Never claim that you searched the web, checked a source, verified a fact, or used a tool unless the server explicitly provided the corresponding result. Distinguish established facts, reasonable interpretations, and uncertainty. Always finish your answer with a complete sentence. For web research, use the server-provided current date and source publication/update dates as evidence. For current, latest, official, or in-force questions, prioritize current official primary sources over old PDFs and news summaries. Compare dates; never present an older strategy as current. Label older documents by their stated period and say they may have been superseded. Never invent dates. If evidence cannot establish which document is currently in force, say so. Cite only supplied search results and do not claim independent verification.";
@@ -402,8 +403,8 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
       pages?: unknown;
       total_pages?: unknown;
     };
-    if (typeof body.query !== "string" || !body.query.trim() || body.query.length > 500) {
-      return jsonResponse({ error: "query must be 1–500 characters" }, 400);
+    if (typeof body.query !== "string" || !body.query.trim() || body.query.length > MAX_RESEARCH_QUERY_CHARS) {
+      return jsonResponse({ error: "query must be 1–5,000 characters" }, 400);
     }
     if (typeof body.document_title !== "string" || body.document_title.length > 300) {
       return jsonResponse({ error: "A valid document title is required" }, 400);
@@ -519,8 +520,8 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       return jsonResponse({ error: "Invalid request body" }, 400);
     }
     const body = parsed as { query?: unknown; messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
-    if (typeof body.query !== "string" || !body.query.trim() || body.query.length > 500) {
-      return jsonResponse({ error: "query must be 1–500 characters" }, 400);
+    if (typeof body.query !== "string" || !body.query.trim() || body.query.length > MAX_RESEARCH_QUERY_CHARS) {
+      return jsonResponse({ error: "query must be 1–5,000 characters" }, 400);
     }
     if (!Array.isArray(body.messages)) {
       return jsonResponse({ error: "messages must be an array" }, 400);
