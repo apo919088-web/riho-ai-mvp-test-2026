@@ -546,47 +546,63 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     }
 
     const query = body.query.trim();
-    // Enforce explicit official-only requests on the server, not only in the AI prompt.
-    const normalizedQuery = query.toLocaleLowerCase("tr-TR");
-    // Turkish suffixes (e.g. "kaynakları") must not defeat official-only detection.
+    // Normalize Turkish characters so official-only wording is detected consistently.
+    const normalizedQuery = query
+      .toLocaleLowerCase("tr-TR")
+      .normalize("NFD")
+      .replace(/\p{Diacritic}/gu, "");
     const officialOnlyRequested =
-      /(?:yalnızca|sadece|only)/u.test(normalizedQuery) &&
-      /(?:resm[iî]|official|government|public)/u.test(normalizedQuery) &&
-      /(?:kaynak|source|kurum|kuruluş|institution|agency)/u.test(normalizedQuery);
+      /(?:yalnizca|sadece|only)\b/u.test(normalizedQuery) &&
+      /(?:resmi|official|government|public)/u.test(normalizedQuery) &&
+      /(?:kaynak|source|kurum|kurulus|institution|agency)/u.test(normalizedQuery);
 
-    // Convert the user's long research brief into concise Tavily search queries.
-    // The original brief and chat history remain intact for the final answer.
-    let searchQueries: string[] = [];
-    if (query.length <= 300) {
-      // Short queries are already suitable for Tavily; avoid an unnecessary AI planning call.
-      searchQueries = [query];
-    } else {
+    // Keep a deterministic subject anchor from the user's opening sentence.
+    // The planner may add useful angles, but it cannot replace the core topic.
+    const subjectAnchor = (query.split(/\r?\n|(?<=[.!?])\s+/u).find((part) => part.trim().length > 20) || query)
+      .trim()
+      .slice(0, 1_200);
+    let searchQueries: string[] = [subjectAnchor];
+
+    if (query.length > 300) {
       try {
-      const plannerResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
-        messages: [
-          {
-            role: "system",
-            content: "You create concise web search queries from a user's research brief. Return ONLY a valid JSON array of 1 to 3 strings. Keep each query under 1400 characters. Preserve the user's language, subject, important names, requested date range, and source restrictions (for example official-only). Do not add unrelated topics, organizations, or countries. For a multi-part request, make focused sub-queries. Do not answer the research question.",
-          },
-          { role: "user", content: query },
-        ],
-        max_tokens: 700,
-        stream: false,
-      });
-      const plannerText = plannerResult.choices?.[0]?.message?.content;
-      if (typeof plannerText === "string") {
-        const jsonMatch = plannerText.match(/\[[\s\S]*\]/);
-        if (jsonMatch) {
-          const parsed: unknown = JSON.parse(jsonMatch[0]);
-          if (Array.isArray(parsed)) {
-            searchQueries = parsed
-              .filter((item): item is string => typeof item === "string")
-              .map((item) => item.trim())
-              .filter((item) => item.length > 0 && item.length < 1_500)
-              .slice(0, 3);
+        const plannerResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
+          messages: [
+            {
+              role: "system",
+              content: "Create 1 or 2 concise web search queries from the user's research brief. Return ONLY a valid JSON array of strings. Keep each under 1400 characters. Preserve the exact subject, language, key entities, date range, and source restrictions. Do not add unrelated products, companies, organizations, or topics. Do not answer the research question.",
+            },
+            { role: "user", content: query },
+          ],
+          max_tokens: 500,
+          stream: false,
+        });
+        const plannerText = plannerResult.choices?.[0]?.message?.content;
+        if (typeof plannerText === "string") {
+          const jsonMatch = plannerText.match(/\[[\s\S]*\]/);
+          if (jsonMatch) {
+            const parsed: unknown = JSON.parse(jsonMatch[0]);
+            if (Array.isArray(parsed)) {
+              const anchorTerms = new Set(
+                (subjectAnchor.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{Diacritic}/gu, "").match(/[a-z0-9]{4,}/gu) || [])
+                  .filter((term) => !["icin", "gibi", "olan", "this", "that", "with", "from"].includes(term)),
+              );
+              const relevantPlannerQueries = parsed
+                .filter((item): item is string => typeof item === "string")
+                .map((item) => item.trim())
+                .filter((item) => item.length > 0 && item.length < 1_400)
+                .filter((item) => {
+                  const candidateTerms = new Set(
+                    item.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{Diacritic}/gu, "").match(/[a-z0-9]{4,}/gu) || [],
+                  );
+                  let overlap = 0;
+                  for (const term of anchorTerms) if (candidateTerms.has(term)) overlap++;
+                  return anchorTerms.size < 2 || overlap >= 2;
+                })
+                .slice(0, 2);
+              searchQueries = [subjectAnchor, ...relevantPlannerQueries];
+            }
           }
         }
-      }
       } catch (error) {
         console.error("Research query planning failed:", error);
       }
@@ -594,25 +610,9 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     // Deterministic fallback: do not block research if the AI planner returns
     // unavailable or malformed output.
-    if (searchQueries.length === 0) {
-      if (query.length < 1_500) {
-        searchQueries = [query];
-      } else {
-        const words = query.split(/\s+/u);
-        let chunk = "";
-        for (const word of words) {
-          const candidate = chunk ? chunk + " " + word : word;
-          if (candidate.length >= 1_400 && chunk) {
-            if (searchQueries.length < 3) searchQueries.push(chunk);
-            chunk = word;
-          } else {
-            chunk = candidate;
-          }
-          if (searchQueries.length === 3) break;
-        }
-        if (chunk && searchQueries.length < 3) searchQueries.push(chunk);
-      }
-    }
+    // The subject anchor is always available as a safe fallback. Never send
+    // arbitrary planner output if it failed validation or lost the user's topic.
+    if (searchQueries.length === 0) searchQueries = [subjectAnchor];
 
     if (searchQueries.length === 0) {
       return jsonResponse({
