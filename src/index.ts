@@ -618,8 +618,13 @@ export function isSourceRelevantToSearchQuery(
     { pattern: /\bhes\b|hidroelektrik|hydroelectric/u, evidence: /\bhes\b|hidroelektrik|hydroelectric|hidro enerji/u },
     { pattern: /biyokutle|biyogaz|biomass|biogas|atik[- ]tan enerji/u, evidence: /biyokutle|biyogaz|biomass|biogas|organik atik|atik[- ]tan enerji/u },
   ];
-  const requestedTechnology = technologyGroups.find((group) => group.pattern.test(query));
-  if (requestedTechnology && !requestedTechnology.evidence.test(source)) return false;
+  // A broad subject query may name several technologies at once. Treat
+  // those technologies as alternative subtopics for a single result: a GES
+  // source should remain eligible for the GES part of a GES+RES+HES brief.
+  // Requiring only the first match silently drops RES/HES/biomass evidence.
+  const requestedTechnologies = technologyGroups.filter((group) => group.pattern.test(query));
+  if (requestedTechnologies.length > 0 &&
+      !requestedTechnologies.some((group) => group.evidence.test(source))) return false;
 
   // A current IPARD 302-7 call query must be supported by the actual TKDK
   // 13th-call notice/guide, not a general brochure or an older summary PDF.
