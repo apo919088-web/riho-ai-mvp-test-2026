@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, support, application, law, and the original topic", () => {
@@ -83,5 +83,47 @@ describe("named renewable-energy mechanisms", () => {
     expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
     expect(planned).toContain(query);
+  });
+});
+
+describe("research source relevance gate", () => {
+  it("accepts a direct YEKA GES document for a GES support query", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye güneş enerjisi GES devlet desteği teşvik hibe 2026",
+      "YEKA GES-2026 yarışma şartnamesi",
+      "Güneş enerjisine dayalı kapasite tahsisi ve yarışma başvuru belgeleri."
+    )).toBe(true);
+  });
+
+  it("rejects a generic HES glossary as evidence of HES support", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye hidroelektrik HES devlet desteği teşvik hibe kredi 2026",
+      "Yatırımcı Sözlüğü | Devlet Destekleri ve Teşvikler",
+      "HES hidroelektrik santrali yenilenebilir enerji kaynaklarından biridir. Hibe desteği geri ödemesiz destek çeşididir."
+    )).toBe(false);
+  });
+
+  it("rejects an energy-efficiency news item as a GES generation grant source", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye güneş enerjisi GES yatırım desteği hibe finansman",
+      "Verimlilik Artırıcı Projelere 27 Milyon Lirayı Aşan Destek",
+      "Enerji verimliliği projelerine yatırım bedelinin yüzde 30'u kadar hibe desteği sağlanır."
+    )).toBe(false);
+  });
+
+  it("rejects an IPARD excerpt that does not establish biomass-specific eligibility", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye biyokütle biyogaz devlet desteği hibe finansman",
+      "IPARD III destek broşürü",
+      "Yenilenebilir enerji içeren ortaklaşa yatırımlar için hibe oranı yüzde 70."
+    )).toBe(false);
+  });
+
+  it("accepts a direct wind technical-evaluation source for an RES application query", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye rüzgar enerjisi RES lisanssız başvuru şartları",
+      "Lisanssız Rüzgar Enerji Santrali Başvurularının Teknik Değerlendirme Sonuçları",
+      "Rüzgar enerjisine dayalı başvuruların teknik değerlendirme raporu ve TÜBİTAK izin süreci."
+    )).toBe(true);
   });
 });
