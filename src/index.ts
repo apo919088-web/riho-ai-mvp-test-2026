@@ -511,7 +511,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|ges|res\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle)/u.test(normalized)) {
+  if (!/(yenilenebilir enerji|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle)/u.test(normalized)) {
     return [];
   }
 
