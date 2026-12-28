@@ -686,7 +686,7 @@ export function classifyResearchEvidence(title: string, snippet: string, sourceU
   }
   if (/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText)) {
     if (/sonuc|kazanan|tahsis edildi|yarismalari yapildi|yarismalar yapildi|yarismalar tamamlandi|yarismasi gerceklestirildi/u.test(text)) return "yeka_competition_results";
-    if (/yarismalari.*yapilacak|yarismalarina iliskin duyuru|yarismaya iliskin duyuru|basvuru.*alinacak/u.test(text)) return "yeka_competition_schedule";
+    if (/yarismalari.*yapilacak|yarismalari.*yapilacaktir|yarismalarina iliskin duyuru|yarismaya iliskin duyuru|basvuru.*alinacak/u.test(text)) return "yeka_competition_schedule";
     if (/sartname|sozlesme taslagi|yarismalarina iliskin|yarismaya iliskin|yarisma ilani/u.test(text)) return "yeka_competition_notice_or_documents";
     return "yeka_related";
   }
