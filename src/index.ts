@@ -546,22 +546,46 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     }
 
     const query = body.query.trim();
-    const currentYear = new Date().getUTCFullYear();
-    const currentPolicyQuestion =
-      /\b(current|latest|newest|today|in force|currently valid|up.?to.?date|güncel|bugün|yürürlükte|son durum|yeni dönem)\b/i.test(query) ||
-      /strateji|eylem planı|resmî belge|resmi belge/i.test(query);
 
-    // Current-policy questions need more than one search angle. Keep ordinary
-    // research to one request, but cross-check current policy against official
-    // government and Official Gazette pages.
-    const searchQueries = currentPolicyQuestion
-      ? [
-          query,
-          `Türkiye yapay zekâ ulusal strateji eylem planı ${currentYear} ${currentYear + 4} güncel resmî belge site:sanayi.gov.tr OR site:sp.gov.tr OR site:dijital.gov.tr OR site:tubitak.gov.tr`,
-          `Türkiye Yapay Zekâ Eylem Planı 2026-2030 resmî PDF site:sanayi.gov.tr/yapayzekaeylemplani OR site:sp.gov.tr/temel-politika-belgeleri`,
-          `yapay zekâ strateji eylem planı genelge ${currentYear} site:resmigazete.gov.tr OR site:mevzuat.gov.tr`,
-        ]
-      : [query];
+    // Convert the user's long research brief into concise Tavily search queries.
+    // The original brief and chat history remain intact for the final answer.
+    let searchQueries: string[] = [];
+    try {
+      const plannerResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
+        messages: [
+          {
+            role: "system",
+            content: "You create concise web search queries from a user's research brief. Return ONLY a valid JSON array of 1 to 3 strings. Keep each query under 1400 characters. Preserve the user's language, subject, important names, requested date range, and source restrictions (for example official-only). Do not add unrelated topics, organizations, or countries. For a multi-part request, make focused sub-queries. Do not answer the research question.",
+          },
+          { role: "user", content: query },
+        ],
+        max_tokens: 700,
+        stream: false,
+      });
+      const plannerText = plannerResult.choices?.[0]?.message?.content;
+      if (typeof plannerText === "string") {
+        const jsonMatch = plannerText.match(/\[[\s\S]*\]/);
+        if (jsonMatch) {
+          const parsed: unknown = JSON.parse(jsonMatch[0]);
+          if (Array.isArray(parsed)) {
+            searchQueries = parsed
+              .filter((item): item is string => typeof item === "string")
+              .map((item) => item.trim())
+              .filter((item) => item.length > 0 && item.length < 1_500)
+              .slice(0, 3);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Research query planning failed:", error);
+    }
+
+    if (searchQueries.length === 0) {
+      return jsonResponse({
+        error: "Araştırma sorgusu hazırlanamadı. Lütfen tekrar deneyin veya metni biraz kısaltın.",
+        research_status: "query_planning_failed",
+      }, 502);
+    }
 
     const searchAttempts = await Promise.all(searchQueries.map(async (searchQuery) => {
       try {
@@ -575,13 +599,15 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
             api_key: tavilyApiKey,
             query: searchQuery,
             search_depth: "basic",
-            max_results: currentPolicyQuestion ? 5 : 8,
+            max_results: 8,
             include_answer: false,
             include_published_date: true,
-            include_domains: ["gov.tr", "resmigazete.gov.tr", "meb.gov.tr", "sanayi.gov.tr", "sp.gov.tr", "mevzuat.gov.tr", "tubitak.gov.tr", "dijital.gov.tr"],
-            include_domains_mode: "prefer",
           }),
         });
+        if (!response.ok) {
+          const providerError = (await response.clone().text()).slice(0, 1000);
+          console.error("Tavily search failed:", response.status, providerError);
+        }
         return { response, networkError: false };
       } catch (error) {
         console.error("Tavily network request failed:", error);
