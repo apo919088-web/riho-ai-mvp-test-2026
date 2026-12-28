@@ -403,7 +403,9 @@ async function researchWeb() {
         sources_selected: "Kaynak seçildi",
         no_results: "Sonuç bulunamadı",
         results_not_selected: "Uygun kaynak bulundu ancak son listeye alınmadı",
-        no_eligible_sources: "Sonuç bulundu ancak resmî kaynak koşuluna uygun kaynak yok",
+        no_eligible_sources: data.official_only
+          ? "Sonuç bulundu ancak resmî kaynak koşuluna uygun kaynak yok"
+          : "Sonuçlar güvenli ve uygun kaynak ölçütünü karşılamadı",
         search_failed: "Arama başarısız",
       };
       for (const [index, coverage] of data.search_coverage.entries()) {
