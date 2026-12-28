@@ -628,14 +628,28 @@ export function isSourceRelevantToSearchQuery(
     let host = "";
     try { host = sourceUrl ? new URL(sourceUrl).hostname.toLowerCase() : ""; } catch { return false; }
     const officialTkdkHost = host === "tkdk.gov.tr" || host.endsWith(".tkdk.gov.tr") || host === "ipard.tarimorman.gov.tr" || host.endsWith(".ipard.tarimorman.gov.tr") || host === "yatirimadestek.gov.tr" || host.endsWith(".yatirimadestek.gov.tr");
-    const currentCallText = /13\.?\s*(basvuru )?cagri|on ucuncu (basvuru )?cagri/u.test(normalize(title + " " + snippet));
-    if (!officialTkdkHost || !currentCallText) return false;
+    const currentCallEvidence = normalize(title + " " + snippet);
+    const currentCallText = /13\.?\s*(basvuru )?cagri|on ucuncu (basvuru )?cagri/u.test(currentCallEvidence);
+    const currentCallYearMatches = !/2027/u.test(query) || /2027/u.test(currentCallEvidence);
+    if (!officialTkdkHost || !currentCallText || !currentCallYearMatches) return false;
   }
 
   // A YEKA tender/contract document is not evidence for YEKDEM rates or terms,
   // even if YEKDEM is mentioned incidentally in its definitions.
-  if (/\byekdem\b/u.test(query) && !/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(normalize(title))) return false;
-  if (/\byeka\b/u.test(query) && !/\byeka\b|yenilenebilir enerji kaynak alani/u.test(normalize(title))) return false;
+  if (/\byekdem\b/u.test(query)) {
+    const titleText = normalize(title);
+    const evidenceText = normalize(title + " " + snippet);
+    if (!/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(titleText)) return false;
+    const requestedYear = query.match(/\b20\d{2}\b/u)?.[0];
+    if (requestedYear && !evidenceText.includes(requestedYear)) return false;
+  }
+  if (/\byeka\b/u.test(query)) {
+    const titleText = normalize(title);
+    const evidenceText = normalize(title + " " + snippet);
+    if (!/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText)) return false;
+    const requestedYear = query.match(/\b20\d{2}\b/u)?.[0];
+    if (requestedYear && !evidenceText.includes(requestedYear)) return false;
+  }
 
   const supportFocused = /destek|tesvik|hibe|finansman|kredi|grant|subsidy|support|yatirim/u.test(query);
   if (supportFocused) {
