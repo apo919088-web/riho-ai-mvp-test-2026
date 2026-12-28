@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isSourceRelevantToSearchQuery } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -238,5 +238,51 @@ describe("current IPARD 302-7 call evidence gate", () => {
       "18 Aralık 2026 tarihinde yayımlanan çağrı. Başvuru başlangıcı 12.01.2027, online kapanış 12.02.2027, son teslim 19.02.2027.",
       "https://yatirimadestek.gov.tr/duyuru/55ccc508-d33f-4b19-821a-9088c0985292"
     )).toBe(true);
+  });
+});
+
+describe("official evidence-stage classification", () => {
+  it("distinguishes the 2027 YEKDEM final list from the application notice", () => {
+    expect(classifyResearchEvidence(
+      "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
+      "EPDK Kurulunun 24/12/2026 tarihli ve 15163 sayılı Kararı ile belirlenmiştir.",
+      "https://epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+    )).toBe("yekdem_final_list");
+    expect(classifyResearchEvidence(
+      "2027 yılı YEKDEM Başvurularının Alınması Hakkında",
+      "Başvurular en geç 30 Kasım 2026 tarihine kadar alınacaktır.",
+      "https://www.epdk.gov.tr/Detay/Icerik/4-16464/2027-yili-yekdem-basvurularinin-alinmasi-hakkinda"
+    )).toBe("yekdem_application_notice");
+  });
+
+  it("distinguishes YEKA competition results from schedules and tender documents", () => {
+    expect(classifyResearchEvidence(
+      "YEKA GES-2026 Yarışmalarının sonuçları aşağıdaki gibidir",
+      "Yarışma kapasitesi ve kazanan şirketler açıklandı.",
+      "https://www.enerji.gov.tr/haber-detay?id=31961"
+    )).toBe("yeka_competition_results");
+    expect(classifyResearchEvidence(
+      "YEKA RES-2026 Yarışmaları 02/11/2026 Tarihinde Yapılacaktır",
+      "Yarışmalar 2 Kasım 2026 tarihinde gerçekleştirilecektir.",
+      "https://enerji.gov.tr/duyuru-detay?id=30657"
+    )).toBe("yeka_competition_schedule");
+    expect(classifyResearchEvidence(
+      "YEKA RES-2026 Şartname ve Sözleşme Taslağı",
+      "Yarışma şartnamesi ve sözleşme taslağı.",
+      "https://enerji.gov.tr/duyuru-detay?id=30626"
+    )).toBe("yeka_competition_notice_or_documents");
+  });
+
+  it("identifies the current IPARD call notice separately from the application guide", () => {
+    expect(classifyResearchEvidence(
+      "IPARD III 13. Başvuru Çağrı İlanı",
+      "18 Aralık 2026 tarihinde yayımlanmıştır.",
+      "https://www.tkdk.gov.tr/duyurular/13-cagri"
+    )).toBe("ipard_13th_call_notice");
+    expect(classifyResearchEvidence(
+      "IPARD III 302-7 Başvuru Rehberi",
+      "Yenilenebilir enerji yatırımları için başvuru koşulları.",
+      "https://www.tkdk.gov.tr/Content/File/302-7-rehber.pdf"
+    )).toBe("ipard_application_guide");
   });
 });
