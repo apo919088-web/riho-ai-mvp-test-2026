@@ -12,6 +12,40 @@ const MAX_MESSAGE_CHARS = 12_000;
 const SYSTEM_PROMPT =
   "You are RIHO AI, a helpful, friendly, and reliable assistant. Reply in the user's language unless asked otherwise. Be accurate, clear, and useful. Explain ideas with appropriate depth, but stay focused. Never claim that you searched the web, checked a source, verified a fact, or used a tool unless the server explicitly provided the corresponding result. Distinguish established facts, reasonable interpretations, and uncertainty. Always finish your answer with a complete sentence. For web research, use the server-provided current date and source publication/update dates as evidence. For current, latest, official, or in-force questions, prioritize current official primary sources over old PDFs and news summaries. Compare dates; never present an older strategy as current. Label older documents by their stated period and say they may have been superseded. Never invent dates. If evidence cannot establish which document is currently in force, say so. Cite only supplied search results and do not claim independent verification.";
 
+
+/** Build server-controlled guidance from a small allowlist of assistant settings. */
+function buildAssistantGuidance(settings: {
+  assistant_mode?: unknown;
+  response_style?: unknown;
+  preferred_language?: unknown;
+}): string {
+  const mode = settings.assistant_mode === "business" ? "business" : "personal";
+  const style = ["concise", "detailed"].includes(String(settings.response_style))
+    ? settings.response_style as "concise" | "detailed"
+    : "balanced";
+  const language = settings.preferred_language === "tr" || settings.preferred_language === "en"
+    ? settings.preferred_language
+    : "auto";
+
+  const modeGuidance = mode === "business"
+    ? "The user selected Business AI mode. Prioritize practical business support such as planning, customer communication, operations, marketing, and decision preparation. Be professional, structured, and realistic. Do not invent business facts, legal obligations, financial results, or commitments."
+    : "The user selected Personal AI mode. Prioritize everyday assistance, learning, organization, clear explanations, and practical next steps. Be respectful, supportive, and avoid assuming personal details.";
+
+  const styleGuidance = style === "concise"
+    ? "Prefer short, direct answers unless the user asks for depth."
+    : style === "detailed"
+      ? "Give thorough, well-structured explanations when useful, while staying relevant."
+      : "Use a balanced level of detail appropriate to the request.";
+
+  const languageGuidance = language === "tr"
+    ? "Respond in Turkish unless the user explicitly requests another language."
+    : language === "en"
+      ? "Respond in English unless the user explicitly requests another language."
+      : "Reply in the user's language unless asked otherwise.";
+
+  return "\\n\\nAssistant settings (user-selected): " + modeGuidance + " " + styleGuidance + " " + languageGuidance;
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -110,7 +144,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return jsonResponse({ error: "Invalid request body" }, 400);
     }
-    const body = parsed as { messages?: unknown };
+    const body = parsed as { messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
     if (!Array.isArray(body.messages)) {
       return jsonResponse({ error: "messages must be an array" }, 400);
     }
@@ -137,7 +171,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     // The system prompt is always created by the server. Client-supplied system
     // messages are rejected above and can never replace these instructions.
     const inputs = {
-      messages: [{ role: "system" as const, content: SYSTEM_PROMPT }, ...messages],
+      messages: [{ role: "system" as const, content: SYSTEM_PROMPT + buildAssistantGuidance(body) }, ...messages],
       max_tokens: 4096,
       stream: true,
     } satisfies AiTextGenerationInput & { stream: true };
@@ -484,7 +518,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return jsonResponse({ error: "Invalid request body" }, 400);
     }
-    const body = parsed as { query?: unknown; messages?: unknown };
+    const body = parsed as { query?: unknown; messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
     if (typeof body.query !== "string" || !body.query.trim() || body.query.length > 500) {
       return jsonResponse({ error: "query must be 1–500 characters" }, 400);
     }
@@ -619,7 +653,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       : "Web search returned no usable sources. Tell the user that no suitable sources were found and do not invent citations.";
 
     const aiMessages = [
-      { role: "system" as const, content: SYSTEM_PROMPT + "\n\n" + researchContext },
+      { role: "system" as const, content: SYSTEM_PROMPT + buildAssistantGuidance(body) + "\n\n" + researchContext },
       ...messages,
     ];
     const aiResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
