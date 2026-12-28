@@ -278,7 +278,7 @@ async function handleDiscoverOfficialPdfs(request: Request): Promise<Response> {
         });
       } catch { /* Ignore malformed links. */ }
     }
-    const documents = [...found.values()].slice(0, 6);
+    const documents = [...found.values()].slice(0, 8);
     return jsonResponse({ status: documents.length ? "found" : "not_found", page_url: page.toString(), documents,
       message: documents.length ? "Resmî sayfada PDF bağlantıları bulundu; belgeyi açmadan önce başlığını kontrol edin." : "Resmî sayfa açıldı ancak ilgili PDF bağlantısı otomatik bulunamadı." });
   } catch (error) {
@@ -1084,13 +1084,12 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       ).sort(byRelevance)
     );
     const selected = new Map<string, (typeof eligibleSources)[number]>();
-    // Reserve up to two distinct sources for every planned query. The former
-    // 12-source ceiling could leave later topics without any evidence in the
-    // model context even when Tavily had returned relevant results.
+    // Reserve up to two distinct sources per query, while keeping the model
+    // context bounded so extracted official evidence is not pushed out by noise.
     for (let round = 0; round < 2 && selected.size < 16; round++) {
       for (const querySources of sortedByQuery) {
         const candidate = querySources[round];
-        if (candidate && !selected.has(candidate.url) && selected.size < 24) {
+        if (candidate && !selected.has(candidate.url) && selected.size < 16) {
           selected.set(candidate.url, candidate);
         }
       }
