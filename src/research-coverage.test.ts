@@ -5,15 +5,18 @@ describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
     const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları ve güncel mevzuatı araştır.";
     const anchor = query.slice(0, 1_200);
-    const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 8);
+    const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 12);
 
-    expect(planned).toHaveLength(8);
+    expect(planned).toHaveLength(12);
     expect(planned).toContain(anchor);
     expect(planned.some((item) => item.includes("güneş enerjisi GES"))).toBe(true);
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(true);
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(true);
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
     expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("IPARD III 13."))).toBe(true);
+    expect(planned.some((item) => item.includes("site:yatirimadestek.gov.tr") && item.includes("12.01.2027"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:epdk.gov.tr") && item.includes("2027 yılı YEKDEM"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
     expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru rehberi"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).toContain("planner query one");
@@ -21,14 +24,14 @@ describe("research search coverage planning", () => {
 
   it("uses planner suggestions only in slots left after mandatory coverage", () => {
     const query = "Türkiye yenilenebilir enerji genel görünümü";
-    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"], query, 8);
+    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"], query, 12);
 
     expect(planned).toContain(query);
     expect(planned).toContain("planner one");
     expect(planned).toContain("planner two");
     expect(planned).toContain("planner three");
     expect(planned).not.toContain("planner four");
-    expect(planned.length).toBeLessThanOrEqual(8);
+    expect(planned.length).toBeLessThanOrEqual(12);
   });
 
   it("keeps the user's topic even when the requested query limit is tight", () => {
@@ -79,10 +82,10 @@ describe("research source discovery hints", () => {
 describe("named renewable-energy mechanisms", () => {
   it("creates separate current-source searches for YEKDEM, YEKA, and the current IPARD 302-7 call", () => {
     const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
-    const planned = buildResearchSearchQueries(query, [], query, 9);
-    expect(planned).toHaveLength(9);
-    expect(planned.some((item) => item.includes("2027 yılı YEKDEM başvurularının alınması"))).toBe(true);
-    expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
+    const planned = buildResearchSearchQueries(query, [], query, 12);
+    expect(planned).toHaveLength(12);
+    expect(planned.some((item) => item.includes("2027 yılı YEKDEM Başvurularının Alınması Hakkında"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
     expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru rehberi"))).toBe(true);
     expect(planned).toContain(query);
   });
@@ -192,5 +195,14 @@ describe("current IPARD 302-7 call evidence gate", () => {
       "302-7 yenilenebilir enerji yatırımları ve başvuru tarihleri.",
       "https://example.com/ipard-13-cagri"
     )).toBe(false);
+  });
+
+  it("accepts the official Yatırım Destek announcement for call dates, but not as a TKDK guide", () => {
+    expect(isSourceRelevantToSearchQuery(
+      callQuery,
+      "IPARD III Programı On Üçüncü Başvuru Çağrı İlanı Yayınlandı",
+      "18 Aralık 2026 tarihinde yayımlanan çağrı. Başvuru başlangıcı 12.01.2027, online kapanış 12.02.2027, son teslim 19.02.2027.",
+      "https://yatirimadestek.gov.tr/duyuru/55ccc508-d33f-4b19-821a-9088c0985292"
+    )).toBe(true);
   });
 });
