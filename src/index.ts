@@ -518,7 +518,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   const technologies = [
     { pattern: /güneş|gunes|ges|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
     { pattern: /rüzgâr|ruzgar|res\b|wind/u, label: "rüzgâr enerjisi RES" },
-    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj/u, label: "hidroelektrik enerji HES" },
+    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|hes\b/u, label: "hidroelektrik enerji HES" },
     { pattern: /biyokütle|biyokutle|biyogaz|biyoyakıt|biyoyakit|atık|atik/u, label: "biyokütle biyogaz atıktan enerji" },
   ];
   const mentioned = technologies.filter((item) => item.pattern.test(normalized));
