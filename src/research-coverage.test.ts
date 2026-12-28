@@ -21,7 +21,7 @@ describe("research search coverage planning", () => {
 
   it("uses planner suggestions only in slots left after mandatory coverage", () => {
     const query = "Türkiye yenilenebilir enerji genel görünümü";
-    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"]);
+    const planned = buildResearchSearchQueries(query, ["planner one", "planner two", "planner three", "planner four"], query, 8);
 
     expect(planned).toContain(query);
     expect(planned).toContain("planner one");
