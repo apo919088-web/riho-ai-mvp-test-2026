@@ -737,7 +737,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           body: JSON.stringify({
             api_key: tavilyApiKey,
             query: searchQuery,
-            search_depth: "basic",
+            search_depth: /(yekdem|yeka|mevzuat|başvuru|gerekli belgeler|yönetmelik|tebliğ)/iu.test(searchQuery) ? "advanced" : "basic",
             max_results: 8,
             include_answer: false,
             include_published_date: true,
