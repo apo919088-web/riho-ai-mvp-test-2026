@@ -73,3 +73,15 @@ describe("research source discovery hints", () => {
     expect(domains.length).toBeLessThanOrEqual(20);
   });
 });
+
+
+describe("named renewable-energy mechanisms", () => {
+  it("creates a dedicated current-source search for explicitly requested YEKDEM and YEKA", () => {
+    const query = "Türkiye GES RES HES biyokütle YEKDEM YEKA 2026 destek başvuru mevzuat";
+    const planned = buildResearchSearchQueries(query, [], query, 9);
+    expect(planned).toHaveLength(9);
+    expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
+    expect(planned).toContain(query);
+  });
+});
