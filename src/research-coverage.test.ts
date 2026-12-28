@@ -81,9 +81,9 @@ describe("named renewable-energy mechanisms", () => {
     const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
     const planned = buildResearchSearchQueries(query, [], query, 9);
     expect(planned).toHaveLength(9);
-    expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
+    expect(planned.some((item) => item.includes("2027 yılı YEKDEM başvurularının alınması"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026 başvuru rehberi"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı 302-7 yenilenebilir enerji 2027 başvuru rehberi"))).toBe(true);
     expect(planned).toContain(query);
   });
 });
@@ -159,6 +159,38 @@ describe("competent-authority discovery hints", () => {
     expect(isLikelyCompetentAuthorityDomain(
       "https://www.ankara.bel.tr/duyuru",
       "Türkiye YEKDEM 2026 güncel alım fiyatları EPDK kurul kararı"
+    )).toBe(false);
+  });
+});
+
+
+describe("current IPARD 302-7 call evidence gate", () => {
+  const callQuery = "site:tkdk.gov.tr IPARD III 302-7 13. başvuru çağrı ilanı 2027 başvuru rehberi";
+
+  it("accepts the current 13th-call notice from TKDK", () => {
+    expect(isSourceRelevantToSearchQuery(
+      callQuery,
+      "IPARD III 13. Başvuru Çağrı İlanı",
+      "18 Aralık 2026 tarihinde yayımlanan 13. çağrı kapsamında 302-7 yenilenebilir enerji yatırımları.",
+      "https://www.tkdk.gov.tr/duyurular/ipard-iii-13-basvuru-cagri-ilani"
+    )).toBe(true);
+  });
+
+  it("rejects an older/general IPARD brochure even if it mentions 302-7 and renewable energy", () => {
+    expect(isSourceRelevantToSearchQuery(
+      callQuery,
+      "IPARD III destek broşürü",
+      "302-7 kapsamında rüzgâr, biyokütle ve güneş enerjisi yatırımları desteklenebilir.",
+      "https://www.tkdk.gov.tr/Content/File/IPARD-III-brosur.pdf"
+    )).toBe(false);
+  });
+
+  it("rejects a secondary source repeating the 13th-call title", () => {
+    expect(isSourceRelevantToSearchQuery(
+      callQuery,
+      "IPARD III 13. Başvuru Çağrı İlanı",
+      "302-7 yenilenebilir enerji yatırımları ve başvuru tarihleri.",
+      "https://example.com/ipard-13-cagri"
     )).toBe(false);
   });
 });
