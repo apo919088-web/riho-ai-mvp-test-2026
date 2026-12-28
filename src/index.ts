@@ -1100,7 +1100,9 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
               try {
                 const resultUrl = new URL(item.url);
                 const sourceUrl = new URL(source.url);
-                return resultUrl.origin === sourceUrl.origin && resultUrl.pathname === sourceUrl.pathname;
+                return resultUrl.origin === sourceUrl.origin &&
+                  resultUrl.pathname === sourceUrl.pathname &&
+                  resultUrl.searchParams.toString() === sourceUrl.searchParams.toString();
               } catch { return false; }
             });
             if (typeof extracted?.raw_content === "string" && extracted.raw_content.trim()) {
