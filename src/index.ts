@@ -1058,7 +1058,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       extracted_content: null as string | null,
       extraction_status: (source.source_type !== "government_domain"
         ? "not_attempted"
-        : /\.pdf(?:$|[?#])/i.test(source.url)
+        : (/\.pdf(?:$|[?#])/i.test(source.url) || /pdf/i.test(source.title))
           ? "pdf_page_reader_required"
           : "pending") as "not_attempted" | "pdf_page_reader_required" | "pending" | "extracted" | "failed",
     }));
