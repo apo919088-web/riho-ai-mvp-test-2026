@@ -639,14 +639,19 @@ export function isSourceRelevantToSearchQuery(
   if (/\byekdem\b/u.test(query)) {
     const titleText = normalize(title);
     const evidenceText = normalize(title + " " + snippet);
-    if (!/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(titleText)) return false;
+    const directYekdemTitle = /\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(titleText);
+    const officialFinalListTitle = /nihai yek listesi/u.test(titleText) &&
+      /yek destekleme mekanizmasi|\byekdem\b/u.test(evidenceText);
+    if (!directYekdemTitle && !officialFinalListTitle) return false;
     const requestedYear = query.match(/\b20\d{2}\b/u)?.[0];
     if (requestedYear && !evidenceText.includes(requestedYear)) return false;
   }
   if (/\byeka\b/u.test(query)) {
     const titleText = normalize(title);
     const evidenceText = normalize(title + " " + snippet);
-    if (!/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText)) return false;
+    const directYekaTitle = /\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText);
+    const namedYekaMechanismInExcerpt = /yeka\s+(ges|res)[- ]?20\d{2}/u.test(evidenceText);
+    if (!directYekaTitle && !namedYekaMechanismInExcerpt) return false;
     const requestedYear = query.match(/\b20\d{2}\b/u)?.[0];
     if (requestedYear && !evidenceText.includes(requestedYear)) return false;
   }
@@ -680,7 +685,7 @@ export function classifyResearchEvidence(title: string, snippet: string, sourceU
     return "yekdem_related";
   }
   if (/\byeka\b|yenilenebilir enerji kaynak alani/u.test(titleText)) {
-    if (/sonuc|kazanan|tahsis edildi|yarismalar yapildi|yarismalar tamamlandi|yarismasi gerceklestirildi/u.test(text)) return "yeka_competition_results";
+    if (/sonuc|kazanan|tahsis edildi|yarismalari yapildi|yarismalar yapildi|yarismalar tamamlandi|yarismasi gerceklestirildi/u.test(text)) return "yeka_competition_results";
     if (/yarismalari.*yapilacak|yarismalarina iliskin duyuru|yarismaya iliskin duyuru|basvuru.*alinacak/u.test(text)) return "yeka_competition_schedule";
     if (/sartname|sozlesme taslagi|yarismalarina iliskin|yarismaya iliskin|yarisma ilani/u.test(text)) return "yeka_competition_notice_or_documents";
     return "yeka_related";
