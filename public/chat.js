@@ -22,6 +22,119 @@ let currentConversationId = "";
 let chatHistory = [];
 let isProcessing = false;
 
+const ASSISTANT_SETTINGS_KEY = "riho-ai-assistant-settings-v1";
+const TASKS_STORAGE_KEY = "riho-ai-tasks-v1";
+let assistantSettings = { mode: "personal", responseStyle: "balanced", language: "auto" };
+let assistantTasks = [];
+
+function loadAssistantWorkspace() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(ASSISTANT_SETTINGS_KEY) || "null");
+    if (saved && ["personal", "business"].includes(saved.mode) &&
+        ["balanced", "concise", "detailed"].includes(saved.responseStyle) &&
+        ["auto", "tr", "en"].includes(saved.language)) {
+      assistantSettings = saved;
+      document.getElementById("save-preferences").checked = true;
+    }
+  } catch (error) {
+    console.warn("Could not load assistant preferences:", error);
+  }
+  document.getElementById("assistant-mode").value = assistantSettings.mode;
+  document.getElementById("response-style").value = assistantSettings.responseStyle;
+  document.getElementById("preferred-language").value = assistantSettings.language;
+  try {
+    const savedTasks = JSON.parse(localStorage.getItem(TASKS_STORAGE_KEY) || "[]");
+    if (Array.isArray(savedTasks)) {
+      assistantTasks = savedTasks
+        .filter((task) => task && typeof task.id === "string" &&
+          typeof task.text === "string" && typeof task.done === "boolean")
+        .slice(0, 100);
+    }
+  } catch (error) {
+    console.warn("Could not load assistant tasks:", error);
+  }
+  renderAssistantTasks();
+}
+
+function updateAssistantSettings() {
+  assistantSettings = {
+    mode: document.getElementById("assistant-mode").value,
+    responseStyle: document.getElementById("response-style").value,
+    language: document.getElementById("preferred-language").value,
+  };
+  if (document.getElementById("save-preferences").checked) {
+    try {
+      localStorage.setItem(ASSISTANT_SETTINGS_KEY, JSON.stringify(assistantSettings));
+    } catch (error) {
+      console.warn("Could not save assistant preferences:", error);
+    }
+  } else {
+    localStorage.removeItem(ASSISTANT_SETTINGS_KEY);
+  }
+}
+
+function getAssistantRequestOptions() {
+  return {
+    assistant_mode: assistantSettings.mode,
+    response_style: assistantSettings.responseStyle,
+    preferred_language: assistantSettings.language,
+  };
+}
+
+function persistAssistantTasks() {
+  try {
+    localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(assistantTasks.slice(0, 100)));
+  } catch (error) {
+    console.warn("Could not save assistant tasks:", error);
+  }
+}
+
+function renderAssistantTasks() {
+  const list = document.getElementById("task-list");
+  if (!list) return;
+  list.replaceChildren();
+  for (const task of assistantTasks) {
+    const item = document.createElement("li");
+    if (task.done) item.classList.add("done");
+    const toggle = document.createElement("input");
+    toggle.type = "checkbox";
+    toggle.checked = task.done;
+    toggle.setAttribute("aria-label", task.done ? "Görevi tamamlanmadı olarak işaretle" : "Görevi tamamlandı olarak işaretle");
+    toggle.addEventListener("change", () => {
+      task.done = toggle.checked;
+      persistAssistantTasks();
+      renderAssistantTasks();
+    });
+    const label = document.createElement("span");
+    label.textContent = task.text;
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Sil";
+    remove.setAttribute("aria-label", "Görevi sil: " + task.text);
+    remove.addEventListener("click", () => {
+      assistantTasks = assistantTasks.filter((entry) => entry.id !== task.id);
+      persistAssistantTasks();
+      renderAssistantTasks();
+    });
+    item.append(toggle, label, remove);
+    list.appendChild(item);
+  }
+}
+
+function addAssistantTask() {
+  const input = document.getElementById("task-input");
+  const text = input.value.trim();
+  if (!text || assistantTasks.length >= 100) return;
+  assistantTasks.unshift({
+    id: "task-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7),
+    text: text.slice(0, 180),
+    done: false,
+  });
+  input.value = "";
+  persistAssistantTasks();
+  renderAssistantTasks();
+}
+
 function createConversationRecord(messages = [WELCOME_MESSAGE]) {
   return {
     id: createConversationId(),
@@ -204,6 +317,15 @@ userInput.addEventListener("keydown", function (event) {
 sendButton.addEventListener("click", sendMessage);
 researchButton.addEventListener("click", researchWeb);
 
+loadAssistantWorkspace();
+for (const id of ["assistant-mode", "response-style", "preferred-language", "save-preferences"]) {
+  document.getElementById(id).addEventListener("change", updateAssistantSettings);
+}
+document.getElementById("add-task-button").addEventListener("click", addAssistantTask);
+document.getElementById("task-input").addEventListener("keydown", (event) => {
+  if (event.key === "Enter") addAssistantTask();
+});
+
 loadConversations();
 renderChatHistory();
 
@@ -240,7 +362,7 @@ async function researchWeb() {
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000) }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), ...getAssistantRequestOptions() }),
     });
     const data = await response.json();
 
@@ -297,9 +419,9 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
-      sourceDate.textContent = source.published_date
-        ? "Yayınlanma / güncellenme tarihi (Tavily tahmini): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.";
+      sourceDate.textContent = (source.source_type === "official" ? "Resmî birincil kaynak · " : "İkincil kaynak · ") + (source.published_date
+        ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
+        : "Yayınlanma tarihi tespit edilemedi.");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
@@ -524,7 +646,7 @@ async function sendMessage() {
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: buildRequestMessages(chatHistory) }),
+      body: JSON.stringify({ messages: buildRequestMessages(chatHistory), ...getAssistantRequestOptions() }),
     });
 
     if (!response.ok) {
@@ -607,12 +729,94 @@ async function sendMessage() {
   }
 }
 
+function normalizeAssistantMarkdown(content) {
+  return String(content || "")
+    .replace(/\\([\\*_{}\[\]()#+.!>-])/g, "$1")
+    .replace(/&#91;/gi, "[")
+    .replace(/&#93;/gi, "]")
+    .replace(/&ast;/gi, "*")
+    .replace(/&amp;/gi, "&");
+}
+
+function appendInlineAssistantMarkdown(parent, text) {
+  const pattern = /\*\*([^*]+)\*\*|\*([^*]+)\*|\x60([^\x60]+)\x60|\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g;
+  let cursor = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > cursor) parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+    let node;
+    if (match[1] !== undefined) {
+      node = document.createElement("strong");
+      node.textContent = match[1];
+    } else if (match[2] !== undefined) {
+      node = document.createElement("em");
+      node.textContent = match[2];
+    } else if (match[3] !== undefined) {
+      node = document.createElement("code");
+      node.textContent = match[3];
+    } else {
+      node = document.createElement("a");
+      node.textContent = match[4];
+      try {
+        const url = new URL(match[5]);
+        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported link");
+        node.href = url.toString();
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+      } catch {
+        node = document.createTextNode(match[0]);
+      }
+    }
+    parent.appendChild(node);
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < text.length) parent.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
+function renderAssistantMarkdown(container, content) {
+  const lines = normalizeAssistantMarkdown(content).split(/\r?\n/);
+  let activeList = null;
+  let activeListType = "";
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      activeList = null;
+      activeListType = "";
+      continue;
+    }
+    const heading = /^(#{1,3})\s+(.+)$/.exec(line);
+    const bullet = /^[-*]\s+(.+)$/.exec(line);
+    const numbered = /^\d+[.)]\s+(.+)$/.exec(line);
+    if (bullet || numbered) {
+      const type = bullet ? "ul" : "ol";
+      if (!activeList || activeListType !== type) {
+        activeList = document.createElement(type);
+        container.appendChild(activeList);
+        activeListType = type;
+      }
+      const item = document.createElement("li");
+      appendInlineAssistantMarkdown(item, (bullet || numbered)[1]);
+      activeList.appendChild(item);
+      continue;
+    }
+    activeList = null;
+    activeListType = "";
+    const block = document.createElement(heading ? "h3" : "p");
+    appendInlineAssistantMarkdown(block, heading ? heading[2] : line);
+    container.appendChild(block);
+  }
+}
+
 function addMessageToChat(role, content) {
   const messageEl = document.createElement("div");
   messageEl.className = "message " + role + "-message";
-  const paragraph = document.createElement("p");
-  paragraph.textContent = content;
-  messageEl.appendChild(paragraph);
+  if (role === "assistant") {
+    renderAssistantMarkdown(messageEl, content);
+  } else {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+    messageEl.appendChild(paragraph);
+  }
   chatMessages.appendChild(messageEl);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }

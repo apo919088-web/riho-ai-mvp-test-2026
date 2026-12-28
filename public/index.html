@@ -55,6 +55,23 @@
       }
       .chat-topline { padding: 13px 17px; border-bottom: 1px solid var(--line); color: #a9c6df; font-size: 12px; display: flex; align-items: center; justify-content: space-between; }
       .chat-topline strong { color: #e7f5ff; font-weight: 650; }
+      .assistant-workspace { padding: 12px; border-bottom: 1px solid var(--line); background: rgba(8, 25, 43, .72); display: grid; gap: 10px; }
+      .mode-row, .preference-row, .task-entry { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      .workspace-label { color: #9bc9ef; font-size: 11px; font-weight: 750; letter-spacing: .08em; }
+      .assistant-workspace select, .assistant-workspace input[type="text"] { min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid rgba(116, 177, 226, .22); border-radius: 9px; background: #0d2035; color: var(--text); font: inherit; font-size: 12px; }
+      .assistant-workspace select { flex: 1; }
+      .assistant-workspace button { min-height: 36px; padding: 0 11px; border: 1px solid rgba(76, 190, 255, .35); border-radius: 9px; background: rgba(15, 74, 116, .45); color: #b9e5ff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; }
+      .assistant-workspace details { border-top: 1px solid var(--line); padding-top: 9px; }
+      .assistant-workspace summary { color: #a9c6df; font-size: 12px; cursor: pointer; }
+      .preference-row label { color: var(--muted); font-size: 11px; }
+      .preference-row input[type="checkbox"] { accent-color: var(--blue); }
+      .task-entry input { flex: 1; }
+      .task-list { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+      .task-list li { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; color: #dceeff; font-size: 12px; }
+      .task-list li span { flex: 1; overflow-wrap: anywhere; }
+      .task-list li.done span { color: #7892ab; text-decoration: line-through; }
+      .task-list button { min-height: 28px; padding: 0 8px; }
+      .workspace-note { margin: 0; color: #7892ab; font-size: 10px; line-height: 1.4; }
       .chat-messages { flex: 1; overflow-y: auto; padding: 19px 15px; background: linear-gradient(180deg, rgba(12, 31, 52, .55), rgba(5, 17, 31, .35)); }
       .conversation-tools { display: flex; gap: 8px; align-items: center; padding: 9px 12px; border-bottom: 1px solid var(--line); background: rgba(7, 20, 35, .55); }
       .conversation-tools select { flex: 1; min-width: 0; height: 36px; padding: 0 9px; border: 1px solid rgba(116, 177, 226, .22); border-radius: 9px; background: #0d2035; color: var(--text); font: inherit; font-size: 12px; }
@@ -103,28 +120,156 @@
         .message { max-width: 94%; }
         #send-button { padding: 0 14px; }
       }
+
+      /* RIHO AI full-screen workspace and collapsible navigation */
+      html, body { width: 100%; height: 100%; min-height: 100%; }
+      body { padding: 0; overflow: hidden; }
+      .app-shell { width: 100%; max-width: none; height: 100dvh; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+      .app-header { height: 64px; min-height: 64px; display: flex; align-items: center; gap: 13px; padding: 0 18px; border-bottom: 1px solid var(--line); background: rgba(6, 16, 31, .88); }
+      .menu-toggle, .header-new-chat { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 12px; background: #0d2035; color: #c8eaff; font: inherit; font-size: 22px; cursor: pointer; }
+      .menu-toggle { line-height: 1; }
+      .header-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .header-brand .brand-mark { width: 38px; height: 38px; margin: 0; border-radius: 12px; font-size: 19px; }
+      .header-brand h1 { font-size: 18px; letter-spacing: .1em; }
+      .header-brand .tagline { margin: 3px 0 0; font-size: 9px; letter-spacing: .13em; }
+      .header-status { margin-left: auto; }
+      .app-content { flex: 1; min-height: 0; display: flex; padding: 12px 16px 14px; }
+      .chat-container { width: 100%; max-width: 1120px; height: 100%; min-height: 0; margin: 0 auto; border-radius: 18px; }
+      .chat-topline { min-height: 48px; }
+      .chat-messages { padding: 24px clamp(16px, 5vw, 64px); }
+      .message { max-width: min(82%, 820px); padding: 14px 17px; font-size: 15px; }
+      .message-input { padding: 14px; }
+      #user-input { min-height: 50px; max-height: 180px; }
+      #send-button, #research-button { min-height: 50px; }
+      .app-footer { padding: 0 12px 8px; text-align: center; color: #607b96; font-size: 10px; }
+      .sidebar { position: fixed; z-index: 30; inset: 0 auto 0 0; width: min(320px, 86vw); padding: max(14px, env(safe-area-inset-top)) 14px max(18px, env(safe-area-inset-bottom)); overflow-y: auto; transform: translateX(-105%); transition: transform .22s ease; border-right: 1px solid rgba(91, 190, 255, .2); background: #08182a; box-shadow: 18px 0 55px rgba(0,0,0,.38); }
+      body.sidebar-open .sidebar { transform: translateX(0); }
+      .sidebar-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+      .sidebar-heading strong { color: #eaf7ff; font-size: 14px; letter-spacing: .08em; }
+      .sidebar-close { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: #10243b; color: #c8eaff; font-size: 20px; cursor: pointer; }
+      .sidebar-section-title { margin: 18px 8px 8px; color: #7194b5; font-size: 10px; font-weight: 800; letter-spacing: .14em; }
+      .sidebar-nav { display: grid; gap: 5px; }
+      .sidebar-nav button { width: 100%; min-height: 42px; padding: 0 11px; display: flex; align-items: center; gap: 10px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #c5d9eb; text-align: left; font: inherit; font-size: 13px; }
+      .sidebar-nav button.active { border-color: rgba(53,169,255,.25); background: rgba(29,111,174,.2); color: #9edaff; }
+      .sidebar-nav button:disabled { color: #6d8298; cursor: not-allowed; opacity: .8; }
+      .coming-soon { margin-left: auto; color: #68829d; font-size: 9px; }
+      .sidebar .assistant-workspace { margin-top: 14px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: transparent; }
+      .sidebar .conversation-tools { display: grid; grid-template-columns: 1fr auto auto; padding: 12px 0; border: 0; background: transparent; }
+      .sidebar .conversation-tools select { grid-column: 1 / -1; width: 100%; }
+      .sidebar .assistant-workspace details { padding-top: 12px; }
+      .sidebar-backdrop { display: none; position: fixed; z-index: 20; inset: 0; background: rgba(0, 5, 13, .62); backdrop-filter: blur(2px); }
+      body.sidebar-open .sidebar-backdrop { display: block; }
+      .sidebar .workspace-label { display: block; width: 100%; }
+      .sidebar .mode-row { display: grid; grid-template-columns: 1fr; }
+      .sidebar .assistant-workspace select { width: 100%; }
+      .sidebar .preference-row { align-items: center; }
+      .sidebar .preference-row label { flex: 1; }
+      @media (min-width: 900px) { .app-content { padding: 18px 28px 20px; } }
+      @media (max-width: 600px) {
+        .app-header { height: 56px; min-height: 56px; padding: 0 10px; gap: 9px; }
+        .menu-toggle, .header-new-chat { width: 38px; height: 38px; flex-basis: 38px; }
+        .header-brand .brand-mark { display: none; }
+        .header-brand h1 { font-size: 16px; }
+        .header-brand .tagline { font-size: 8px; }
+        .header-status { font-size: 8px; padding: 5px 7px; }
+        .app-content { padding: 7px; }
+        .chat-container { border-radius: 14px; }
+        .chat-topline { padding: 10px 13px; }
+        .message { max-width: 94%; font-size: 14px; }
+        .message-input { gap: 6px; padding: 9px; }
+        #user-input { min-height: 46px; padding: 10px; font-size: 13px; }
+        #research-button { padding: 0 9px; font-size: 11px; }
+        #send-button { padding: 0 11px; font-size: 12px; }
+        .app-footer { display: none; }
+      }
+      @media (prefers-reduced-motion: reduce) { .sidebar { transition: none; } }
+
     </style>
   </head>
   <body>
-    <main class="app-shell">
-      <header>
-        <div class="brand-mark" aria-hidden="true">R</div>
-        <h1>RIHO AI</h1>
-        <p class="tagline">CONNECT • THINK • CREATE</p>
-        <div class="status"><span class="status-dot"></span> AI READY</div>
-        <p class="intro">Herkes için küresel yapay zekâ asistanı.</p>
-      </header>
-
-      <section class="chat-container" aria-label="RIHO AI sohbet alanı">
-        <div class="chat-topline">
-          <strong>RIHO AI</strong>
-          <span>Akıllı sohbet</span>
-        </div>
+    <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
+    <aside class="sidebar" id="sidebar" aria-label="RIHO AI menüsü" aria-hidden="true">
+      <div class="sidebar-heading">
+        <strong>RIHO AI MENÜ</strong>
+        <button class="sidebar-close" id="sidebar-close" type="button" aria-label="Menüyü kapat">×</button>
+      </div>
+      <div class="sidebar-nav" aria-label="Ana seçenekler">
+        <button class="active" type="button" data-nav="chat">✦ <span>Yeni sohbet / Ana sayfa</span></button>
+        <button type="button" data-nav="research">⌕ <span>Araştırma Merkezi</span></button>
+      </div>
+      <div class="sidebar-section-title">ASİSTAN ARAÇLARI</div>
+      <div class="sidebar-nav">
+        <button type="button" data-nav="personal">◉ <span>Kişisel AI</span></button>
+        <button type="button" data-nav="business">▦ <span>İşletme AI</span></button>
+        <button type="button" data-nav="tasks">✓ <span>Görevlerim</span></button>
+      </div>
+      <div class="sidebar-section-title">RIHO EKOSİSTEMİ</div>
+      <div class="sidebar-nav">
+        <button type="button" disabled>▤ <span>Projeler ve Bilgi</span><span class="coming-soon">Yakında</span></button>
+        <button type="button" disabled>▧ <span>Dosyalar ve Belgeler</span><span class="coming-soon">Yakında</span></button>
+        <button type="button" disabled>◖ <span>Ses ve Görsel</span><span class="coming-soon">Yakında</span></button>
+        <button type="button" disabled>文 <span>Öğrenme ve Çeviri</span><span class="coming-soon">Yakında</span></button>
+      </div>
+              <section class="assistant-workspace" aria-label="Kişisel asistan araçları">
+          <div class="mode-row">
+            <label class="workspace-label" for="assistant-mode">ASİSTAN MODU</label>
+            <select id="assistant-mode" aria-label="Asistan modu">
+              <option value="personal">Kişisel AI</option>
+              <option value="business">İşletme AI</option>
+            </select>
+          </div>
+          <details>
+            <summary>Yanıt ve dil tercihleri</summary>
+            <div class="preference-row" style="margin-top:9px">
+              <label for="response-style">Yanıt biçimi</label>
+              <select id="response-style">
+                <option value="balanced">Dengeli</option>
+                <option value="concise">Kısa ve öz</option>
+                <option value="detailed">Ayrıntılı</option>
+              </select>
+              <label for="preferred-language">Yanıt dili</label>
+              <select id="preferred-language">
+                <option value="auto">Otomatik</option>
+                <option value="tr">Türkçe</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="preference-row" style="margin-top:9px">
+              <input id="save-preferences" type="checkbox" />
+              <label for="save-preferences">Tercihlerimi bu cihazda kaydet</label>
+            </div>
+            <p class="workspace-note">Tercihler varsayılan olarak kaydedilmez. Bu seçeneği açarsan yalnızca bu cihazın tarayıcısında saklanır.</p>
+          </details>
+          <details>
+            <summary>Görevlerim</summary>
+            <div class="task-entry" style="margin-top:9px">
+              <input id="task-input" type="text" maxlength="180" placeholder="Yeni görev yaz…" aria-label="Yeni görev" />
+              <button id="add-task-button" type="button">Ekle</button>
+            </div>
+            <ul id="task-list" class="task-list" aria-live="polite"></ul>
+            <p class="workspace-note">Görevler bu cihazda saklanır; henüz hesaplar arasında eşitlenmez.</p>
+          </details>
+        </section>
         <div class="conversation-tools" aria-label="Sohbet geçmişi yönetimi">
           <select id="conversation-select" aria-label="Önceki sohbetler"></select>
           <button id="new-chat-button" type="button">Yeni sohbet</button>
           <button id="delete-chat-button" type="button" aria-label="Bu sohbeti sil">Sil</button>
         </div>
+
+    </aside>
+    <main class="app-shell">
+      <header class="app-header">
+        <button class="menu-toggle" id="menu-toggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="sidebar">☰</button>
+        <div class="header-brand">
+          <div class="brand-mark" aria-hidden="true">R</div>
+          <div><h1>RIHO AI</h1><p class="tagline">CONNECT • THINK • CREATE</p></div>
+        </div>
+        <div class="status header-status"><span class="status-dot"></span> AI READY</div>
+        <button class="header-new-chat" id="header-new-chat" type="button" aria-label="Yeni sohbet başlat">＋</button>
+      </header>
+      <div class="app-content">
+        <section class="chat-container" aria-label="RIHO AI sohbet alanı">
+          <div class="chat-topline"><strong>RIHO AI</strong><span>Akıllı sohbet</span></div>
         <dialog id="delete-chat-dialog" aria-labelledby="delete-chat-title" aria-describedby="delete-chat-description">
           <h2 id="delete-chat-title">Sohbet silinsin mi?</h2>
           <p id="delete-chat-description">Bu sohbet ve bu cihaza kaydedilmiş mesaj geçmişi silinecek. Bu işlem geri alınamaz.</p>
@@ -133,21 +278,64 @@
             <button id="confirm-delete-chat-button" class="danger-button" type="button">Evet, sil</button>
           </div>
         </dialog>
-        <div id="chat-messages" class="chat-messages" aria-live="polite">
-          <div class="message assistant-message">
-            <p>Merhaba! Ben RIHO AI. Sana nasıl yardımcı olabilirim?</p>
+
+          <div id="chat-messages" class="chat-messages" aria-live="polite">
+            <div class="message assistant-message"><p>Merhaba! Ben RIHO AI. Sana nasıl yardımcı olabilirim?</p></div>
           </div>
-        </div>
-        <div class="typing-indicator" id="typing-indicator">RIHO AI düşünüyor…</div>
-        <div class="message-input">
-          <textarea id="user-input" placeholder="Mesajını buraya yaz…" rows="1" autofocus aria-label="Mesajın"></textarea>
-          <button id="research-button" type="button" aria-label="Web’de araştır">Araştır</button>
-          <button id="send-button" type="button">Gönder</button>
-        </div>
-      </section>
-      <footer>RIHO AI · CONNECT • THINK • CREATE</footer>
+          <div class="typing-indicator" id="typing-indicator">RIHO AI düşünüyor…</div>
+          <div class="message-input">
+            <textarea id="user-input" placeholder="Mesajını buraya yaz…" rows="1" autofocus aria-label="Mesajın"></textarea>
+            <button id="research-button" type="button" aria-label="Web’de araştır">Araştır</button>
+            <button id="send-button" type="button">Gönder</button>
+          </div>
+        </section>
+      </div>
+      <footer class="app-footer">RIHO AI · CONNECT • THINK • CREATE</footer>
     </main>
+    <script>
+      (() => {
+        const body = document.body;
+        const menu = document.getElementById("sidebar");
+        const toggle = document.getElementById("menu-toggle");
+        const close = document.getElementById("sidebar-close");
+        const backdrop = document.getElementById("sidebar-backdrop");
+        const setOpen = (open) => {
+          body.classList.toggle("sidebar-open", open);
+          menu.setAttribute("aria-hidden", String(!open));
+          menu.inert = !open;
+          toggle.setAttribute("aria-expanded", String(open));
+          toggle.setAttribute("aria-label", open ? "Menüyü kapat" : "Menüyü aç");
+        };
+        toggle.addEventListener("click", () => setOpen(!body.classList.contains("sidebar-open")));
+        close.addEventListener("click", () => setOpen(false));
+        backdrop.addEventListener("click", () => setOpen(false));
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape") setOpen(false);
+        });
+        document.getElementById("header-new-chat").addEventListener("click", () => {
+          document.getElementById("new-chat-button").click();
+        });
+        document.querySelectorAll("[data-nav]").forEach((button) => {
+          button.addEventListener("click", () => {
+            const target = button.dataset.nav;
+            if (target === "personal" || target === "business") {
+              document.getElementById("assistant-mode").value = target;
+              document.getElementById("assistant-mode").dispatchEvent(new Event("change"));
+            } else if (target === "tasks") {
+              document.querySelector("#sidebar details:last-of-type").open = true;
+            } else if (target === "research") {
+              document.getElementById("user-input").focus();
+              document.getElementById("user-input").placeholder = "Araştırmak istediğin konuyu yaz…";
+            } else if (target === "chat") {
+              document.getElementById("user-input").focus();
+            }
+            document.querySelectorAll("[data-nav]").forEach((item) => item.classList.toggle("active", item === button));
+            setOpen(false);
+          });
+        });
+      })();
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" referrerpolicy="no-referrer"></script>
-    <script src="chat.js?v=riho-preview-20261228-dialog-1"></script>
+    <script src="chat.js?v=riho-research-reliability-2"></script>
   </body>
 </html>
