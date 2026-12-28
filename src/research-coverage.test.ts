@@ -312,3 +312,38 @@ describe("official result evidence matching", () => {
     )).toBe(true);
   });
 });
+
+
+describe("actual 2026 official competition outcome evidence", () => {
+  it("accepts the Ministry's completed YEKA GES-2026 result page and final award totals", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKA GES-2026 yarışma sonuçları",
+      "Ülkemize Toplamda 1,9 Milyar Dolarlık Yeni Yatırım Kazandıracağız",
+      "03.11.2026 YEKA GES-2026 Yarışmalarının sonuçları aşağıdaki gibidir. 11 ayrı sahada 785 MW bağlantı kapasitesi tahsis edildi; üç saha iptal edildi. Kazanan şirketler ve saha bazlı sonuç tablosu yayımlandı.",
+      "https://www.enerji.gov.tr/haber-detay?id=31961"
+    )).toBe(true);
+    expect(classifyResearchEvidence(
+      "Ülkemize Toplamda 1,9 Milyar Dolarlık Yeni Yatırım Kazandıracağız",
+      "YEKA GES-2026 Yarışmalarının sonuçları aşağıdaki gibidir. 11 ayrı sahada 785 MW tahsis edildi.",
+      "https://www.enerji.gov.tr/haber-detay?id=31961"
+    )).toBe("yeka_competition_results");
+  });
+
+  it("accepts the Ministry's completed YEKA RES-2026 result page and site-level award table", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKA RES-2026 yarışma sonuçları",
+      "YEKA RES-2026 Yarışmaları Yapıldı",
+      "02.11.2026. Yedi YEKA alanında 1.500 MW tahsis edildi. Yarışma sonuçları; kazanan şirketler, saha kapasiteleri, alım fiyatları ve katkı bedelleriyle yayımlandı.",
+      "https://www.enerji.gov.tr/haber-detay?id=31958"
+    )).toBe(true);
+  });
+
+  it("accepts the official 2027 YEK final-list publication record as distinct from the application notice", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı fiyat cetveli yayımlandı",
+      "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
+      "25.12.2026 tarihinde yayımlanan duyuruda, 24/12/2026 tarihli ve 15163 sayılı Kurul Kararı ile 2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişilerin belirlendiği açıklanmıştır.",
+      "https://www.epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+    )).toBe(true);
+  });
+});
