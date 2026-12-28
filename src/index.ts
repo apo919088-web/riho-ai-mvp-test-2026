@@ -612,7 +612,7 @@ export function isSourceRelevantToSearchQuery(
     let host = "";
     try { host = sourceUrl ? new URL(sourceUrl).hostname.toLowerCase() : ""; } catch { return false; }
     const officialTkdkHost = host === "tkdk.gov.tr" || host.endsWith(".tkdk.gov.tr") || host === "ipard.tarimorman.gov.tr" || host.endsWith(".ipard.tarimorman.gov.tr") || host === "yatirimadestek.gov.tr" || host.endsWith(".yatirimadestek.gov.tr");
-    const currentCallText = /13\.?\s*(basvuru )?cagri|on ucuncu cagri/u.test(normalize(title + " " + snippet));
+    const currentCallText = /13\.?\s*(basvuru )?cagri|on ucuncu (basvuru )?cagri/u.test(normalize(title + " " + snippet));
     if (!officialTkdkHost || !currentCallText) return false;
   }
 
