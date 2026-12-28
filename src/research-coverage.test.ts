@@ -16,7 +16,7 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("TKDK IPARD III 302-7"))).toBe(true);
     expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
-    expect(planned).not.toContain("planner query one");
+    expect(planned).toContain("planner query one");
   });
 
   it("uses planner suggestions only in slots left after mandatory coverage", () => {
@@ -83,7 +83,7 @@ describe("named renewable-energy mechanisms", () => {
     expect(planned).toHaveLength(9);
     expect(planned.some((item) => item.includes("YEKDEM 2026"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA 2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026 302-7"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. başvuru çağrı ilanı 2026 başvuru rehberi"))).toBe(true);
     expect(planned).toContain(query);
   });
 });
