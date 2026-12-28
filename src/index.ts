@@ -547,9 +547,12 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     const query = body.query.trim();
     // Enforce explicit official-only requests on the server, not only in the AI prompt.
+    const normalizedQuery = query.toLocaleLowerCase("tr-TR");
+    // Turkish suffixes (e.g. "kaynakları") must not defeat official-only detection.
     const officialOnlyRequested =
-      /(?:^|[^\p{L}\p{N}])(?:yalnızca|sadece|only)(?=$|[^\p{L}\p{N}])[\s\S]{0,220}(?:^|[^\p{L}\p{N}])(?:resm[iî]|official|government|public)(?=$|[^\p{L}\p{N}])[\s\S]{0,120}(?:^|[^\p{L}\p{N}])(?:kaynak|source|kurum|kuruluş|institution|agency)(?=$|[^\p{L}\p{N}])/iu.test(query) ||
-      /(?:^|[^\p{L}\p{N}])(?:resm[iî]|official)(?=$|[^\p{L}\p{N}])\s+(?:kaynaklar?|sources?)(?=$|[^\p{L}\p{N}])[\s\S]{0,120}(?:^|[^\p{L}\p{N}])(?:yalnızca|sadece|only)(?=$|[^\p{L}\p{N}])/iu.test(query);
+      /(?:yalnızca|sadece|only)/u.test(normalizedQuery) &&
+      /(?:resm[iî]|official|government|public)/u.test(normalizedQuery) &&
+      /(?:kaynak|source|kurum|kuruluş|institution|agency)/u.test(normalizedQuery);
 
     // Convert the user's long research brief into concise Tavily search queries.
     // The original brief and chat history remain intact for the final answer.
