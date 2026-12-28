@@ -680,43 +680,74 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       score: number | null;
       published_date: string | null;
       source_type: "official" | "secondary";
+      query_indexes: number[];
     }>();
-    for (const item of resultSets.flat()) {
-      if (typeof item.url !== "string") continue;
-      try {
-        const parsedUrl = new URL(item.url);
-        if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) continue;
-        const host = parsedUrl.hostname.toLowerCase();
-        const official = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
-        const normalizedUrl = parsedUrl.toString();
-        if (!uniqueSources.has(normalizedUrl)) {
-          uniqueSources.set(normalizedUrl, {
-            title: String(item.title || "Başlıksız kaynak").slice(0, 300),
-            url: normalizedUrl,
-            snippet: String(item.content || "").slice(0, 1200),
-            score: typeof item.score === "number" ? item.score : null,
-            published_date: typeof item.published_date === "string" && !Number.isNaN(Date.parse(item.published_date)) ? item.published_date : null,
-            source_type: official ? "official" : "secondary",
-          });
+    // Keep track of which independent search queries found each source.
+    // A single global relevance sort can otherwise let one broad query crowd
+    // every other requested subtopic out of the final evidence set.
+    resultSets.forEach((resultSet, queryIndex) => {
+      for (const item of resultSet) {
+        if (typeof item.url !== "string") continue;
+        try {
+          const parsedUrl = new URL(item.url);
+          if (parsedUrl.protocol !== "https:" || parsedUrl.username || parsedUrl.password) continue;
+          const host = parsedUrl.hostname.toLowerCase();
+          const official = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+          const normalizedUrl = parsedUrl.toString();
+          const existing = uniqueSources.get(normalizedUrl);
+          if (existing) {
+            if (!existing.query_indexes.includes(queryIndex)) existing.query_indexes.push(queryIndex);
+            if ((typeof item.score === "number" ? item.score : -1) > (existing.score ?? -1)) {
+              existing.score = typeof item.score === "number" ? item.score : existing.score;
+              existing.snippet = String(item.content || "").slice(0, 1200) || existing.snippet;
+            }
+          } else {
+            uniqueSources.set(normalizedUrl, {
+              title: String(item.title || "Başlıksız kaynak").slice(0, 300),
+              url: normalizedUrl,
+              snippet: String(item.content || "").slice(0, 1200),
+              score: typeof item.score === "number" ? item.score : null,
+              published_date: typeof item.published_date === "string" && !Number.isNaN(Date.parse(item.published_date)) ? item.published_date : null,
+              source_type: official ? "official" : "secondary",
+              query_indexes: [queryIndex],
+            });
+          }
+        } catch {
+          // Ignore malformed source URLs.
         }
-      } catch {
-        // Ignore malformed source URLs.
       }
-    }
+    });
 
     const eligibleSources = [...uniqueSources.values()].filter((source) =>
       !officialOnlyRequested || source.source_type === "official"
     );
-    const sources = eligibleSources
-      .sort((a, b) => {
-        const dateA = a.published_date ? Date.parse(a.published_date) : 0;
-        const dateB = b.published_date ? Date.parse(b.published_date) : 0;
-        const scoreA = a.score ?? -1;
-        const scoreB = b.score ?? -1;
-        if (scoreA !== scoreB) return scoreB - scoreA;
-        return dateB - dateA;
-      })
-      .slice(0, 12);
+    const byRelevance = (a: typeof eligibleSources[number], b: typeof eligibleSources[number]) => {
+      const scoreA = a.score ?? -1;
+      const scoreB = b.score ?? -1;
+      if (scoreA !== scoreB) return scoreB - scoreA;
+      const dateA = a.published_date ? Date.parse(a.published_date) : 0;
+      const dateB = b.published_date ? Date.parse(b.published_date) : 0;
+      return dateB - dateA;
+    };
+    // First reserve up to two sources per successful query, round-robin.
+    // Then use any remaining slots for the strongest overall evidence.
+    const sortedByQuery = resultSets.map((_, queryIndex) =>
+      eligibleSources.filter((source) => source.query_indexes.includes(queryIndex)).sort(byRelevance)
+    );
+    const selected = new Map<string, (typeof eligibleSources)[number]>();
+    for (let round = 0; round < 2 && selected.size < 12; round++) {
+      for (const querySources of sortedByQuery) {
+        const candidate = querySources[round];
+        if (candidate && !selected.has(candidate.url) && selected.size < 12) {
+          selected.set(candidate.url, candidate);
+        }
+      }
+    }
+    for (const source of [...eligibleSources].sort(byRelevance)) {
+      if (selected.size >= 12) break;
+      if (!selected.has(source.url)) selected.set(source.url, source);
+    }
+    const sources = [...selected.values()].sort(byRelevance);
 
     if (sources.length === 0) {
       return jsonResponse({
