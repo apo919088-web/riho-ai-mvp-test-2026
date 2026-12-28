@@ -419,9 +419,9 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
-      sourceDate.textContent = source.published_date
-        ? "Yayınlanma / güncellenme tarihi (Tavily tahmini): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.";
+      sourceDate.textContent = (source.source_type === "official" ? "Resmî birincil kaynak · " : "İkincil kaynak · ") + (source.published_date
+        ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
+        : "Yayınlanma tarihi tespit edilemedi.");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
@@ -729,12 +729,94 @@ async function sendMessage() {
   }
 }
 
+function normalizeAssistantMarkdown(content) {
+  return String(content || "")
+    .replace(/\\\\([\\\\*_{}\\[\\]()#+.!>\\-])/g, "$1")
+    .replace(/&#91;/gi, "[")
+    .replace(/&#93;/gi, "]")
+    .replace(/&ast;/gi, "*")
+    .replace(/&amp;/gi, "&");
+}
+
+function appendInlineAssistantMarkdown(parent, text) {
+  const pattern = /\\*\\*([^*]+)\\*\\*|\\*([^*]+)\\*|`([^`]+)`|\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g;
+  let cursor = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > cursor) parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+    let node;
+    if (match[1] !== undefined) {
+      node = document.createElement("strong");
+      node.textContent = match[1];
+    } else if (match[2] !== undefined) {
+      node = document.createElement("em");
+      node.textContent = match[2];
+    } else if (match[3] !== undefined) {
+      node = document.createElement("code");
+      node.textContent = match[3];
+    } else {
+      node = document.createElement("a");
+      node.textContent = match[4];
+      try {
+        const url = new URL(match[5]);
+        if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Unsupported link");
+        node.href = url.toString();
+        node.target = "_blank";
+        node.rel = "noopener noreferrer";
+      } catch {
+        node = document.createTextNode(match[0]);
+      }
+    }
+    parent.appendChild(node);
+    cursor = pattern.lastIndex;
+  }
+  if (cursor < text.length) parent.appendChild(document.createTextNode(text.slice(cursor)));
+}
+
+function renderAssistantMarkdown(container, content) {
+  const lines = normalizeAssistantMarkdown(content).split(/\\r?\\n/);
+  let activeList = null;
+  let activeListType = "";
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) {
+      activeList = null;
+      activeListType = "";
+      continue;
+    }
+    const heading = /^(#{1,3})\\s+(.+)$/.exec(line);
+    const bullet = /^[-*]\\s+(.+)$/.exec(line);
+    const numbered = /^\\d+[.)]\\s+(.+)$/.exec(line);
+    if (bullet || numbered) {
+      const type = bullet ? "ul" : "ol";
+      if (!activeList || activeListType !== type) {
+        activeList = document.createElement(type);
+        container.appendChild(activeList);
+        activeListType = type;
+      }
+      const item = document.createElement("li");
+      appendInlineAssistantMarkdown(item, (bullet || numbered)[1]);
+      activeList.appendChild(item);
+      continue;
+    }
+    activeList = null;
+    activeListType = "";
+    const block = document.createElement(heading ? "h3" : "p");
+    appendInlineAssistantMarkdown(block, heading ? heading[2] : line);
+    container.appendChild(block);
+  }
+}
+
 function addMessageToChat(role, content) {
   const messageEl = document.createElement("div");
   messageEl.className = "message " + role + "-message";
-  const paragraph = document.createElement("p");
-  paragraph.textContent = content;
-  messageEl.appendChild(paragraph);
+  if (role === "assistant") {
+    renderAssistantMarkdown(messageEl, content);
+  } else {
+    const paragraph = document.createElement("p");
+    paragraph.textContent = content;
+    messageEl.appendChild(paragraph);
+  }
   chatMessages.appendChild(messageEl);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
