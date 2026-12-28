@@ -528,18 +528,14 @@ function buildDeterministicCoverageQueries(query: string): string[] {
     "Türkiye " + item.label + " devlet desteği teşvik hibe kredi finansman başvuru şartları " + year + " resmî"
   );
 
-  if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım teşviki|yatirim tesviki|miktar|üst limit|limit)/u.test(normalized)) {
-    queries.push("Türkiye yenilenebilir enerji yatırımları güncel hibe ve teşvik programları TKDK IPARD III 302-7 başvuru çağrısı başvuru rehberi KOSGEB TÜBİTAK " + year);
+  if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım teşviki|yatirim tesviki|miktar|üst limit|limit)/u.test(normalized) && /(ipard|tkdk|302[- ]?7|yenilenebilir enerji)/u.test(normalized)) {
+    queries.push("site:tkdk.gov.tr OR site:ipard.tarimorman.gov.tr TKDK IPARD III 13. başvuru çağrı ilanı 2026 302-7 yenilenebilir enerji yatırımları başvuru rehberi");
   }
-  if (/(başvuru|basvuru|gerekli belge|evrak|şart|sart|form|başvuru bağlant|basvuru baglant|nasıl başvur|nasil basvur)/u.test(normalized)) {
-    queries.push("Türkiye yenilenebilir enerji lisanslı lisanssız üretim destek programı başvuru şartları gerekli belgeler resmî başvuru ekranı " + year);
+  if (/(yekdem)/u.test(normalized)) {
+    queries.push("YEKDEM " + year + " güncel destekleme mekanizması alım fiyatları süreleri başvuru koşulları EPDK kurul kararı Resmî Gazete");
   }
-  if (/(yekdem|yeka)/u.test(normalized)) {
-    const mechanisms = [
-      normalized.includes("yekdem") ? "YEKDEM " + year + " güncel alım fiyatları süreleri başvuru koşulları EPDK kurul kararı" : "",
-      normalized.includes("yeka") ? "YEKA " + year + " yarışma şartnamesi kapasite tahsisi sözleşme ve başvuru belgeleri Enerji Bakanlığı" : "",
-    ].filter(Boolean).join(" ve ");
-    queries.push("Türkiye yenilenebilir elektrik üretimi " + mechanisms + " yürürlükte resmî mevzuat ve birincil belgeler");
+  if (/(yeka)/u.test(normalized)) {
+    queries.push("YEKA " + year + " yarışma şartnamesi kapasite tahsisi sözleşme ve başvuru belgeleri Enerji ve Tabii Kaynaklar Bakanlığı Resmî Gazete");
   }
   if (/(mevzuat|yönetmelik|yonetmelik|kanun|resmî gazete|resmi gazete|yürürlük|yururluk|güncel düzenleme|guncel duzenleme)/u.test(normalized)) {
     queries.push("Türkiye yenilenebilir enerji güneş rüzgâr hidroelektrik biyokütle yürürlükte mevzuat yönetmelik tebliğ Resmî Gazete " + year);
@@ -602,6 +598,11 @@ export function isSourceRelevantToSearchQuery(
   ];
   const requestedTechnology = technologyGroups.find((group) => group.pattern.test(query));
   if (requestedTechnology && !requestedTechnology.evidence.test(source)) return false;
+
+  // A YEKA tender/contract document is not evidence for YEKDEM rates or terms,
+  // even if YEKDEM is mentioned incidentally in its definitions.
+  if (/\byekdem\b/u.test(query) && !/\byekdem\b|yenilenebilir enerji kaynaklarini destekleme mekanizmasi/u.test(normalize(title))) return false;
+  if (/\byeka\b/u.test(query) && !/\byeka\b|yenilenebilir enerji kaynak alani/u.test(normalize(title))) return false;
 
   const supportFocused = /destek|tesvik|hibe|finansman|kredi|grant|subsidy|support|yatirim/u.test(query);
   if (supportFocused) {
