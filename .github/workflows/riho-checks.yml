@@ -3,7 +3,7 @@ name: RIHO AI checks
 on:
   pull_request:
   push:
-    branches: [riho-vds-foundation]
+    branches: [riho-vds-foundation, feature/research-evidence-coverage-fix]
 
 permissions:
   contents: read
