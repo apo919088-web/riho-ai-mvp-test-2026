@@ -1147,7 +1147,11 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       official_only: officialOnlyRequested,
       response: typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "",
       message: partialResearch
-        ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu. Gösterilen kaynaklar bağımsız olarak doğrulanmadı."
+        ? (failedAttempts.length > 0 && extractionFailureCount > 0
+          ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu ve bazı resmî sayfaların tam metni çıkarılamadı."
+          : failedAttempts.length > 0
+            ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu."
+            : "Arama tamamlandı; ancak bazı resmî sayfaların tam metni çıkarılamadı.") + " Kaynaklar bağımsız olarak doğrulanmadı."
         : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       partial: partialResearch,
       search_coverage: searchQueries.map((searchQuery, queryIndex) => {
