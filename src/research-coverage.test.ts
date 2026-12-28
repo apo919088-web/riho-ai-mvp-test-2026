@@ -99,6 +99,32 @@ describe("named renewable-energy mechanisms", () => {
 });
 
 describe("research source relevance gate", () => {
+  it("keeps a source relevant to any one technology in a multi-technology brief", () => {
+    const broadQuery = "Türkiye yenilenebilir enerji GES, RES, HES ve biyokütle devlet destekleri";
+    expect(isSourceRelevantToSearchQuery(
+      broadQuery,
+      "YEKA RES-2026 yarışma sonuçları",
+      "Rüzgâr enerjisine dayalı yarışmalar ve kapasite tahsisi."
+    )).toBe(true);
+    expect(isSourceRelevantToSearchQuery(
+      broadQuery,
+      "YEKA GES-2026 yarışma sonuçları",
+      "Güneş enerjisine dayalı yarışmalar ve kapasite tahsisi."
+    )).toBe(true);
+    expect(isSourceRelevantToSearchQuery(
+      broadQuery,
+      "HES yatırımcı sözlüğü",
+      "Hidroelektrik santraller hakkında genel tanımlar."
+    )).toBe(true);
+  });
+
+  it("still rejects a source unrelated to every technology in a multi-technology brief", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "Türkiye yenilenebilir enerji GES, RES, HES ve biyokütle devlet destekleri",
+      "IPARD kırsal kalkınma rehberi",
+      "Hayvancılık ve tarımsal işletme yatırımları."
+    )).toBe(false);
+  });
   it("accepts a direct YEKA GES document for a GES support query", () => {
     expect(isSourceRelevantToSearchQuery(
       "Türkiye güneş enerjisi GES devlet desteği teşvik hibe 2026",
