@@ -415,7 +415,7 @@ async function researchWeb() {
           " (" + Number(coverage.results_found || 0) + " sonuç, " +
           Number(coverage.government_domain_results || 0) + " kamu alan adı, " +
           Number(coverage.authority_domain_candidates || 0) + " yetkili kurum alan adı adayı, " +
-          Number(coverage.topic_relevant_candidates ?? coverage.eligible_sources_found ?? 0) + " konuyla eşleşen aday, "
+          Number(coverage.topic_relevant_candidates ?? coverage.eligible_sources_found ?? 0) + " konuyla eşleşen aday, " +
           Number(coverage.selected_sources || 0) + " seçilen kaynak)";
         coverageList.appendChild(item);
       }
@@ -444,7 +444,7 @@ async function researchWeb() {
         const related = selectedSources
           .map((source, sourceIndex) => ({ source, sourceIndex }))
           .filter(({ source }) => Array.isArray(source.query_indexes) && source.query_indexes.includes(queryIndex));
-        const authoritySources = related.filter(({ source }) => source.authority_match === true);
+        const authoritySources = related.filter(({ source }) => Array.isArray(source.authority_query_indexes) && source.authority_query_indexes.includes(queryIndex));
         const publicSources = related.filter(({ source }) => source.source_type === "government_domain");
 
         const queryCell = document.createElement("td");
