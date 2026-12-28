@@ -115,11 +115,27 @@ describe("research source relevance gate", () => {
     )).toBe(false);
   });
 
+  it("rejects an older YEKDEM source for a 2027-specific query", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı",
+      "2026 yılı YEKDEM Nihai YEK Listesi",
+      "2026 yılına ait YEKDEM uygulama bilgileri."
+    )).toBe(false);
+  });
+
+  it("rejects an older YEKA tender document for a 2026-specific query", () => {
+    expect(isSourceRelevantToSearchQuery(
+      "YEKA 2026 yarışma sonuçları",
+      "YEKA GES-2025 yarışma ilanı",
+      "2025 yılı güneş enerjisi kapasite tahsisi."
+    )).toBe(false);
+  });
+
   it("accepts an EPDK source whose title directly identifies YEKDEM", () => {
     expect(isSourceRelevantToSearchQuery(
       "YEKDEM 2026 güncel destekleme mekanizması alım fiyatları EPDK kurul kararı",
       "Yenilenebilir Enerji Kaynaklarını Destekleme Mekanizması YEKDEM",
-      "YEKDEM kapsamındaki üretim tesislerine uygulanacak fiyatlar."
+      "2026 YEKDEM kapsamındaki üretim tesislerine uygulanacak fiyatlar."
     )).toBe(true);
   });
 
@@ -181,7 +197,7 @@ describe("current IPARD 302-7 call evidence gate", () => {
     expect(isSourceRelevantToSearchQuery(
       callQuery,
       "IPARD III 13. Başvuru Çağrı İlanı",
-      "18 Aralık 2026 tarihinde yayımlanan 13. çağrı kapsamında 302-7 yenilenebilir enerji yatırımları.",
+      "18 Aralık 2026 tarihinde yayımlanan 13. çağrı kapsamında 2027 başvuru döneminde 302-7 yenilenebilir enerji yatırımları.",
       "https://www.tkdk.gov.tr/duyurular/ipard-iii-13-basvuru-cagri-ilani"
     )).toBe(true);
   });
