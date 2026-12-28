@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, isLikelyCompetentAuthorityDomain, isSourceRelevantToSearchQuery } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -49,6 +49,15 @@ describe("research search coverage planning", () => {
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(false);
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(false);
     expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(false);
+  });
+});
+
+
+describe("official-source request detection", () => {
+  it("treats a direct request for official sources as an official-source constraint", () => {
+    expect(isOfficialOnlyRequested("Resmî kaynakları, başvuru tarihlerini ve koşulları göster.")).toBe(true);
+    expect(isOfficialOnlyRequested("Yalnızca resmî kaynakları kullan.")).toBe(true);
+    expect(isOfficialOnlyRequested("Kaynakları göster.")).toBe(false);
   });
 });
 
