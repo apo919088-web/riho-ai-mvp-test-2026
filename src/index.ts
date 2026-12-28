@@ -558,7 +558,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     // Keep a deterministic subject anchor from the user's opening sentence.
     // The planner may add useful angles, but it cannot replace the core topic.
-    const subjectAnchor = (query.split(/\r?\n|(?<=[.!?])\s+/u).find((part) => part.trim().length > 20) || query)
+    const subjectAnchor = (query.split(/\r?\n/u).find((part) => part.trim().length > 20) || query)
       .trim()
       .slice(0, 1_200);
     let searchQueries: string[] = [subjectAnchor];
