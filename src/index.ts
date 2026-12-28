@@ -590,14 +590,14 @@ export function isSourceRelevantToSearchQuery(
   snippet: string,
 ): boolean {
   const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
-    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+    .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
   const query = normalize(searchQuery);
   const source = normalize(title + " " + snippet);
 
   const technologyGroups: Array<{ pattern: RegExp; evidence: RegExp }> = [
-    { pattern: /\\bges\\b|gunes enerjisi|solar/u, evidence: /\\bges\\b|gunes enerjisi|solar|fotovoltaik/u },
-    { pattern: /\\bres\\b|ruzgar enerjisi|wind/u, evidence: /\\bres\\b|ruzgar enerjisi|wind|ruzgar kaynagina/u },
-    { pattern: /\\bhes\\b|hidroelektrik|hydroelectric/u, evidence: /\\bhes\\b|hidroelektrik|hydroelectric|hidro enerji/u },
+    { pattern: /\bges\b|gunes enerjisi|solar/u, evidence: /\bges\b|gunes enerjisi|solar|fotovoltaik/u },
+    { pattern: /\bres\b|ruzgar enerjisi|wind/u, evidence: /\bres\b|ruzgar enerjisi|wind|ruzgar kaynagina/u },
+    { pattern: /\bhes\b|hidroelektrik|hydroelectric/u, evidence: /\bhes\b|hidroelektrik|hydroelectric|hidro enerji/u },
     { pattern: /biyokutle|biyogaz|biomass|biogas|atik[- ]tan enerji/u, evidence: /biyokutle|biyogaz|biomass|biogas|organik atik|atik[- ]tan enerji/u },
   ];
   const requestedTechnology = technologyGroups.find((group) => group.pattern.test(query));
