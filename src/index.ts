@@ -546,6 +546,10 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     }
 
     const query = body.query.trim();
+    // Enforce explicit official-only requests on the server, not only in the AI prompt.
+    const officialOnlyRequested =
+      /\\b(?:yalnızca|sadece|only)\\b[\\s\\S]{0,220}\\b(?:resm[iî]|official|government|public)\\b[\\s\\S]{0,120}\\b(?:kaynak|source|kurum|kuruluş|institution|agency)/i.test(query) ||
+      /\\b(?:resm[iî]|official)\\s+(?:kaynaklar?|sources?)\\b[\\s\\S]{0,120}\\b(?:yalnızca|sadece|only)\\b/i.test(query);
 
     // Convert the user's long research brief into concise Tavily search queries.
     // The original brief and chat history remain intact for the final answer.
@@ -669,21 +673,25 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       }
     }
 
-    const sources = [...uniqueSources.values()]
+    const eligibleSources = [...uniqueSources.values()].filter((source) =>
+      !officialOnlyRequested || source.source_type === "official"
+    );
+    const sources = eligibleSources
       .sort((a, b) => {
-        const officialDifference = Number(b.source_type === "official") - Number(a.source_type === "official");
-        if (officialDifference !== 0) return officialDifference;
         const dateA = a.published_date ? Date.parse(a.published_date) : 0;
         const dateB = b.published_date ? Date.parse(b.published_date) : 0;
         if (dateA !== dateB) return dateB - dateA;
         return (b.score || 0) - (a.score || 0);
       })
-      .slice(0, currentPolicyQuestion ? 12 : 8);
+      .slice(0, 8);
 
     if (sources.length === 0) {
       return jsonResponse({
-        error: "Arama tamamlandı ancak kullanılabilir, güvenli HTTPS kaynak bulunamadı. Kaynak olmadığı için yanıt üretilmedi.",
-        research_status: "no_sources",
+        error: officialOnlyRequested
+          ? "Yalnızca resmî kaynak şartını karşılayan kullanılabilir HTTPS kaynak bulunamadı. İkincil kaynaklarla yanıt oluşturulmadı."
+          : "Arama tamamlandı ancak kullanılabilir, güvenli HTTPS kaynak bulunamadı. Kaynak olmadığı için yanıt üretilmedi.",
+        research_status: officialOnlyRequested ? "official_sources_not_found" : "no_sources",
+        official_only: officialOnlyRequested,
         partial: failedAttempts.length > 0,
       }, 502);
     }
@@ -707,6 +715,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     return jsonResponse({
       research_status: "retrieved_not_verified",
       research_date: new Date().toISOString(),
+      official_only: officialOnlyRequested,
       response: typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "",
       message: partialResearch
         ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu. Gösterilen kaynaklar bağımsız olarak doğrulanmadı."
