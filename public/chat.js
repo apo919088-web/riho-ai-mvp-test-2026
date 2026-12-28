@@ -392,6 +392,30 @@ async function researchWeb() {
     heading.textContent = "Kullanılan web kaynakları (bağımsız doğrulama yapılmadı):";
     wrapper.appendChild(heading);
 
+    if (Array.isArray(data.search_coverage)) {
+      const coverageHeading = document.createElement("p");
+      coverageHeading.textContent = "Arama kapsamı (arama sonuçlarıdır; iddiaların doğrulandığı anlamına gelmez):";
+      wrapper.appendChild(coverageHeading);
+
+      const coverageList = document.createElement("ul");
+      coverageList.className = "source-list";
+      const coverageLabels = {
+        sources_selected: "Kaynak seçildi",
+        no_results: "Sonuç bulunamadı",
+        results_not_selected: "Sonuç bulundu, kaynak listesine alınmadı",
+        search_failed: "Arama başarısız",
+      };
+      for (const [index, coverage] of data.search_coverage.entries()) {
+        const item = document.createElement("li");
+        const status = coverageLabels[coverage.status] || "Durum bilinmiyor";
+        item.textContent = (index + 1) + ". " + coverage.query + " — " + status +
+          " (" + Number(coverage.results_found || 0) + " sonuç, " +
+          Number(coverage.selected_sources || 0) + " seçilen kaynak)";
+        coverageList.appendChild(item);
+      }
+      wrapper.appendChild(coverageList);
+    }
+
     const list = document.createElement("ul");
     list.className = "source-list";
     for (const [index, source] of (Array.isArray(data.sources) ? data.sources : []).entries()) {
@@ -402,6 +426,20 @@ async function researchWeb() {
       link.rel = "noopener noreferrer";
       link.textContent = "[" + (index + 1) + "] " + (source.title || source.url);
       item.appendChild(link);
+
+      const originIndexes = Array.isArray(source.query_indexes)
+        ? source.query_indexes.filter((value) => Number.isInteger(value) && value >= 0 && value < (data.search_coverage || []).length)
+        : [];
+      if (originIndexes.length && Array.isArray(data.search_coverage)) {
+        const origin = document.createElement("p");
+        origin.className = "source-date";
+        origin.textContent = "Bulunduğu arama konuları: " + originIndexes
+          .map((value) => data.search_coverage[value]?.query || "")
+          .filter(Boolean)
+          .join(" · ");
+        item.appendChild(origin);
+      }
+
       if (isPdfSource(source)) {
         const readButton = document.createElement("button");
         readButton.type = "button";
@@ -419,7 +457,9 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
-      sourceDate.textContent = (source.source_type === "official" ? "Resmî birincil kaynak · " : "İkincil kaynak · ") + (source.published_date
+      sourceDate.textContent = (source.source_type === "government_domain"
+        ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
+        : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
         : "Yayınlanma tarihi tespit edilemedi.");
       item.appendChild(sourceDate);
