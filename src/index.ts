@@ -936,7 +936,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const sortedByQuery = resultSets.map((_, queryIndex) =>
       eligibleSources.filter((source) =>
         source.query_indexes.includes(queryIndex) &&
-        isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet)
+        isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet, source.url)
       ).sort(byRelevance)
     );
     const selected = new Map<string, (typeof eligibleSources)[number]>();
@@ -1006,7 +1006,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         const eligibleSourcesFound = topicRelevantSources.length;
         const selectedCount = sources.filter((source) =>
           source.query_indexes.includes(queryIndex) &&
-          isSourceRelevantToSearchQuery(searchQuery, source.title, source.snippet)
+          isSourceRelevantToSearchQuery(searchQuery, source.title, source.snippet, source.url)
         ).length;
         return {
           query: searchQuery,
