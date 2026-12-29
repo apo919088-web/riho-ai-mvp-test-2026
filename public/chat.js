@@ -291,11 +291,21 @@ function buildRequestMessages(messages, maxBytes = 48_000) {
   const selected = [];
   let usedBytes = new TextEncoder().encode('{"messages":[]}').byteLength;
 
+  // Old local conversations can contain very long assistant reports or empty
+  // legacy entries. The Worker accepts at most 12,000 characters per message.
+  // Skip invalid/oversized history entries instead of rejecting the whole request.
   for (let index = messages.length - 1; index >= 0 && selected.length < 40; index--) {
     const message = messages[index];
-    const entryBytes = new TextEncoder().encode(JSON.stringify(message)).byteLength + 1;
-    if (usedBytes + entryBytes > maxBytes) break;
-    selected.unshift(message);
+    if (!message || !["user", "assistant"].includes(message.role) ||
+        typeof message.content !== "string" || message.content.trim().length === 0 ||
+        message.content.length > 12_000) {
+      continue;
+    }
+
+    const safeMessage = { role: message.role, content: message.content };
+    const entryBytes = new TextEncoder().encode(JSON.stringify(safeMessage)).byteLength + 1;
+    if (usedBytes + entryBytes > maxBytes) continue;
+    selected.unshift(safeMessage);
     usedBytes += entryBytes;
   }
 
@@ -388,6 +398,13 @@ async function researchWeb() {
 
     const wrapper = document.createElement("div");
     wrapper.className = "message assistant-message";
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      const incomplete = document.createElement("p");
+      incomplete.className = "source-note";
+      incomplete.textContent = "UYARI: Bu araştırma raporu tamamlanmadı. Eksik bölümler doğrulanmış sonuç olarak kullanılmamalıdır.";
+      wrapper.appendChild(incomplete);
+    }
+
     const heading = document.createElement("p");
     heading.textContent = "Kullanılan web kaynakları (bağımsız doğrulama yapılmadı):";
     wrapper.appendChild(heading);
@@ -461,7 +478,7 @@ async function researchWeb() {
         ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
         : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.");
+        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + (source.extraction_status || "bilinmiyor") + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
