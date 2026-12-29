@@ -780,17 +780,17 @@ export function isLikelyCompetentAuthorityDomain(sourceUrl: string, searchQuery:
 
 export function extractReadableOfficialHtml(html: string): string {
   return html
-    .replace(/<!--[\\s\\S]*?-->/g, " ")
-    .replace(/<(script|style|noscript|svg|iframe|form)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, " ")
-    .replace(/<(header|footer|nav)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, " ")
-    .replace(/<\\/(p|div|section|article|li|h[1-6]|tr)\\s*>/gi, "\\n")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<(script|style|noscript|svg|iframe|form)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<(header|footer|nav)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+    .replace(/<\/(p|div|section|article|li|h[1-6]|tr)\s*>/gi, "\n")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;|&#160;/gi, " ")
     .replace(/&amp;/gi, "&").replace(/&quot;|&#34;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
-    .replace(/&#(\\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
     .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
-    .replace(/[ \\t]+/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim().slice(0, 6000);
+    .replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, 6000);
 }
 
 function isAllowedOfficialResearchUrl(url: URL): boolean {
@@ -835,8 +835,8 @@ export async function fetchOfficialHtmlFallback(
 
 export function containsHistoricalDateDeflection(answer: string): boolean {
   const normalized = answer.toLocaleLowerCase("tr-TR").normalize("NFD")
-    .replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
-  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\\n]{0,100}(?:2026|guncel)/u.test(normalized);
+    .replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\n]{0,100}(?:2026|guncel)/u.test(normalized);
 }
 
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
