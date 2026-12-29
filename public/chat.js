@@ -662,13 +662,13 @@ async function readPdfSource(source, query, button) {
         .replace(/\s+/g, " ")
         .trim();
       if (pageText) {
-        const remaining = 36_000 - totalChars;
+        const remaining = 24_000 - totalChars;
         if (remaining <= 0) break;
         const clipped = pageText.slice(0, Math.min(4000, remaining));
         pages.push({ pageNumber, text: clipped });
         totalChars += clipped.length;
       }
-      if (totalChars >= 36_000) break;
+      if (totalChars >= 24_000) break;
       button.textContent = "PDF okunuyor… " + pageNumber + "/" + maxPages;
     }
 
