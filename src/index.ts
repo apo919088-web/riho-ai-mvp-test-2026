@@ -3,7 +3,7 @@
  * Server-controlled instructions and bounded request handling.
  */
 import { Env, ChatMessage } from "./types";
-import { hasYekdemPriceUnitMismatch } from "./research-units";
+import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1505,7 +1505,16 @@ export function isResearchAnswerComplete(
       return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
         actualStage === stage && topicPattern.test(titleAndText);
     });
-    if (requiredSections.includes("302-7") && !extractedStageExists("ipard_application_guide", /302[- ]?7/u)) return false;
+    if (requiredSections.includes("302-7")) {
+      const currentCallGuideExists = sourceEvidence.some((source) => {
+        const evidenceText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
+        const actualStage = classifyResearchEvidence(source.title || "", (source.snippet || "") + " " + (source.extracted_content || ""), source.url);
+        const currentCallMarker = /13\\.\\s*(?:basvuru\\s*)?cagri|on ucuncu\\s*(?:basvuru\\s*)?cagri|2026|2027/u.test(evidenceText);
+        return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
+          actualStage === "ipard_application_guide" && /302[- ]?7/u.test(evidenceText) && currentCallMarker;
+      });
+      if (!currentCallGuideExists) return false;
+    }
     if (requiredSections.includes("YEKA GES sonuçları") && !extractedStageExists("yeka_competition_results", /ges/u)) return false;
     if (requiredSections.includes("YEKA RES sonuçları") && !extractedStageExists("yeka_competition_results", /res/u)) return false;
     if (requiredSections.includes("YEKDEM 2027 nihai liste") && !extractedStageExists("yekdem_final_list", /2027/u)) return false;
@@ -1595,7 +1604,7 @@ export function isResearchAnswerComplete(
         !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return false;
   }
   // Guard against confusing kuruş/kWh producer tariffs with TL/kWh.
-  if (hasYekdemPriceUnitMismatch(trimmed)) return false;
+  if (hasYekdemPriceUnitMismatch(trimmed)) return false;\n  if (sourceEvidence && hasIncompleteYekdemTariffCoverage(trimmed, sourceEvidence)) return false;
   return true;
 }
 
