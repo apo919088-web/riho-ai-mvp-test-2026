@@ -548,7 +548,7 @@ describe("research report completion guard", () => {
       "| GES | Doğrulanamadı |",
       "## Kaynak Kaydı",
       "[1](https://www.epdk.gov.tr/kayit) — EPDK. Tarih: tespit edilmedi; Kanıt aşaması: kayıt; Okuma durumu: failed; İncelenen bölüm/sayfa: Konum doğrulanmadı.",
-    ].join("\\n");
+    ].join("\n");
     expect(isResearchAnswerComplete(disclaimer, true, [], ["GES"])).toBe(false);
   });
 
