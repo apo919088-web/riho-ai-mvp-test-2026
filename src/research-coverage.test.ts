@@ -76,7 +76,13 @@ describe("research source discovery hints", () => {
     expect(domains).toContain("mevzuat.gov.tr");
   });
 
-  it("adds relevant agriculture and innovation authorities for biomass searches", () => {
+
+  it("includes the water authority for hydroelectric research", () => {
+    const domains = buildResearchDomainHints("Türkiye HES hidroelektrik yatırım destekleri");
+    expect(domains).toContain("dsi.gov.tr");
+    expect(isLikelyCompetentAuthorityDomain("https://www.dsi.gov.tr/duyuru", "Türkiye HES hidroelektrik destek")).toBe(true);
+  });
+\n  it("adds relevant agriculture and innovation authorities for biomass searches", () => {
     const domains = buildResearchDomainHints("Türkiye biyokütle biyogaz yatırım desteği başvuru");
     expect(domains).toContain("tarimorman.gov.tr");
     expect(domains).toContain("tkdk.gov.tr");
@@ -468,7 +474,30 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(report.replace("| HES | Doğrulandı veya açıkça doğrulanamadı |\n", ""), true, undefined, required)).toBe(false);
   });
 
-  it("requires IPARD and measure code to be covered independently", () => {
+
+  it("requires extracted official evidence for every requested technology", () => {
+    const required = buildRequiredResearchSections("GES RES HES biyokütle biyogaz desteklerini araştır.");
+    const report = [
+      "GES, RES, HES, biyokütle ve biyogaz ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | İncelendi veya doğrulanamadı |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kaynaklar açıkça belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://www.enerji.gov.tr/ges) — GES duyurusu. Tarih: 2026; Kanıt aşaması: resmî duyuru; Okuma durumu: extracted; İncelenen bölüm/sayfa: GES destekleri.",
+    ].join("\\n");
+    const onlyGesEvidence = [{
+      url: "https://www.enerji.gov.tr/ges", source_type: "government_domain", extraction_status: "extracted",
+      title: "GES güneş enerjisi yatırımı", snippet: "Güneş enerjisi destekleri",
+      extracted_content: "GES güneş enerjisi yatırımı ve destekleri",
+    }];
+    expect(isResearchAnswerComplete(report, true, onlyGesEvidence, required)).toBe(false);
+  });
+\n  it("requires IPARD and measure code to be covered independently", () => {
     expect(buildRequiredResearchSections("IPARD III 302-7 güncel rehberi")).toEqual(["IPARD III", "302-7"]);
   });
 
