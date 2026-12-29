@@ -800,6 +800,27 @@ function isAllowedOfficialResearchUrl(url: URL): boolean {
     !url.username && !url.password && (!url.port || url.port === "443");
 }
 
+/** Run independent source-recovery tasks with a bounded number of concurrent requests. */
+export async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  task: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  if (!items.length) return [];
+  const limit = Math.max(1, Math.min(items.length, Math.floor(concurrency) || 1));
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: limit }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await task(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 export async function fetchOfficialHtmlFallback(
   rawUrl: string,
   fetcher: typeof fetch = fetch,
@@ -1381,7 +1402,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         source.extraction_status === "failed" &&
         !/\.pdf(?:$|[?#])/i.test(source.url) && !/pdf/i.test(source.title))
       .slice(0, 8);
-    for (const source of directFallbackTargets) {
+    await mapWithConcurrency(directFallbackTargets, 3, async (source) => {
       const fallbackResult = await fetchOfficialHtmlFallback(source.url);
       if (fallbackResult.content) {
         source.extracted_content = fallbackResult.content;
@@ -1390,14 +1411,16 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       } else {
         source.extraction_error = fallbackResult.error || "direct_fallback_failed";
       }
-    }
+      return source;
+    });
 
     const unverifiedOfficialSourceCount = auditedSources.filter((source) =>
       source.source_type === "government_domain" && source.extraction_status !== "extracted"
     ).length;
-    // PDFs and official pages not extracted in this request are unread evidence,
-    // not successful research coverage.
-    const partialResearch = failedAttempts.length > 0 || extractionFailureCount > 0;
+    // Judge completeness from the final post-fallback evidence state. A source
+    // recovered by direct HTML reading must not keep the run partial merely
+    // because the earlier Tavily extraction attempt failed.
+    const partialResearch = failedAttempts.length > 0 || unverifiedOfficialSourceCount > 0;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
