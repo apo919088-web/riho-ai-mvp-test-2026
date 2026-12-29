@@ -1417,7 +1417,8 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       stream: false,
     });
 
-    const researchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
+    const generatedResearchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
+    const researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
     const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })), requiredResearchSections);
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
