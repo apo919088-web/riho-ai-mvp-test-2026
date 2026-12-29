@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRequiredResearchSections, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -462,6 +462,12 @@ describe("research report completion guard", () => {
 
   it("requires IPARD and measure code to be covered independently", () => {
     expect(buildRequiredResearchSections("IPARD III 302-7 güncel rehberi")).toEqual(["IPARD III", "302-7"]);
+  });
+
+  it("never marks a run complete when search or source extraction was partial", () => {
+    expect(isResearchRunComplete(true, false)).toBe(true);
+    expect(isResearchRunComplete(true, true)).toBe(false);
+    expect(isResearchRunComplete(false, false)).toBe(false);
   });
 
   it("rejects an empty model response", () => {
