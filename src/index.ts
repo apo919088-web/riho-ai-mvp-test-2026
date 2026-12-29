@@ -796,7 +796,7 @@ export function extractReadableOfficialHtml(html: string): string {
 function isAllowedOfficialResearchUrl(url: URL): boolean {
   const host = url.hostname.toLowerCase();
   return url.protocol === "https:" &&
-    (host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr")) &&
+    (host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr") || host === "epias.com.tr" || host.endsWith(".epias.com.tr")) &&
     !url.username && !url.password && (!url.port || url.port === "443");
 }
 
