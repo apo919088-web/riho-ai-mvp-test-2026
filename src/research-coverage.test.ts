@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, containsUnsupportedResearchCompletionPercentage, suppressFalseFutureDateReport } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, containsUnsupportedResearchCompletionPercentage, hasUnsupportedNumericEvidenceAnchor, suppressFalseFutureDateReport } from "./index";
 
 describe("research completion percentage integrity", () => {
   it("detects unsupported numeric completion claims in either percentage format", () => {
@@ -17,6 +17,23 @@ describe("research completion percentage integrity", () => {
   it("blocks unsupported completion percentages in strict research reports", () => {
     const report = "Araştırma %95 tamamlandı.\n\n| Konu | Kanıt durumu |\n|---|---|\n| Genel | Eksik |\n\nDoğrulanamayanlar ve Araştırma Sınırları\nKalan alanlar var.\n\nKaynak Kaydı\n[1](https://example.gov.tr) — Kayıt. Tarih: tespit edilmedi; Kanıt aşaması: kayıt; Okuma durumu: extracted; İncelenen bölüm/sayfa: Başlık.";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+});
+
+describe("numeric claim-to-source evidence anchors", () => {
+  it("rejects rates, dates, and unit-bearing quantities absent from extracted evidence", () => {
+    expect(hasUnsupportedNumericEvidenceAnchor("Hibe oranı %50 olarak açıklandı.", "Hibe oranı %40 olarak açıklandı.")).toBe(true);
+    expect(hasUnsupportedNumericEvidenceAnchor("Son başvuru tarihi 12.01.2027 olarak açıklandı.", "Son başvuru tarihi 15.01.2027 olarak açıklandı.")).toBe(true);
+    expect(hasUnsupportedNumericEvidenceAnchor("Üretici fiyatı 245,50 TL kr/kWh olarak belirlendi.", "Üretici fiyatı 240,00 TL kr/kWh olarak belirlendi.")).toBe(true);
+  });
+
+  it("accepts numeric facts when the exact anchors occur in the cited extracted text", () => {
+    expect(hasUnsupportedNumericEvidenceAnchor("Hibe oranı %50 olarak açıklandı.", "Uygun harcamalarda hibe oranı %50 olarak uygulanır.")).toBe(false);
+    expect(hasUnsupportedNumericEvidenceAnchor("Son başvuru tarihi 12.01.2027 olarak açıklandı.", "Son başvuru tarihi 12.01.2027 olarak açıklanmıştır.")).toBe(false);
+  });
+
+  it("does not treat ordinary non-numeric findings as numeric evidence claims", () => {
+    expect(hasUnsupportedNumericEvidenceAnchor("Başvuru takvimi yayımlandı.", "Başvuru takvimi yayımlandı.")).toBe(false);
   });
 });
 
