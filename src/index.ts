@@ -1292,6 +1292,10 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   if (!/kaynak kaydı/.test(lower)) return false;
   const registerMatch = trimmed.match(/kaynak kaydı[\s\S]*$/i);
   if (!registerMatch) return false;
+  const auditStart = lower.lastIndexOf("doğrulanamayanlar ve araştırma sınırları");
+  const preAudit = trimmed.slice(0, auditStart);
+  const hasEvidenceStatusTable = /(?:^|\n)\|[^\n]*(?:başlık|konu|alan)[^\n]*\|[^\n]*(?:kanıt|durum)[^\n]*\|\s*\n\|(?:\s*:?-{3,}:?\s*\|)+\s*\n\|[^\n]+\|/i.test(preAudit);
+  if (!hasEvidenceStatusTable) return false;
   const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
   // must not mask other bare citation numbers in the report.
