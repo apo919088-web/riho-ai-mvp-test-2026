@@ -416,7 +416,7 @@ describe("research report completion guard", () => {
   });
 
   it("accepts a finding citation only when the same numbered URL appears in the source register", () => {
-    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nPDF page details were not extracted.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\n\n| Konu | Kanıt durumu |\n|---|---|\n| Nihai YEK Listesi | Kaynakta yer alıyor |\n\nDoğrulanamayanlar ve Araştırma Sınırları\nPDF page details were not extracted.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
