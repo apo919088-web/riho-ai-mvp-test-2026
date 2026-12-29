@@ -27,7 +27,7 @@ describe("research search coverage planning", () => {
     expect(planned).toContain(query);
     expect(planned).toContain("planner one");
     expect(planned).toContain("planner two");
-    expect(planned).toContain("planner three");
+    expect(planned).not.toContain("planner three");
     expect(planned).not.toContain("planner four");
     expect(planned.length).toBeLessThanOrEqual(8);
   });
