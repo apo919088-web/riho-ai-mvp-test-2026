@@ -511,15 +511,15 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|ges|res\\b|hes\\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
+  if (!/(yenilenebilir enerji|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
-  const year = normalized.match(/\\b20\\d{2}\\b/u)?.[0] || String(new Date().getUTCFullYear());
+  const year = normalized.match(/\b20\d{2}\b/u)?.[0] || String(new Date().getUTCFullYear());
   const nextYear = String(Number(year) + 1);
   const yearRange = year + " " + nextYear;
   const technologies = [
-    { pattern: /güneş|gunes|\\bges\\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
-    { pattern: /rüzgâr|ruzgar|\\bres\\b|wind/u, label: "rüzgâr enerjisi RES" },
-    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|\\bhes\\b/u, label: "hidroelektrik enerji HES" },
+    { pattern: /güneş|gunes|\bges\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
+    { pattern: /rüzgâr|ruzgar|\bres\b|wind/u, label: "rüzgâr enerjisi RES" },
+    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|\bhes\b/u, label: "hidroelektrik enerji HES" },
     { pattern: /biyokütle|biyokutle|biomass/u, label: "biyokütle enerji yatırımı" },
     { pattern: /biyogaz|biogas|organik atık|organik atik/u, label: "biyogaz enerji yatırımı" },
   ];
@@ -703,9 +703,9 @@ export function classifyResearchEvidence(title: string, snippet: string, sourceU
     if (/sartname|sozlesme taslagi|yarismalarina iliskin|yarismaya iliskin|yarisma ilani/u.test(text)) return "yeka_competition_notice_or_documents";
     return "yeka_related";
   }
-  if (/ipard|302[- ]?7/u.test(text) || /tkdk\\.gov\\.tr|ipard\\.tarimorman\\.gov\\.tr/u.test(host)) {
+  if (/ipard|302[- ]?7/u.test(text) || /tkdk\.gov\.tr|ipard\.tarimorman\.gov\.tr/u.test(host)) {
     if (/basvuru rehberi|uygulama rehberi|basvuru kilavuzu|application guide|teknik proje hazirlama/u.test(text)) return "ipard_application_guide";
-    if (/13\\.?\\s*(basvuru )?cagri|on ucuncu.*cagri/u.test(text)) return "ipard_13th_call_notice";
+    if (/13\.?\s*(basvuru )?cagri|on ucuncu.*cagri/u.test(text)) return "ipard_13th_call_notice";
     return "ipard_related";
   }
   return "general_official_or_research_source";
@@ -1331,8 +1331,8 @@ export function buildRequiredResearchSections(query: string): string[] {
     { label: "302-7", pattern: /302[- ]?7/u },
   ];
   for (const item of requested) if (item.pattern.test(text)) required.push(item.label);
-  if (/\\byeka\\b/u.test(text) && /\\bges\\b|gunes enerjisi/u.test(text)) required.push("YEKA GES sonuçları");
-  if (/\\byeka\\b/u.test(text) && /\\bres\\b|ruzgar enerjisi/u.test(text)) required.push("YEKA RES sonuçları");
+  if (/\byeka\b/u.test(text) && /\bges\b|gunes enerjisi/u.test(text)) required.push("YEKA GES sonuçları");
+  if (/\byeka\b/u.test(text) && /\bres\b|ruzgar enerjisi/u.test(text)) required.push("YEKA RES sonuçları");
   if (/yekdem/u.test(text) && /2027/u.test(text)) required.push("YEKDEM 2027 nihai liste");
   return required;
 }
