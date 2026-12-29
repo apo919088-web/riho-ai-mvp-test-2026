@@ -59,3 +59,13 @@ describe("complete EPİAŞ monthly tariff coverage", () => {
     expect(hasIncompleteYekdemTariffCoverage("YEKDEM fiyatları.", [{ ...source, extraction_status: "failed" }])).toBe(false);
   });
 });
+
+
+describe("December 2026 YEKDEM kuruş/TL conversion guard", () => {
+  it.each(["403,58", "378,35", "297,02", "484,85", "378,02", "350,33", "566,08"])(
+    "rejects the December 2026 kuruş figure %s when mislabeled TL/kWh",
+    (figure) => {
+      expect(hasYekdemPriceUnitMismatch("## YEKDEM Aralık 2026 fiyatları\\n" + figure + " TL/kWh")).toBe(true);
+    },
+  );
+});
