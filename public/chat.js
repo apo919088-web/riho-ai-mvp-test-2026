@@ -414,6 +414,9 @@ async function researchWeb() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, documentPayload.length ? 6_000 : 46_000), documents: documentPayload, ...getAssistantRequestOptions() }),
+      // Research includes multiple external-source stages; fail visibly rather
+      // than leaving the interface waiting indefinitely on a stalled request.
+      signal: AbortSignal.timeout(180_000),
     });
     const data = await response.json();
 
