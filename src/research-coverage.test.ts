@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, containsHistoricalDateDeflection, suppressFalseFutureDateReport } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, suppressFalseFutureDateReport } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -57,6 +57,26 @@ describe("research search coverage planning", () => {
   });
 });
 
+
+describe("bounded concurrency helper", () => {
+  it("preserves input order while processing no more than the configured number at once", async () => {
+    let active = 0;
+    let peak = 0;
+    const results = await mapWithConcurrency([4, 3, 2, 1, 0], 2, async (value) => {
+      active++;
+      peak = Math.max(peak, active);
+      await Promise.resolve();
+      active--;
+      return value * 2;
+    });
+    expect(results).toEqual([8, 6, 4, 2, 0]);
+    expect(peak).toBeLessThanOrEqual(2);
+  });
+
+  it("handles an empty task list", async () => {
+    expect(await mapWithConcurrency([], 3, async (value: number) => value)).toEqual([]);
+  });
+});
 
 describe("official-source request detection", () => {
   it("treats a direct request for official sources as an official-source constraint", () => {
