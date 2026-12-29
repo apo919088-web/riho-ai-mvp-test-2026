@@ -836,7 +836,10 @@ export async function fetchOfficialHtmlFallback(
 export function containsHistoricalDateDeflection(answer: string): boolean {
   const normalized = answer.toLocaleLowerCase("tr-TR").normalize("NFD")
     .replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
-  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\n]{0,100}(?:2026|guncel)|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026 (?:tarihi )?henuz gelmedi|2026 (?:yili )?henuz gelmedi|henuz gerceklesmemis gelecek tarihlere|henüz gerçekleşmemiş gelecek tarihlere/u.test(normalized);
+  // The model may incorrectly describe a month that has already passed in
+  // the authoritative server year as a future period. Catch the common
+  // Turkish variants, not just the exact wording seen in earlier regressions.
+  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\n]{0,100}(?:2026|guncel)|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026 (?:tarihi )?henuz gelmedi|2026 (?:yili )?henuz gelmedi|henuz gerceklesmemis gelecek tarihlere|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026[^.\n]{0,180}(?:gelecek donem|henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis))|(?:henuz[^.\n]{0,100}(?:gerceklesmemis|gelmedi|olusturulmamis|yayinlanmamis))[^.\n]{0,180}(?:2026|aralik 2026)/u.test(normalized);
 }
 
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
