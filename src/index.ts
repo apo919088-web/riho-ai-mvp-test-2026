@@ -1290,10 +1290,27 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   const lower = trimmed.toLocaleLowerCase("tr-TR");
   if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return false;
   if (!/kaynak kaydı/.test(lower)) return false;
-  if (!/kaynak kaydı[\s\S]*https?:\/\//i.test(trimmed)) return false;
+  const registerMatch = trimmed.match(/kaynak kaydı[\s\S]*$/i);
+  if (!registerMatch) return false;
+  const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
   // must not mask other bare citation numbers in the report.
   if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return false;
+
+  // A finding citation must resolve to the exact same URL in the source register.
+  const registerLinks = new Map<string, string>();
+  for (const match of sourceRegister.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)) {
+    registerLinks.set(match[1], match[2].replace(/&amp;/g, "&"));
+  }
+  if (registerLinks.size === 0) return false;
+  const registerIndex = lower.lastIndexOf("kaynak kaydı");
+  const findingText = trimmed.slice(0, registerIndex);
+  const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
+  if (citationLinks.length === 0) return false;
+  for (const match of citationLinks) {
+    const registeredUrl = registerLinks.get(match[1]);
+    if (!registeredUrl || registeredUrl !== match[2].replace(/&amp;/g, "&")) return false;
+  }
 
   // Historical biomass rates must never appear as current support findings.
   for (const line of trimmed.split(/\r?\n/)) {
