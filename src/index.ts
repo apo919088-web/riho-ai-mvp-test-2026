@@ -1214,8 +1214,8 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           authority_match: false,
           authority_query_indexes: [],
           extracted_content: attached.pages
-            .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
-            .join("\\n\\n"),
+            .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
+            .join("\n\n"),
           extraction_status: "extracted",
         });
       }
