@@ -272,7 +272,7 @@ describe("official evidence-stage classification", () => {
     expect(classifyResearchEvidence(
       "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
       "EPDK Kurulunun 24/12/2026 tarihli ve 15163 sayılı Kararı ile belirlenmiştir.",
-      "https://epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+      "https://epdk.gov.tr/Detay/Icerik/5-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
     )).toBe("yekdem_final_list");
     expect(classifyResearchEvidence(
       "2027 yılı YEKDEM Başvurularının Alınması Hakkında",
@@ -319,7 +319,7 @@ describe("official result evidence matching", () => {
       "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı",
       "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
       "2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişiler, EPDK'nın 24/12/2026 tarihli ve 15163 sayılı Kararı ile belirlenmiştir.",
-      "https://epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+      "https://epdk.gov.tr/Detay/Icerik/5-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
     )).toBe(true);
   });
 
@@ -369,7 +369,7 @@ describe("actual 2026 official competition outcome evidence", () => {
       "site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı fiyat cetveli yayımlandı",
       "2027 Yılı Nihai YEK Listesi yayınlanmıştır.",
       "25.12.2026 tarihinde yayımlanan duyuruda, 24/12/2026 tarihli ve 15163 sayılı Kurul Kararı ile 2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişilerin belirlendiği açıklanmıştır.",
-      "https://www.epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
+      "https://www.epdk.gov.tr/Detay/Icerik/5-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
     )).toBe(true);
   });
 });
