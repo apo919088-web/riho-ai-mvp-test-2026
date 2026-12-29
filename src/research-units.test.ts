@@ -50,7 +50,7 @@ describe("complete EPİAŞ monthly tariff coverage", () => {
 
   it("accepts a report that covers every category present in the extracted tariff table", async () => {
     const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
-    const complete = "Rezervuarlı hidroelektrik, nehir tipi hidroelektrik, karasal rüzgâr, deniz üstü rüzgâr, çöp gazı, biyometanizasyon, termal bertaraf, güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı, jeotermal.";
+    const complete = "Rezervuarlı hidroelektrik, nehir tipi hidroelektrik, karasal rüzgâr, deniz üstü rüzgâr, çöp gazı, biyometanizasyon, termal bertaraf, güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı.";
     expect(hasIncompleteYekdemTariffCoverage(complete, [source])).toBe(false);
   });
 
