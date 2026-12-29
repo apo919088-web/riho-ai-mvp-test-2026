@@ -1544,9 +1544,9 @@ export function extractEvidenceLocatorExcerpt(extractedContent: string, locator:
   const normalizedLocator = normalizeEvidenceLocator(locator);
   // Extraction adapters may return real line breaks or JSON-escaped \\n sequences.
   const normalizedContent = extractedContent
-    .replace(/\\\\r\\\\n|\\\\n|\\\\r/g, "\\n")
-    .replace(/\\r\\n?/g, "\\n");
-  const lines = normalizedContent.split("\\n");
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/\r\n?/g, "\n");
+  const lines = normalizedContent.split("\n");
   const normalizedLines = lines.map((line) => normalizeEvidenceLocator(line.replace(/^\s*#{1,6}\s*/u, "")));
   const headingIndex = normalizedLines.findIndex((line) => line.includes(normalizedLocator));
   if (headingIndex < 0) return null;
