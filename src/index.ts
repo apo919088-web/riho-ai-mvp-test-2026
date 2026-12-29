@@ -1184,7 +1184,14 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       }
     }
 
-    const partialResearch = failedAttempts.length > 0 || extractionFailureCount > 0;
+    const unverifiedOfficialSourceCount = auditedSources.filter((source) =>
+      source.source_type === "government_domain" && source.extraction_status !== "extracted"
+    ).length;
+    // PDFs and official pages not extracted in this request are unread evidence,
+    // not successful research coverage.
+    const partialResearch = failedAttempts.length > 0 ||
+      extractionFailureCount > 0 ||
+      unverifiedOfficialSourceCount > 0;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
@@ -1205,7 +1212,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     });
 
     const researchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
-    const answerComplete = isResearchAnswerComplete(researchAnswer, true);
+    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources);
 
     return jsonResponse({
       research_status: answerComplete ? "retrieved_not_verified" : "incomplete_report",
@@ -1214,14 +1221,15 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       response: researchAnswer,
       completion_status: answerComplete ? "complete" : "incomplete",
       message: !answerComplete
-        ? "Rapor tamamlanamadı: yanıt tamamlanmamış bir başlık, madde veya cümlede sona erdi. Eksik rapor tamamlanmış gibi sunulmamalıdır."
+        ? "Rapor tamamlanamadı veya kanıt denetiminden geçemedi. Eksik bölümler ve kaynağı okunmamış iddialar doğrulanmış sonuç olarak kullanılmamalıdır."
         : partialResearch
-        ? (failedAttempts.length > 0 && extractionFailureCount > 0
-          ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu ve bazı resmî sayfaların tam metni çıkarılamadı."
-          : failedAttempts.length > 0
-            ? "Araştırma kısmen tamamlandı: bazı arama sorguları başarısız oldu."
-            : "Arama tamamlandı; ancak bazı resmî sayfaların tam metni çıkarılamadı.") + " Kaynaklar bağımsız olarak doğrulanmadı."
-        : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
+          ? "Araştırma kısmen tamamlandı: " +
+            (failedAttempts.length > 0 ? "bazı arama sorguları başarısız oldu; " : "") +
+            (unverifiedOfficialSourceCount > 0
+              ? unverifiedOfficialSourceCount + " resmî kaynak tam metin olarak okunamadı veya PDF sayfa okuyucusu bekliyor. "
+              : extractionFailureCount > 0 ? "bazı resmî sayfaların tam metni çıkarılamadı. " : "") +
+            "Kaynaklar bağımsız olarak doğrulanmadı."
+          : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       partial: partialResearch,
       search_coverage: searchQueries.map((searchQuery, queryIndex) => {
         const resultCount = resultSets[queryIndex]?.length || 0;
@@ -1278,7 +1286,27 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
   }
 }
 
-export function isResearchAnswerComplete(answer: string, strictResearch = false): boolean {
+type ResearchEvidenceForValidation = {
+  url: string;
+  source_type?: string;
+  extraction_status: string;
+  extracted_content?: string | null;
+};
+
+function normalizeEvidenceLocator(value: string): string {
+  return value.toLocaleLowerCase("tr-TR")
+    .normalize("NFD")
+    .replace(/\\p{Diacritic}/gu, "")
+    .replace(/ı/g, "i")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+export function isResearchAnswerComplete(
+  answer: string,
+  strictResearch = false,
+  sourceEvidence?: ResearchEvidenceForValidation[],
+): boolean {
   const trimmed = answer.trim();
   if (!trimmed) return false;
   // A report ending on a heading colon, dangling separator, or open list item
@@ -1306,19 +1334,31 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   // metadata from another source.
   const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
   if (registerLines.length === 0) return false;
-  const registerEntries = new Map<string, { url: string; readStatus: string }>();
+  const registerEntries = new Map<string, { url: string; readStatus: string; location: string }>();
   for (const line of registerLines) {
     const link = line.match(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/);
     const metadata = line.toLocaleLowerCase("tr-TR");
     const readStatus = metadata.match(/okuma durumu:\s*([^;]+)/)?.[1]?.trim();
+    const location = metadata.match(/incelenen bölüm\/sayfa:\s*([^;]+)/)?.[1]?.trim();
     if (!link || !/tarih:/.test(metadata) ||
         !/kanıt aşaması:/.test(metadata) ||
         !readStatus ||
-        !/incelenen bölüm\/sayfa:/.test(metadata) ||
+        !location ||
         registerEntries.has(link[1])) return false;
+
+    const sourceIndex = Number(link[1]) - 1;
+    const actualSource = sourceEvidence?.[sourceIndex];
+    if (sourceEvidence) {
+      // The model cannot invent source order, URLs, or extraction status.
+      if (!actualSource || actualSource.url !== link[2].replace(/&amp;/g, "&")) return false;
+      if (readStatus !== actualSource.extraction_status) return false;
+      if (actualSource.extraction_status !== "extracted" &&
+          !/konum doğrulanmadı|konum tespit edilmedi/.test(location)) return false;
+    }
     registerEntries.set(link[1], {
       url: link[2].replace(/&amp;/g, "&"),
       readStatus,
+      location,
     });
   }
 
@@ -1335,12 +1375,30 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
     const lineEnd = findingText.indexOf("\n", match.index);
     const citationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd).toLocaleLowerCase("tr-TR");
     const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
-    const hasConcreteLocation = /(?:bölüm|başlık)\s*:\s*[^.;|]+|pdf\s*s\.?\s*\d+/i.test(citationLine);
-    if (!locationUnverified && !hasConcreteLocation) return false;
+    const locatorMatch = citationLine.match(/(?:bölüm|başlık)\s*:\s*([^.;|]+)|pdf\s*s\.?\s*(\d+)/i);
+    const hasConcreteLocation = Boolean(locatorMatch);
     const claimTextWithoutLocationNote = citationLine
       .replace(/konum doğrulanmadı|konum tespit edilmedi/g, "");
-    const claimExplicitlyUnverified = /doğrulanmadı|doğrulanamadı|teyit edilemedi|not verified/.test(claimTextWithoutLocationNote);
-    if (!/extracted/.test(registered.readStatus) && !claimExplicitlyUnverified) return false;
+    const claimExplicitlyUnverified = /doğrulanmadı|doğrulanamadı|teyit edilemedi|kanıtlanmadı|not verified|not yet extracted/.test(claimTextWithoutLocationNote);
+
+    if (sourceEvidence) {
+      const actualSource = sourceEvidence[Number(match[1]) - 1];
+      if (!actualSource) return false;
+      if (actualSource.extraction_status !== "extracted") {
+        // Unread official sources may be listed only as explicitly unverified leads.
+        if (!locationUnverified || !claimExplicitlyUnverified) return false;
+      } else {
+        if (!hasConcreteLocation || locationUnverified) return false;
+        const heading = locatorMatch?.[1]?.trim();
+        if (heading) {
+          const extractedText = normalizeEvidenceLocator(actualSource.extracted_content || "");
+          if (!extractedText.includes(normalizeEvidenceLocator(heading))) return false;
+        }
+      }
+    } else {
+      if (!locationUnverified && !hasConcreteLocation) return false;
+      if (!/extracted/.test(registered.readStatus) && !claimExplicitlyUnverified) return false;
+    }
   }
 
   // Historical biomass rates must never appear as current support findings.
