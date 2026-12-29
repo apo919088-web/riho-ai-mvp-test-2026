@@ -1540,6 +1540,35 @@ function normalizeEvidenceLocator(value: string): string {
  * extracted text. This checks explicit rates, dates, and unit-bearing values;
  * it is not a general semantic entailment check.
  */
+export function extractEvidenceLocatorExcerpt(extractedContent: string, locator: string): string | null {
+  const normalizedLocator = normalizeEvidenceLocator(locator);
+  const lines = extractedContent.split(/\r?\n/u);
+  const normalizedLines = lines.map((line) => normalizeEvidenceLocator(line.replace(/^\s*#{1,6}\s*/u, "")));
+  const headingIndex = normalizedLines.findIndex((line) => line.includes(normalizedLocator));
+  if (headingIndex < 0) return null;
+
+  const headingMarker = lines[headingIndex].match(/^\s*(#{1,6})\s/u);
+  if (headingMarker) {
+    const headingLevel = headingMarker[1].length;
+    let end = lines.length;
+    for (let index = headingIndex + 1; index < lines.length; index += 1) {
+      const nextHeading = lines[index].match(/^\s*(#{1,6})\s/u);
+      if (nextHeading && nextHeading[1].length <= headingLevel) {
+        end = index;
+        break;
+      }
+    }
+    return lines.slice(headingIndex, end).join("\n");
+  }
+
+  return lines.slice(headingIndex).join("\n");
+}
+
+/**
+ * High-risk numeric facts in a cited finding must occur in the cited
+ * heading's extracted section (or cited PDF page), not merely somewhere in
+ * the same document. This is a deterministic anchor check, not semantic proof.
+ */
 export function hasUnsupportedNumericEvidenceAnchor(claim: string, extractedContent: string): boolean {
   const anchors = claim.match(/(?:%\s*\d{1,3}(?:[.,]\d+)?|\d{1,3}(?:[.,]\d+)?\s*%|\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2}\b|\b\d+(?:[.,]\d+)?\s*(?:tl(?:\s*kr)?(?:\s*\/\s*kwh)?|kuruş(?:\s*\/\s*kwh)?|mw|kw|mwh|kwh|gün|ay|yıl|adet)\b)/giu) || [];
   const evidence = normalizeEvidenceLocator(extractedContent).replace(/[\s.,;:()[\]{}]/g, "");
@@ -1740,14 +1769,22 @@ export function isResearchAnswerComplete(
         if (!locationUnverified || !claimExplicitlyUnverified) return false;
       } else {
         if (!hasConcreteLocation || locationUnverified) return false;
-        if (hasUnsupportedNumericEvidenceAnchor(claimText, actualSource.extracted_content || "")) return false;
         const heading = locatorMatch?.[1]?.trim();
-        if (heading) {
-          const extractedText = normalizeEvidenceLocator(actualSource.extracted_content || "");
-          if (!extractedText.includes(normalizeEvidenceLocator(heading))) return false;
-        }
         const citedPdfPage = locatorMatch?.[2];
-        if (citedPdfPage && !(actualSource.extracted_content || "").includes("[PDF SAYFA " + citedPdfPage + "]")) return false;
+        let citedEvidenceExcerpt = actualSource.extracted_content || "";
+        if (heading) {
+          const excerpt = extractEvidenceLocatorExcerpt(citedEvidenceExcerpt, heading);
+          if (!excerpt) return false;
+          citedEvidenceExcerpt = excerpt;
+        }
+        if (citedPdfPage) {
+          const pageMarker = "[PDF SAYFA " + citedPdfPage + "]";
+          const pageStart = citedEvidenceExcerpt.indexOf(pageMarker);
+          if (pageStart < 0) return false;
+          const nextPage = citedEvidenceExcerpt.indexOf("[PDF SAYFA ", pageStart + pageMarker.length);
+          citedEvidenceExcerpt = citedEvidenceExcerpt.slice(pageStart, nextPage < 0 ? undefined : nextPage);
+        }
+        if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return false;
       }
     } else {
       if (!locationUnverified && !hasConcreteLocation) return false;
