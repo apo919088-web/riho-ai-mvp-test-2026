@@ -444,3 +444,68 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete("   ")).toBe(false);
   });
 });
+
+
+describe("server-bound research evidence validation", () => {
+  const url = "https://www.example.gov.tr/official-notice";
+
+  const makeReport = (readStatus: string, claim: string, location: string) => [
+    claim,
+    "",
+    "| Konu | Kanıt durumu |",
+    "|---|---|",
+    "| Resmî duyuru | " + (readStatus === "extracted" ? "Kaynak metninde bulundu" : "Doğrulanamadı") + " |",
+    "",
+    "Doğrulanamayanlar ve Araştırma Sınırları",
+    "Eksik kanıtlar açıkça belirtilmiştir.",
+    "",
+    "Kaynak Kaydı",
+    "[1](" + url + ") — Resmî duyuru. Tarih: 29.12.2026; Kanıt aşaması: duyuru; Okuma durumu: " + readStatus + "; İncelenen bölüm/sayfa: " + location + ".",
+  ].join("\\n");
+
+  it("rejects a model-invented extracted status when the server extraction failed", () => {
+    const answer = makeReport("extracted", "Başvuru tarihi kesinleşti [1](" + url + ") (Bölüm: Başvuru takvimi).", "Başvuru takvimi");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "failed", extracted_content: null,
+    }])).toBe(false);
+  });
+
+  it("rejects factual claims that cite an unread PDF", () => {
+    const answer = makeReport("pdf_page_reader_required", "Yarışma koşulları kesinleşti [1](" + url + ") (Bölüm: Yarışma şartları).", "Konum doğrulanmadı");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "pdf_page_reader_required", extracted_content: null,
+    }])).toBe(false);
+  });
+
+  it("allows an unread source only as an explicitly unverified document lead", () => {
+    const answer = makeReport("failed", "Bu belgenin içeriği doğrulanamadı [1](" + url + ") (Konum doğrulanmadı).", "Konum doğrulanmadı");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "failed", extracted_content: null,
+    }])).toBe(true);
+  });
+
+  it("rejects a fabricated heading that is absent from the extracted source text", () => {
+    const answer = makeReport("extracted", "YEKDEM fiyatları yayımlandı [1](" + url + ") (Bölüm: YEKDEM fiyat tarifesi).", "YEKDEM fiyat tarifesi");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "# Resmî Duyuru\\n\\nBaşvuru takvimi açıklandı.",
+    }])).toBe(false);
+  });
+
+  it("accepts a citation whose heading is present in the actual extracted text", () => {
+    const answer = makeReport("extracted", "Başvuru takvimi duyuruldu [1](" + url + ") (Bölüm: Başvuru takvimi).", "Başvuru takvimi");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "# Resmî Duyuru\\n\\n## Başvuru takvimi\\n\\nBaşvurular ocakta alınır.",
+    }])).toBe(true);
+  });
+
+  it("rejects a source-register URL that does not match the server source at the same index", () => {
+    const wrongUrl = "https://www.example.gov.tr/other";
+    const answer = makeReport("extracted", "Başvuru takvimi duyuruldu [1](" + wrongUrl + ") (Bölüm: Başvuru takvimi).", "Başvuru takvimi");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "Başvuru takvimi",
+    }])).toBe(false);
+  });
+});
