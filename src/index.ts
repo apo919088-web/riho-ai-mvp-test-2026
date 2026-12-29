@@ -1669,8 +1669,7 @@ export function buildRequiredResearchSections(query: string): string[] {
     required.push("YEKA GES " + requestedYear + " duyurusu");
     required.push("YEKA GES " + requestedYear + " sonuçları");
   }
-  if (/\byeka\b/u.test(text) && /\bges\b|gunes enerjisi/u.test(text) &&
-      !required.some((item) => item.startsWith("YEKA GES ") && item.endsWith("sonuçları"))) required.push("YEKA GES sonuçları");
+  if (/\byeka\b/u.test(text) && /\bges\b|gunes enerjisi/u.test(text)) required.push("YEKA GES sonuçları");
   if (/\byeka\b/u.test(text) && /\bres\b|ruzgar enerjisi/u.test(text)) required.push("YEKA RES sonuçları");
   if (/yekdem/u.test(text) && /2027/u.test(text)) required.push("YEKDEM 2027 nihai liste");
   return required;
