@@ -668,6 +668,22 @@ describe("server-bound research evidence validation", () => {
     }])).toBe(true);
   });
 
+  it("rejects a numeric claim that conflicts with the cited source's extracted text", () => {
+    const answer = makeReport("extracted", "Destek oranı %50 olarak açıklandı [1](" + url + ") (Bölüm: Destek oranı).", "Destek oranı");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "## Destek oranı\\n\\nDestek oranı %40 olarak belirlenmiştir.",
+    }])).toBe(false);
+  });
+
+  it("accepts a numeric claim when its exact rate and date occur in the cited source", () => {
+    const answer = makeReport("extracted", "Destek oranı %50 ve son tarih 12.01.2027 olarak açıklandı [1](" + url + ") (Bölüm: Destek oranı).", "Destek oranı");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "## Destek oranı\\n\\nDestek oranı %50'dir. Son başvuru tarihi 12.01.2027.",
+    }])).toBe(true);
+  });
+
 
   it("validates IPARD guide classification and exact extracted PDF page citations", () => {
     const url = "https://www.tkdk.gov.tr/Content/File/IPARD-III-302-7-Basvuru-Rehberi.pdf";
