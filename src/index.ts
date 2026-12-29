@@ -3,6 +3,7 @@
  * Server-controlled instructions and bounded request handling.
  */
 import { Env, ChatMessage } from "./types";
+import { hasYekdemPriceUnitMismatch } from "./research-units";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -538,6 +539,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   if (/yekdem/u.test(normalized)) {
     queries.push('site:epdk.gov.tr "2027 Yılı Nihai YEK Listesi" 24.12.2026 15163 karar ek liste');
     queries.push('site:resmigazete.gov.tr YEKDEM 2027 yenilenebilir enerji kaynak bazında alım fiyatı süre Cumhurbaşkanı Kararı');
+    queries.push('site:resmigazete.gov.tr 1 Mayıs 2023 32177 Cumhurbaşkanı Kararı YEKDEM kaynak bazında fiyat cetveli kuruş kWh');
   }
   if (/yeka/u.test(normalized)) {
     if (/ges|güneş|gunes/u.test(normalized)) {
@@ -1578,6 +1580,8 @@ export function isResearchAnswerComplete(
     if (/biyokütle|biyogaz/i.test(line) && /\b(?:50|55)\s?%/.test(line) &&
         !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return false;
   }
+  // Guard against confusing kuruş/kWh producer tariffs with TL/kWh.
+  if (hasYekdemPriceUnitMismatch(trimmed)) return false;
   return true;
 }
 
