@@ -831,3 +831,19 @@ describe("evidence section line-ending normalization", () => {
     expect(excerpt).not.toContain("%50");
   });
 });
+
+
+describe("broad GES support research coverage", () => {
+  it("plans separate official searches for investment incentives, rooftop rules, IPARD, YEKA and YEKDEM", () => {
+    const query = "Türkiye'de 2026 yılında güneş enerjisi yatırımları için güncel devlet destekleri nelerdir? Resmî kaynakları, başvuru şartlarını ve tarihlerini belirt.";
+    const planned = buildResearchSearchQueries(query, [], query, 16);
+    expect(planned.some((item) => item.includes("yatirimadestek.gov.tr") && /yatırım teşvik/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("sanayi.gov.tr") && /vergi destekleri/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("epdk.gov.tr") && /çatı GES öz tüketim/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("mevzuat.gov.tr") && /Lisanssız Elektrik Üretim Yönetmeliği/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("tkdk.gov.tr") && /IPARD III 302-7/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("enerji.gov.tr") && /YEKA GES/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("epdk.gov.tr") && /YEKDEM güneş/i.test(item))).toBe(true);
+    expect(planned).toContain(query);
+  });
+});
