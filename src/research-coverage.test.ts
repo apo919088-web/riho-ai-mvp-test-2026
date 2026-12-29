@@ -461,7 +461,7 @@ describe("server-bound research evidence validation", () => {
     "",
     "Kaynak Kaydı",
     "[1](" + url + ") — Resmî duyuru. Tarih: 29.12.2026; Kanıt aşaması: duyuru; Okuma durumu: " + readStatus + "; İncelenen bölüm/sayfa: " + location + ".",
-  ].join("\\n");
+  ].join("\n");
 
   it("rejects a model-invented extracted status when the server extraction failed", () => {
     const answer = makeReport("extracted", "Başvuru tarihi kesinleşti [1](" + url + ") (Bölüm: Başvuru takvimi).", "Başvuru takvimi");
