@@ -13,7 +13,7 @@ describe("YEKDEM tariff unit integrity", () => {
     const report = [
       "## 4. YEKDEM 2027 Nihai Liste ve Fiyat Birimleri",
       "Örnek (GES): 185,52 TL/kWh ≈ 4,95 USD-cent/kWh",
-    ].join("\\n");
+    ].join("\n");
     expect(hasYekdemPriceUnitMismatch(report)).toBe(true);
   });
 
@@ -29,7 +29,7 @@ describe("YEKDEM tariff unit integrity", () => {
     const report = [
       "## YEKA yatırım koşulları",
       "Katkı bedeli 185,52 TL/kWh değildir",
-    ].join("\\n");
+    ].join("\n");
     expect(hasYekdemPriceUnitMismatch(report)).toBe(false);
   });
 });
