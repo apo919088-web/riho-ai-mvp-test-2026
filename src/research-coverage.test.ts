@@ -385,6 +385,21 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete("| IPARD III | Tarih doğrulanamadı |")).toBe(true);
   });
 
+  it("rejects research reports missing the final audit and direct source register", () => {
+    const incomplete = "### 1. IPARD III\\n[6] TKDK çağrı ilanı.\\n### 6. Diğer destekler";
+    expect(isResearchAnswerComplete(incomplete, true)).toBe(false);
+  });
+
+  it("rejects an unlabelled historical biomass rate in current findings", () => {
+    const report = "Biyogaz yatırımlarında hibe oranı %50 olarak uygulanır.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nBilgi yok.\\n\\nKaynak Kaydı\\n[1] https://tkdk.gov.tr";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("accepts a complete audit with direct clickable sources and historical context labelled", () => {
+    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nGüncel oran doğrulanamadı.\\n\\nKaynak Kaydı\\n[1](https://tkdk.gov.tr) — çağrı ilanı.";
+    expect(isResearchAnswerComplete(report, true)).toBe(true);
+  });
+
   it("rejects an empty model response", () => {
     expect(isResearchAnswerComplete("   ")).toBe(false);
   });
