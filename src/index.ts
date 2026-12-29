@@ -787,7 +787,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return jsonResponse({ error: "Invalid request body" }, 400);
     }
-    const body = parsed as { query?: unknown; messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
+    const body = parsed as { query?: unknown; messages?: unknown; documents?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
     if (typeof body.query !== "string" || !body.query.trim() || body.query.length > MAX_RESEARCH_QUERY_CHARS) {
       return jsonResponse({ error: "query must be 1–5,000 characters" }, 400);
     }
@@ -815,6 +815,48 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
 
     const query = body.query.trim();
     const requiredResearchSections = buildRequiredResearchSections(query);
+    const attachedDocuments: Array<{ title: string; url: string; total_pages: number; pages: Array<{ pageNumber: number; text: string }> }> = [];
+    let attachedDocumentChars = 0;
+    if (body.documents !== undefined) {
+      if (!Array.isArray(body.documents) || body.documents.length > 4) {
+        return jsonResponse({ error: "At most four page-extracted official PDF documents may be attached" }, 400);
+      }
+      for (const value of body.documents) {
+        if (!value || typeof value !== "object" || Array.isArray(value)) return jsonResponse({ error: "Invalid extracted PDF document" }, 400);
+        const document = value as { title?: unknown; url?: unknown; total_pages?: unknown; pages?: unknown };
+        if (typeof document.title !== "string" || !document.title.trim() || document.title.length > 300 ||
+            typeof document.url !== "string" || document.url.length > 2048 ||
+            !Number.isInteger(document.total_pages) || (document.total_pages as number) < 1 || (document.total_pages as number) > 500 ||
+            !Array.isArray(document.pages) || document.pages.length < 1 || document.pages.length > 40) {
+          return jsonResponse({ error: "Invalid extracted PDF document metadata or page list" }, 400);
+        }
+        let documentUrl: URL;
+        try { documentUrl = new URL(document.url); } catch { return jsonResponse({ error: "Invalid extracted PDF URL" }, 400); }
+        const host = documentUrl.hostname.toLowerCase();
+        const officialHost = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+        if (documentUrl.protocol !== "https:" || !officialHost || documentUrl.username || documentUrl.password ||
+            (documentUrl.port && documentUrl.port !== "443")) {
+          return jsonResponse({ error: "Only official HTTPS .gov.tr PDF evidence can be attached" }, 403);
+        }
+        const pages: Array<{ pageNumber: number; text: string }> = [];
+        const seenPages = new Set<number>();
+        for (const pageValue of document.pages) {
+          if (!pageValue || typeof pageValue !== "object" || Array.isArray(pageValue)) return jsonResponse({ error: "Invalid extracted PDF page" }, 400);
+          const page = pageValue as { pageNumber?: unknown; text?: unknown };
+          if (!Number.isInteger(page.pageNumber) || (page.pageNumber as number) < 1 ||
+              (page.pageNumber as number) > (document.total_pages as number) ||
+              typeof page.text !== "string" || page.text.length > 4000 ||
+              seenPages.has(page.pageNumber as number)) {
+            return jsonResponse({ error: "Invalid or duplicate extracted PDF page number/text" }, 400);
+          }
+          seenPages.add(page.pageNumber as number);
+          attachedDocumentChars += page.text.length;
+          if (attachedDocumentChars > 40_000) return jsonResponse({ error: "Attached PDF text exceeds the 40,000 character limit" }, 413);
+          pages.push({ pageNumber: page.pageNumber as number, text: page.text });
+        }
+        attachedDocuments.push({ title: document.title.trim(), url: documentUrl.toString(), total_pages: document.total_pages as number, pages });
+      }
+    }
     // Normalize Turkish characters so official-only wording is detected consistently.
     const normalizedQuery = query
       .toLocaleLowerCase("tr-TR")
@@ -1131,6 +1173,22 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           ? "pdf_page_reader_required"
           : "pending") as "not_attempted" | "pdf_page_reader_required" | "pending" | "extracted" | "failed",
     }));
+    for (const source of auditedSources) {
+      const attached = attachedDocuments.find((document) => {
+        try {
+          const sourceUrl = new URL(source.url);
+          const documentUrl = new URL(document.url);
+          return sourceUrl.origin === documentUrl.origin && sourceUrl.pathname === documentUrl.pathname &&
+            sourceUrl.searchParams.toString() === documentUrl.searchParams.toString();
+        } catch { return false; }
+      });
+      if (attached) {
+        source.extracted_content = attached.pages
+          .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
+          .join("\\n\\n");
+        source.extraction_status = "extracted";
+      }
+    }
     const extractionTargets = auditedSources
       .filter((source) => source.source_type === "government_domain" && source.extraction_status === "pending")
       .sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url)))
@@ -1217,7 +1275,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     });
 
     const researchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
-    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet, source.url) })), requiredResearchSections);
+    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })), requiredResearchSections);
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
@@ -1277,7 +1335,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         failed: extractionFailureCount,
         pdf_pages_require_page_reader: auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length,
       },
-      sources: auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet, source.url) })),
+      sources: auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })),
     });
   } catch (error) {
     if (error instanceof Error && error.message === "BODY_TOO_LARGE") {
@@ -1458,6 +1516,8 @@ export function isResearchAnswerComplete(
           const extractedText = normalizeEvidenceLocator(actualSource.extracted_content || "");
           if (!extractedText.includes(normalizeEvidenceLocator(heading))) return false;
         }
+        const citedPdfPage = locatorMatch?.[2];
+        if (citedPdfPage && !(actualSource.extracted_content || "").includes("[PDF SAYFA " + citedPdfPage + "]")) return false;
       }
     } else {
       if (!locationUnverified && !hasConcreteLocation) return false;
