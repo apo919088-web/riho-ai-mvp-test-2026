@@ -54,13 +54,20 @@ export function hasIncompleteYekdemTariffCoverage(
     { source: /b[uü]t[uü]nle[sş]ik depolama|entegre depolama|integrated storage/i, report: /b[uü]t[uü]nle[sş]ik depolama|entegre depolama|integrated storage/i },
     { source: /pompaj depolamal[ıi]|pumped.storage/i, report: /pompaj depolamal[ıi]|pumped.storage/i },
     { source: /dalga|akıntı|akinti|wave.*current/i, report: /dalga|akıntı|akinti|wave.*current/i },
-    { source: /jeotermal|geothermal/i, report: /jeotermal|geothermal/i },
   ];
   for (const source of tariffSources) {
     const sourceText = normalize((source.title || "") + " " + (source.extracted_content || ""));
     for (const category of categories) {
       if (category.source.test(sourceText) && !category.report.test(report)) return true;
     }
+
+    // Geothermal must not be invented as an EPİAŞ tariff row. Require the
+    // extracted tariff evidence itself to contain a priced geothermal row.
+    const sourceHasGeothermalTariffRow = sourceText.split(/\\r?\\n/u).some((line) =>
+      /jeotermal|geothermal/u.test(line) &&
+      /(?:\\d+[,.]\\d{2})\\s*(?:tl\\s*)?(?:kr|kuru[sş])/u.test(line),
+    );
+    if (!sourceHasGeothermalTariffRow && /jeotermal|geothermal/u.test(report)) return true;
   }
   return false;
 }
