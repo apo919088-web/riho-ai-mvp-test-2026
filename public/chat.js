@@ -394,6 +394,9 @@ async function researchWeb() {
     saveChatHistory();
 
     addMessageToChat("user", query);
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      addMessageToChat("assistant", "⚠️ ARAŞTIRMA TAMAMLANMADI. Aşağıdaki rapor kısmi olabilir; doğrulanmış nihai sonuç olarak kullanılmamalıdır.");
+    }
     addMessageToChat("assistant", answer);
 
     const wrapper = document.createElement("div");
