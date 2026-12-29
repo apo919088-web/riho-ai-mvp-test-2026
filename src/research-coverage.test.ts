@@ -676,6 +676,14 @@ describe("server-bound research evidence validation", () => {
     }])).toBe(false);
   });
 
+  it("does not borrow a matching number from a different section of the same source", () => {
+    const answer = makeReport("extracted", "Destek oranı %50 olarak açıklandı [1](" + url + ") (Bölüm: Destek oranı).", "Destek oranı");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "## Destek oranı\\n\\nDestek oranı %40'tır.\\n\\n## Başka destek\\n\\nBaşka programın oranı %50'dir.",
+    }])).toBe(false);
+  });
+
   it("accepts a numeric claim when its exact rate and date occur in the cited source", () => {
     const answer = makeReport("extracted", "Destek oranı %50 ve son tarih 12.01.2027 olarak açıklandı [1](" + url + ") (Bölüm: Destek oranı).", "Destek oranı");
     expect(isResearchAnswerComplete(answer, true, [{
