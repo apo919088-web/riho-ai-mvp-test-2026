@@ -1509,7 +1509,7 @@ export function isResearchAnswerComplete(
       const currentCallGuideExists = sourceEvidence.some((source) => {
         const evidenceText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
         const actualStage = classifyResearchEvidence(source.title || "", (source.snippet || "") + " " + (source.extracted_content || ""), source.url);
-        const currentCallMarker = /13\\.\\s*(?:basvuru\\s*)?cagri|on ucuncu\\s*(?:basvuru\\s*)?cagri|2026|2027/u.test(evidenceText);
+        const currentCallMarker = /13\.\s*(?:basvuru\s*)?cagri|on ucuncu\s*(?:basvuru\s*)?cagri|2026|2027/u.test(evidenceText);
         return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
           actualStage === "ipard_application_guide" && /302[- ]?7/u.test(evidenceText) && currentCallMarker;
       });
