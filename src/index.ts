@@ -574,8 +574,8 @@ function buildDeterministicCoverageQueries(query: string): string[] {
     // A generic "no new incentive package" answer must not hide a published
     // annual competition or its completed awards.
     queries.push(
-      'site:enerji.gov.tr/duyuru-detay "YEKA GES-' + year + '" "Yarışmalarına İlişkin Duyuru"',
-      'site:enerji.gov.tr/haber-detay "YEKA GES-' + year + '" yarışma sonuçları kazanan kapasite tahsis',
+      'site:enerji.gov.tr "YEKA GES-' + year + '" "Yarışmalarına İlişkin Duyuru"',
+      'site:enerji.gov.tr "YEKA GES-' + year + '" yarışma sonuçları kazanan kapasite tahsis',
       'site:resmigazete.gov.tr "YEKA GES-' + year + ' YARIŞMA İLANI"'
     );
   }
