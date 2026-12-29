@@ -1283,19 +1283,19 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   if (!trimmed) return false;
   // A report ending on a heading colon, dangling separator, or open list item
   // is visibly truncated. A Markdown table row may legitimately end in "|".
-  if (/(?:[:;,—–-]|\\*\\*|#+)$/.test(trimmed)) return false;
-  if (!/[.!?…|)\\]]$/.test(trimmed)) return false;
+  if (/(?:[:;,—–-]|\*\*|#+)$/.test(trimmed)) return false;
+  if (!/[.!?…|)\]]$/.test(trimmed)) return false;
   if (!strictResearch) return true;
 
   const lower = trimmed.toLocaleLowerCase("tr-TR");
   if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return false;
   if (!/kaynak kaydı/.test(lower)) return false;
-  if (!/kaynak kaydı[\\s\\S]*https?:\\/\\//i.test(trimmed)) return false;
-  if (/\\[\\d+\\]/.test(trimmed) && !/\\[\\d+\\]\\(https?:\\/\\//.test(trimmed)) return false;
+  if (!/kaynak kaydı[\s\S]*https?:\/\//i.test(trimmed)) return false;
+  if (/\[\d+\]/.test(trimmed) && !/\[\d+\]\(https?:\/\//.test(trimmed)) return false;
 
   // Historical biomass rates must never appear as current support findings.
-  for (const line of trimmed.split(/\\r?\\n/)) {
-    if (/biyokütle|biyogaz/i.test(line) && /\\b(?:50|55)\\s?%/.test(line) &&
+  for (const line of trimmed.split(/\r?\n/)) {
+    if (/biyokütle|biyogaz/i.test(line) && /\b(?:50|55)\s?%/.test(line) &&
         !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return false;
   }
   return true;
