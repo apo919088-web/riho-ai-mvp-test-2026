@@ -401,7 +401,7 @@ describe("research report completion guard", () => {
   });
 
   it("accepts a complete audit with direct clickable sources and historical context labelled", () => {
-    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nGüncel oran doğrulanamadı.\\n\\nKaynak Kaydı\\n[1](https://tkdk.gov.tr) — çağrı ilanı.";
+    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nGüncel oran doğrulanamadı.\\n\\nKaynak Kaydı\\n[1](https://tkdk.gov.tr) — Çağrı ilanı. Tarih: 18.12.2026; Kanıt aşaması: çağrı ilanı; Okuma durumu: extracted; İncelenen bölüm/sayfa: Çağrı takvimi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
@@ -411,8 +411,18 @@ describe("research report completion guard", () => {
   });
 
   it("accepts a finding citation only when the same numbered URL appears in the source register", () => {
-    const report = "The final list was published [1](https://epdk.gov.tr/official-list).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
+  });
+
+  it("rejects a source register that contains only a URL without audit metadata", () => {
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nNo gaps reported.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("rejects a finding citation without an extracted section or page locator", () => {
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nNo gaps reported.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
   it("rejects an empty model response", () => {
