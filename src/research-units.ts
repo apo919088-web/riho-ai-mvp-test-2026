@@ -14,7 +14,7 @@ export function hasYekdemPriceUnitMismatch(answer: string): boolean {
   let inYekdemSection = false;
 
   for (const line of lines) {
-    const isHeading = /^\\s*(?:#{1,6}\\s|\\d+[.)]\\s)/u.test(line);
+    const isHeading = /^\s*(?:#{1,6}\s|\d+[.)]\s)/u.test(line);
     if (isHeading) {
       inYekdemSection = /yekdem/u.test(line);
     } else if (/yekdem/u.test(line)) {
