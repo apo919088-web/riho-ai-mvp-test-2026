@@ -1212,24 +1212,25 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     });
 
     const researchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
-    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources);
+    const requiredResearchSections = buildRequiredResearchSections(query);
+    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources, requiredResearchSections);
+    // A structurally valid answer is still incomplete when a required search or
+    // official-source extraction failed during this run.
+    const researchRunComplete = answerComplete && !partialResearch;
 
     return jsonResponse({
-      research_status: answerComplete ? "retrieved_not_verified" : "incomplete_report",
+      research_status: researchRunComplete ? "retrieved_not_verified" : "incomplete_report",
       research_date: new Date().toISOString(),
       official_only: officialOnlyRequested,
       response: researchAnswer,
-      completion_status: answerComplete ? "complete" : "incomplete",
-      message: !answerComplete
-        ? "Rapor tamamlanamadı veya kanıt denetiminden geçemedi. Eksik bölümler ve kaynağı okunmamış iddialar doğrulanmış sonuç olarak kullanılmamalıdır."
-        : partialResearch
-          ? "Araştırma kısmen tamamlandı: " +
-            (failedAttempts.length > 0 ? "bazı arama sorguları başarısız oldu; " : "") +
-            (unverifiedOfficialSourceCount > 0
-              ? unverifiedOfficialSourceCount + " resmî kaynak tam metin olarak okunamadı veya PDF sayfa okuyucusu bekliyor. "
-              : extractionFailureCount > 0 ? "bazı resmî sayfaların tam metni çıkarılamadı. " : "") +
-            "Kaynaklar bağımsız olarak doğrulanmadı."
-          : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
+      completion_status: researchRunComplete ? "complete" : "incomplete",
+      message: !researchRunComplete
+        ? "Rapor tamamlanmadı: zorunlu konu kapsamı, kanıt denetimi veya kaynak erişimi eksik. Eksik bölümler ve okunmamış kaynaklara dayalı iddialar doğrulanmış sonuç olarak kullanılmamalıdır. " +
+          (failedAttempts.length > 0 ? "Bazı arama sorguları başarısız oldu. " : "") +
+          (unverifiedOfficialSourceCount > 0
+            ? unverifiedOfficialSourceCount + " resmî kaynak tam metin olarak okunamadı veya PDF sayfa okuyucusu bekliyor. "
+            : extractionFailureCount > 0 ? "Bazı resmî sayfaların tam metni çıkarılamadı. " : "")
+        : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       partial: partialResearch,
       search_coverage: searchQueries.map((searchQuery, queryIndex) => {
         const resultCount = resultSets[queryIndex]?.length || 0;
@@ -1302,10 +1303,31 @@ function normalizeEvidenceLocator(value: string): string {
     .trim();
 }
 
+export function buildRequiredResearchSections(query: string): string[] {
+  const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
+    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const text = normalize(query);
+  const required: string[] = [];
+  const requested = [
+    { label: "GES", pattern: /\\bges\\b|gunes enerjisi|solar/u },
+    { label: "RES", pattern: /\\bres\\b|ruzgar enerjisi|wind/u },
+    { label: "HES", pattern: /\\bhes\\b|hidroelektrik|hydroelectric/u },
+    { label: "Biyokütle", pattern: /biyokutle|biomass/u },
+    { label: "Biyogaz", pattern: /biyogaz|biogas/u },
+    { label: "YEKDEM", pattern: /yekdem/u },
+    { label: "YEKA", pattern: /\\byeka\\b/u },
+    { label: "IPARD III", pattern: /ipard/u },
+    { label: "302-7", pattern: /302[- ]?7/u },
+  ];
+  for (const item of requested) if (item.pattern.test(text)) required.push(item.label);
+  return required;
+}
+
 export function isResearchAnswerComplete(
   answer: string,
   strictResearch = false,
   sourceEvidence?: ResearchEvidenceForValidation[],
+  requiredSections: string[] = [],
 ): boolean {
   const trimmed = answer.trim();
   if (!trimmed) return false;
@@ -1322,8 +1344,24 @@ export function isResearchAnswerComplete(
   if (!registerMatch) return false;
   const auditStart = lower.lastIndexOf("doğrulanamayanlar ve araştırma sınırları");
   const preAudit = trimmed.slice(0, auditStart);
-  const hasEvidenceStatusTable = /(?:^|\n)\|[^\n]*(?:başlık|konu|alan)[^\n]*\|[^\n]*(?:kanıt|durum)[^\n]*\|\s*\n\|(?:\s*:?-{3,}:?\s*\|)+\s*\n\|[^\n]+\|/i.test(preAudit);
+  const tableLines = preAudit.split(/\\r?\\n/);
+  const headerIndex = tableLines.findIndex((line) =>
+    /^\\s*\\|[^\\n]*(?:başlık|konu|alan)[^\\n]*\\|[^\\n]*(?:kanıt|durum)[^\\n]*\\|/i.test(line)
+  );
+  const hasEvidenceStatusTable = headerIndex >= 0 &&
+    /^\\s*\\|(?:\\s*:?-{3,}:?\\|)+\\s*$/.test(tableLines[headerIndex + 1] || "") &&
+    /^\\s*\\|[^\\n]+\\|\\s*$/.test(tableLines[headerIndex + 2] || "");
   if (!hasEvidenceStatusTable) return false;
+  const evidenceTableRows: string[] = [];
+  for (let index = headerIndex + 2; index < tableLines.length && /^\\s*\\|/.test(tableLines[index]); index++) {
+    evidenceTableRows.push(tableLines[index]);
+  }
+  const normalizedTable = normalizeEvidenceLocator(evidenceTableRows.join(" "));
+  const normalizedReport = normalizeEvidenceLocator(preAudit);
+  for (const section of requiredSections) {
+    const normalizedSection = normalizeEvidenceLocator(section);
+    if (!normalizedReport.includes(normalizedSection) || !normalizedTable.includes(normalizedSection)) return false;
+  }
   const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
   // must not mask other bare citation numbers in the report.
