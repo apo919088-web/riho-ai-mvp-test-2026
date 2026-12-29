@@ -557,7 +557,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   // A broad GES support request must not collapse into a single YEKA result
   // search. Discover the separate legal/financial routes that can apply to
   // utility-scale, commercial rooftop and self-consumption projects.
-  if (/(güneş|gunes|\\bges\\b|fotovoltaik|solar)/u.test(normalized) &&
+  if (/(güneş|gunes|\bges\b|fotovoltaik|solar)/u.test(normalized) &&
       /(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru|şart|sart|koşul|kosul)/u.test(normalized)) {
     queries.push(
       'site:yatirimadestek.gov.tr güneş enerjisi GES yatırım teşvik belgesi destek unsurları ' + yearRange,
