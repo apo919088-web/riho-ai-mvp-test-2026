@@ -808,3 +808,26 @@ describe("official HTML recovery and date integrity", () => {
     expect(suppressFalseFutureDateReport(retrievalFailure)).toBe(retrievalFailure);
   });
 });
+
+
+describe("evidence section line-ending normalization", () => {
+  it("isolates a heading section when extracted text contains literal escaped line breaks", () => {
+    const excerpt = extractEvidenceLocatorExcerpt(
+      "## Destek oranı\\n\\nDestek oranı %40'tır.\\n\\n## Başka destek\\n\\nBaşka programın oranı %50'dir.",
+      "Destek oranı",
+    );
+    expect(excerpt).not.toBeNull();
+    expect(excerpt).toContain("%40");
+    expect(excerpt).not.toContain("%50");
+  });
+
+  it("isolates a heading section when extracted text contains actual line breaks", () => {
+    const excerpt = extractEvidenceLocatorExcerpt(
+      "## Destek oranı\n\nDestek oranı %40'tır.\n\n## Başka destek\n\nBaşka programın oranı %50'dir.",
+      "Destek oranı",
+    );
+    expect(excerpt).not.toBeNull();
+    expect(excerpt).toContain("%40");
+    expect(excerpt).not.toContain("%50");
+  });
+});
