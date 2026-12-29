@@ -314,6 +314,36 @@ function buildRequestMessages(messages, maxBytes = 48_000) {
   return selected;
 }
 
+
+function getResearchDocumentPayload() {
+  let remainingChars = 25_000;
+  let remainingBytes = 50_000;
+  const payload = [];
+  for (const document of researchDocumentEvidence.slice(-4)) {
+    const pages = [];
+    for (const page of document.pages || []) {
+      let text = "";
+      for (const character of page.text || "") {
+        const bytes = new TextEncoder().encode(character).byteLength;
+        if (remainingChars <= 0 || remainingBytes < bytes) break;
+        text += character;
+        remainingChars--;
+        remainingBytes -= bytes;
+      }
+      if (text.trim()) pages.push({ pageNumber: page.pageNumber, text });
+      if (remainingChars <= 0 || remainingBytes <= 0) break;
+    }
+    if (pages.length) payload.push({
+      title: document.title,
+      url: document.url,
+      total_pages: document.total_pages,
+      pages,
+    });
+    if (remainingChars <= 0 || remainingBytes <= 0) break;
+  }
+  return payload;
+}
+
 userInput.addEventListener("input", function () {
   this.style.height = "auto";
   this.style.height = this.scrollHeight + "px";
@@ -378,7 +408,7 @@ async function researchWeb() {
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), documents: researchDocumentEvidence, ...getAssistantRequestOptions() }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, getResearchDocumentPayload().length ? 6_000 : 46_000), documents: getResearchDocumentPayload(), ...getAssistantRequestOptions() }),
     });
     const data = await response.json();
 
