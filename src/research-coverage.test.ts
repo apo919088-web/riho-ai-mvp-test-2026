@@ -82,7 +82,8 @@ describe("research source discovery hints", () => {
     expect(domains).toContain("dsi.gov.tr");
     expect(isLikelyCompetentAuthorityDomain("https://www.dsi.gov.tr/duyuru", "Türkiye HES hidroelektrik destek")).toBe(true);
   });
-\n  it("adds relevant agriculture and innovation authorities for biomass searches", () => {
+
+  it("adds relevant agriculture and innovation authorities for biomass searches", () => {
     const domains = buildResearchDomainHints("Türkiye biyokütle biyogaz yatırım desteği başvuru");
     expect(domains).toContain("tarimorman.gov.tr");
     expect(domains).toContain("tkdk.gov.tr");
@@ -489,7 +490,7 @@ describe("research report completion guard", () => {
       "",
       "Kaynak Kaydı",
       "[1](https://www.enerji.gov.tr/ges) — GES duyurusu. Tarih: 2026; Kanıt aşaması: resmî duyuru; Okuma durumu: extracted; İncelenen bölüm/sayfa: GES destekleri.",
-    ].join("\\n");
+    ].join("\n");
     const onlyGesEvidence = [{
       url: "https://www.enerji.gov.tr/ges", source_type: "government_domain", extraction_status: "extracted",
       title: "GES güneş enerjisi yatırımı", snippet: "Güneş enerjisi destekleri",
@@ -497,7 +498,8 @@ describe("research report completion guard", () => {
     }];
     expect(isResearchAnswerComplete(report, true, onlyGesEvidence, required)).toBe(false);
   });
-\n  it("requires IPARD and measure code to be covered independently", () => {
+
+  it("requires IPARD and measure code to be covered independently", () => {
     expect(buildRequiredResearchSections("IPARD III 302-7 güncel rehberi")).toEqual(["IPARD III", "302-7"]);
   });
 
