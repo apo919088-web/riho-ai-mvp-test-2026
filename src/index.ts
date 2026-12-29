@@ -1629,9 +1629,16 @@ export function isResearchAnswerComplete(
       const currentCallGuideExists = sourceEvidence.some((source) => {
         const evidenceText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
         const actualStage = classifyResearchEvidence(source.title || "", (source.snippet || "") + " " + (source.extracted_content || ""), source.url);
-        const currentCallMarker = /13\.\s*(?:basvuru\s*)?cagri|on ucuncu\s*(?:basvuru\s*)?cagri|2026|2027/u.test(evidenceText);
+        let host = "";
+        try { host = new URL(source.url).hostname.toLowerCase(); } catch { return false; }
+        const officialGuideHost = host === "tkdk.gov.tr" || host.endsWith(".tkdk.gov.tr") ||
+          host === "ipard.tarimorman.gov.tr" || host.endsWith(".ipard.tarimorman.gov.tr");
+        // A year alone is not proof that a guide belongs to the current call.
+        // Require an explicit 13th-call marker in the actual extracted evidence.
+        const currentCallMarker = /13\.?\s*(?:basvuru\s*)?cagri|on ucuncu\s*(?:basvuru\s*)?cagri/u.test(evidenceText);
         return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
-          actualStage === "ipard_application_guide" && /302[- ]?7/u.test(evidenceText) && currentCallMarker;
+          officialGuideHost && actualStage === "ipard_application_guide" &&
+          /302[- ]?7/u.test(evidenceText) && currentCallMarker;
       });
       if (!currentCallGuideExists) return false;
     }
