@@ -1291,7 +1291,9 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return false;
   if (!/kaynak kaydı/.test(lower)) return false;
   if (!/kaynak kaydı[\s\S]*https?:\/\//i.test(trimmed)) return false;
-  // Every numbered citation must itself be a clickable link; one linked source\n  // must not mask other bare citation numbers in the report.\n  if (/\\[\\d+\\](?!\\(https?:\\/\\/)/.test(trimmed)) return false;
+  // Every numbered citation must itself be a clickable link; one linked source
+  // must not mask other bare citation numbers in the report.
+  if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return false;
 
   // Historical biomass rates must never appear as current support findings.
   for (const line of trimmed.split(/\r?\n/)) {
