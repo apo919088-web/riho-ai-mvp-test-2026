@@ -1,5 +1,24 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, suppressFalseFutureDateReport } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, containsUnsupportedResearchCompletionPercentage, suppressFalseFutureDateReport } from "./index";
+
+describe("research completion percentage integrity", () => {
+  it("detects unsupported numeric completion claims in either percentage format", () => {
+    expect(containsUnsupportedResearchCompletionPercentage("Araştırma %95 tamamlandı.")).toBe(true);
+    expect(containsUnsupportedResearchCompletionPercentage("Raporun tamamlanma oranı 95%.")).toBe(true);
+    expect(containsUnsupportedResearchCompletionPercentage("Araştırma %100 eksiksiz doğrulandı.")).toBe(true);
+  });
+
+  it("does not confuse ordinary numeric findings with completion percentages", () => {
+    expect(containsUnsupportedResearchCompletionPercentage("EPİAŞ tarifesi 245,50 TL kr/kWh.")).toBe(false);
+    expect(containsUnsupportedResearchCompletionPercentage("Eski programda %50 hibe oranı bulunuyordu.")).toBe(false);
+    expect(containsUnsupportedResearchCompletionPercentage("Araştırma tamamlanmadı; oran hesaplanmadı.")).toBe(false);
+  });
+
+  it("blocks unsupported completion percentages in strict research reports", () => {
+    const report = "Araştırma %95 tamamlandı.\n\n| Konu | Kanıt durumu |\n|---|---|\n| Genel | Eksik |\n\nDoğrulanamayanlar ve Araştırma Sınırları\nKalan alanlar var.\n\nKaynak Kaydı\n[1](https://example.gov.tr) — Kayıt. Tarih: tespit edilmedi; Kanıt aşaması: kayıt; Okuma durumu: extracted; İncelenen bölüm/sayfa: Başlık.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+});
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
