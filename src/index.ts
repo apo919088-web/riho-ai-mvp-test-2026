@@ -512,7 +512,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
+  if (!/(yenilenebilir enerji|güneş|gunes|fotovoltaik|solar|rüzgâr|ruzgar|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
   const year = normalized.match(/\b20\d{2}\b/u)?.[0] || String(new Date().getUTCFullYear());
   const nextYear = String(Number(year) + 1);
@@ -558,6 +558,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   // search. Discover the separate legal/financial routes that can apply to
   // utility-scale, commercial rooftop and self-consumption projects.
   if (/(güneş|gunes|\bges\b|fotovoltaik|solar)/u.test(normalized) &&
+      !/(rüzgâr|ruzgar|\bres\b|hidroelektrik|hidrolik|\bhes\b|biyokütle|biyokutle|biyogaz)/u.test(normalized) &&
       /(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru|şart|sart|koşul|kosul)/u.test(normalized)) {
     queries.push(
       'site:yatirimadestek.gov.tr güneş enerjisi GES yatırım teşvik belgesi destek unsurları ' + yearRange,
