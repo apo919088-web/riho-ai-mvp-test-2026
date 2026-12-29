@@ -999,7 +999,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       {
         match: (value: string) => /yekdem/u.test(value),
         title: "EPDK — 2027 Yılı Nihai YEK Listesi yayınlanmıştır",
-        url: "https://www.epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir",
+        url: "https://www.epdk.gov.tr/Detay/Icerik/5-16511/2027-yili-nihai-yek-listesi-yayinlanmistir",
         snippet: "2027 Yılı Nihai YEK Listesi; 2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişileri belirleyen EPDK Kurul kararı kaydı.",
       },
       {
