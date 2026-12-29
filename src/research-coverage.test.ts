@@ -3,19 +3,19 @@ import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDoma
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
-    const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları ve güncel mevzuatı araştır.";
+    const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları, IPARD III 302-7 ve güncel mevzuatı araştır.";
     const anchor = query.slice(0, 1_200);
     const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 12);
 
-    expect(planned).toHaveLength(10);
+    expect(planned).toHaveLength(11);
     expect(planned).toContain(anchor);
     expect(planned.some((item) => item.includes("güneş enerjisi GES"))).toBe(true);
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(true);
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(true);
-    expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
+    expect(planned.some((item) => item.includes("biyokütle enerji yatırımı"))).toBe(true);
     expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("IPARD III 13."))).toBe(true);
     expect(planned.some((item) => item.includes("site:yatirimadestek.gov.tr") && item.includes("12.01.2027"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru başlangıç"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru tarihleri"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).toContain("planner query one");
   });
@@ -89,11 +89,12 @@ describe("research source discovery hints", () => {
 describe("named renewable-energy mechanisms", () => {
   it("creates separate current-source searches for YEKDEM, YEKA, and the current IPARD 302-7 call", () => {
     const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
-    const planned = buildResearchSearchQueries(query, [], query, 12);
-    expect(planned).toHaveLength(12);
-    expect(planned.some((item) => item.includes("2027 yılı YEKDEM Başvurularının Alınması Hakkında"))).toBe(true);
-    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("302-7 2027 başvuru başlangıç"))).toBe(true);
+    const planned = buildResearchSearchQueries(query, [], query, 16);
+    expect(planned).toHaveLength(15);
+    expect(planned.some((item) => item.includes("2027 Yılı Nihai YEK Listesi"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA RES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("başvuru rehberi") && item.includes("302-7"))).toBe(true);
     expect(planned).toContain(query);
   });
 });
@@ -442,7 +443,7 @@ describe("research report completion guard", () => {
 
   it("requires every explicitly requested technology and mechanism in the report and evidence table", () => {
     const required = buildRequiredResearchSections("GES, RES, HES, biyokütle, biyogaz, YEKDEM, YEKA ve IPARD III 302-7 desteklerini araştır.");
-    expect(required).toEqual(["GES", "RES", "HES", "Biyokütle", "Biyogaz", "YEKDEM", "YEKA", "IPARD III", "302-7"]);
+    expect(required).toEqual(["GES", "RES", "HES", "Biyokütle", "Biyogaz", "YEKDEM", "YEKA", "IPARD III", "302-7", "YEKA GES sonuçları", "YEKA RES sonuçları"]);
     const report = [
       "GES, RES, HES, Biyokütle, Biyogaz, YEKDEM, YEKA ve IPARD III 302-7 ayrı ayrı incelendi.",
       "",
@@ -468,6 +469,33 @@ describe("research report completion guard", () => {
     expect(isResearchRunComplete(true, false)).toBe(true);
     expect(isResearchRunComplete(true, true)).toBe(false);
     expect(isResearchRunComplete(false, false)).toBe(false);
+  });
+
+
+  it("requires extracted primary outcome, final-list, and measure-guide evidence before completion", () => {
+    const required = buildRequiredResearchSections("2026 YEKA GES ve YEKA RES sonuçları, 2027 YEKDEM ve IPARD III 302-7 desteklerini araştır.");
+    expect(required).toContain("YEKA GES sonuçları");
+    expect(required).toContain("YEKA RES sonuçları");
+    expect(required).toContain("YEKDEM 2027 nihai liste");
+    const report = [
+      "YEKA GES sonuçları, YEKA RES sonuçları, YEKDEM 2027 nihai liste ve IPARD III 302-7 ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | Resmî kanıt incelendi |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kanıtlar ayrıca belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://www.epdk.gov.tr/list) — EPDK kaydı. Tarih: 25.12.2026; Kanıt aşaması: yekdem_final_list; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.",
+    ].join("\n");
+    const onlyFinalList = [{
+      url: "https://www.epdk.gov.tr/list", source_type: "government_domain", extraction_status: "extracted",
+      title: "2027 Yılı Nihai YEK Listesi", snippet: "2027 YEKDEM listesi", evidence_stage: "yekdem_final_list",
+      extracted_content: "Nihai YEK Listesi",
+    }];
+    expect(isResearchAnswerComplete(report, true, onlyFinalList, required)).toBe(false);
   });
 
   it("rejects an empty model response", () => {
