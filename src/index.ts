@@ -1375,7 +1375,7 @@ export function isResearchAnswerComplete(
     const lineEnd = findingText.indexOf("\n", match.index);
     const citationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd).toLocaleLowerCase("tr-TR");
     const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
-    const locatorMatch = citationLine.match(/(?:bölüm|başlık)\s*:\s*([^.;|]+)|pdf\s*s\.?\s*(\d+)/i);
+    const locatorMatch = citationLine.match(/(?:bölüm|başlık)\s*:\s*([^.;|)]+)|pdf\s*s\.?\s*(\d+)/i);
     const hasConcreteLocation = Boolean(locatorMatch);
     const claimTextWithoutLocationNote = citationLine
       .replace(/konum doğrulanmadı|konum tespit edilmedi/g, "");
