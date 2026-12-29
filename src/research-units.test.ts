@@ -40,7 +40,7 @@ describe("complete EPİAŞ monthly tariff coverage", () => {
     url: "https://www.epias.com.tr/duyurular/yekdem-ureticifiyat",
     title: "EPİAŞ YEKDEM üretici fiyatları",
     extraction_status: "extracted",
-    extracted_content: "Aralık 2026 fiyat tablosu: Rezervuarlı hidroelektrik, Nehir tipi hidroelektrik, Karasal rüzgâr, Deniz üstü rüzgâr, Çöp gazı, Biyometanizasyon, Termal bertaraf, Güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı, jeotermal.",
+    extracted_content: "Aralık 2026 fiyat tablosu: Rezervuarlı hidroelektrik, Nehir tipi hidroelektrik, Karasal rüzgâr, Deniz üstü rüzgâr, Çöp gazı, Biyometanizasyon, Termal bertaraf, Güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı.",
   };
 
   it("rejects a report that omits categories present in the extracted tariff table", async () => {
@@ -52,6 +52,14 @@ describe("complete EPİAŞ monthly tariff coverage", () => {
     const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
     const complete = "Rezervuarlı hidroelektrik, nehir tipi hidroelektrik, karasal rüzgâr, deniz üstü rüzgâr, çöp gazı, biyometanizasyon, termal bertaraf, güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı, jeotermal.";
     expect(hasIncompleteYekdemTariffCoverage(complete, [source])).toBe(false);
+  });
+
+  it("rejects an invented geothermal tariff category absent from the extracted EPİAŞ table", async () => {
+    const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
+    expect(hasIncompleteYekdemTariffCoverage(
+      "Aralık 2026 tablosunda jeotermal enerji için 566,08 kuruş/kWh uygulanır.",
+      [source],
+    )).toBe(true);
   });
 
   it("does not treat an unread EPİAŞ page as extracted tariff evidence", async () => {
