@@ -1305,27 +1305,27 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   if (registerLinks.size === 0) return false;
   const registerIndex = lower.lastIndexOf("kaynak kaydı");
   const findingText = trimmed.slice(0, registerIndex);
-  const citationLinks = [...findingText.matchAll(/\\[(\\d+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/g)];
+  const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
   for (const match of citationLinks) {
     const registeredUrl = registerLinks.get(match[1]);
     if (!registeredUrl || registeredUrl !== match[2].replace(/&amp;/g, "&")) return false;
     // Every cited finding must identify the location actually read, or disclose
     // that the location could not be verified.
-    const lineStart = findingText.lastIndexOf("\\n", match.index) + 1;
-    const lineEnd = findingText.indexOf("\\n", match.index);
+    const lineStart = findingText.lastIndexOf("\n", match.index) + 1;
+    const lineEnd = findingText.indexOf("\n", match.index);
     const citationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd).toLocaleLowerCase("tr-TR");
-    if (!/(bölüm|başlık|sayfa|pdf\\s*s\\.?|konum doğrulanmadı|konum tespit edilmedi)/i.test(citationLine)) return false;
+    if (!/(bölüm|başlık|sayfa|pdf\s*s\.?|konum doğrulanmadı|konum tespit edilmedi)/i.test(citationLine)) return false;
   }
 
   // A URL alone is not an auditable source-register entry.
-  const registerLines = sourceRegister.split(/\\r?\\n/).filter((line) => /\\[\\d+\\]\\(https?:\\/\\//.test(line));
+  const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
   if (registerLines.length === 0) return false;
   for (const line of registerLines) {
     const metadata = line.toLocaleLowerCase("tr-TR");
     if (!/tarih:/.test(metadata) ||
         !/kanıt aşaması:/.test(metadata) ||
         !/okuma durumu:/.test(metadata) ||
-        !/incelenen bölüm\\/sayfa:/.test(metadata)) return false;
+        !/incelenen bölüm\/sayfa:/.test(metadata)) return false;
   }
 
   // Historical biomass rates must never appear as current support findings.
