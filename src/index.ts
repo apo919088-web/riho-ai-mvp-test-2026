@@ -842,6 +842,16 @@ export function containsHistoricalDateDeflection(answer: string): boolean {
   return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\n]{0,100}(?:2026|guncel)|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026 (?:tarihi )?henuz gelmedi|2026 (?:yili )?henuz gelmedi|henuz gerceklesmemis gelecek tarihlere|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026[^.\n]{0,180}(?:gelecek donem|henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis))|2026[^.\n]{0,180}(?:gelecek donem|henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis))|(?:henuz[^.\n]{0,100}(?:gerceklesmemis|gelmedi|olusturulmamis|yayinlanmamis))[^.\n]{0,180}(?:2026|aralik 2026)/u.test(normalized);
 }
 
+/** Never show a report that asserts an already-passed 2026 date is still in the future. */
+export function suppressFalseFutureDateReport(answer: string, currentDate = new Date()): string {
+  if (!containsHistoricalDateDeflection(answer)) return answer;
+  const date = currentDate.toISOString().slice(0, 10);
+  return "ARAŞTIRMA GÜVENİLİRLİK KONTROLÜNDE REDDEDİLDİ. Üretilen taslak, " +
+    "sunucu tarihi " + date + " olmasına rağmen 2026 dönemini henüz gerçekleşmemiş gelecek tarih olarak nitelendirdi. " +
+    "Bu nedenle hatalı taslak rapor gösterilmedi ve araştırma tamamlanmadı. " +
+    "Resmî kaynakların içerikleri ayrıca okunup doğrulanmadan yayımlanma durumu hakkında sonuç çıkarılmayacaktır.";
+}
+
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
   // Preview can use its own uniquely named secret; Production keeps using TAVILY_API_KEY.
   const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
