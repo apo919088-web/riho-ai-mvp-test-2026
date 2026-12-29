@@ -405,6 +405,16 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
+  it("rejects a finding citation whose URL differs from the source-register URL", () => {
+    const report = "The final list was published [1](https://example.com/wrong).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("accepts a finding citation only when the same numbered URL appears in the source register", () => {
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(true);
+  });
+
   it("rejects an empty model response", () => {
     expect(isResearchAnswerComplete("   ")).toBe(false);
   });
