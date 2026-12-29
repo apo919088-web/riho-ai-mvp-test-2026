@@ -1459,8 +1459,6 @@ export function isResearchAnswerComplete(
   const lower = trimmed.toLocaleLowerCase("tr-TR");
   if (/bir yapay zek[aâ] modeli olarak|mevcut çalışma ortamımda|teknik ve mantıksal kısıtlamalarım|canlı web bağlantısı üzerinden.*sınırlı|doğrudan bir internet tarayıcı motoru.*gerektirir/u.test(lower)) return false;
   if (!strictResearch) return true;
-
-  const lower = trimmed.toLocaleLowerCase("tr-TR");
   if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return false;
   if (!/kaynak kaydı/.test(lower)) return false;
   const registerMatch = trimmed.match(/kaynak kaydı[\s\S]*$/i);
