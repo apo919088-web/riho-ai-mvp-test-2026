@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, containsHistoricalDateDeflection } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, containsHistoricalDateDeflection, suppressFalseFutureDateReport } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -698,5 +698,17 @@ describe("official HTML recovery and date integrity", () => {
     expect(containsHistoricalDateDeflection("Talebimdeki bazı unsurlar henüz gerçekleşmemiş gelecek tarihlere aittir.")).toBe(true);
     expect(containsHistoricalDateDeflection("Aralık 2026 belgesi sunucudan çekilemedi; erişim hatası oluştu.")).toBe(false);
     expect(isResearchAnswerComplete("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(false);
+  });
+
+  it("suppresses a generated report that falsely labels an elapsed 2026 period as future", () => {
+    const rejected = suppressFalseFutureDateReport(
+      "Aralık 2026 tarifesi henüz gerçekleşmemiş bir gelecek dönemdir.",
+      new Date("2026-12-29T09:00:00+03:00")
+    );
+    expect(rejected).toContain("ARAŞTIRMA GÜVENİLİRLİK KONTROLÜNDE REDDEDİLDİ");
+    expect(rejected).toContain("2026-12-29");
+    expect(rejected).not.toContain("henüz gerçekleşmemiş bir gelecek dönemdir");
+    const retrievalFailure = "Aralık 2026 belgesi sunucudan çekilemedi; erişim hatası oluştu.";
+    expect(suppressFalseFutureDateReport(retrievalFailure)).toBe(retrievalFailure);
   });
 });
