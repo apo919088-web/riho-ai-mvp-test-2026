@@ -1474,9 +1474,9 @@ export function isResearchAnswerComplete(
         topicPattern.test(titleAndText);
     });
     const requestedTechnologyEvidence: Array<{ label: string; pattern: RegExp }> = [
-      { label: "GES", pattern: /\\bges\\b|gunes enerjisi|fotovoltaik/u },
-      { label: "RES", pattern: /\\bres\\b|ruzgar enerjisi|ruzgar kaynagina/u },
-      { label: "HES", pattern: /\\bhes\\b|hidroelektrik|hidro enerji/u },
+      { label: "GES", pattern: /\bges\b|gunes enerjisi|fotovoltaik/u },
+      { label: "RES", pattern: /\bres\b|ruzgar enerjisi|ruzgar kaynagina/u },
+      { label: "HES", pattern: /\bhes\b|hidroelektrik|hidro enerji/u },
       { label: "Biyokütle", pattern: /biyokutle|biomass/u },
       { label: "Biyogaz", pattern: /biyogaz|biogas/u },
     ];
