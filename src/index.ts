@@ -554,6 +554,22 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   if (/(mevzuat|yönetmelik|yonetmelik|kanun|resmî gazete|resmi gazete|yürürlük|yururluk|güncel düzenleme|guncel duzenleme)/u.test(normalized)) {
     queries.push("Türkiye yenilenebilir enerji GES RES HES biyokütle biyogaz 2026 2027 yürürlükte mevzuat yönetmelik tebliğ Resmî Gazete");
   }
+  // A broad GES support request must not collapse into a single YEKA result
+  // search. Discover the separate legal/financial routes that can apply to
+  // utility-scale, commercial rooftop and self-consumption projects.
+  if (/(güneş|gunes|\\bges\\b|fotovoltaik|solar)/u.test(normalized) &&
+      /(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru|şart|sart|koşul|kosul)/u.test(normalized)) {
+    queries.push(
+      'site:yatirimadestek.gov.tr güneş enerjisi GES yatırım teşvik belgesi destek unsurları ' + yearRange,
+      'site:sanayi.gov.tr güneş enerjisi GES yatırım teşvik sistemi vergi destekleri ' + yearRange,
+      'site:epdk.gov.tr lisanssız elektrik üretim yönetmeliği çatı GES öz tüketim başvuru şartları ' + year,
+      'site:mevzuat.gov.tr Elektrik Piyasasında Lisanssız Elektrik Üretim Yönetmeliği güneş enerji başvuru belgeleri',
+      'site:tkdk.gov.tr IPARD III 302-7 güneş enerjisi güncel çağrı başvuru rehberi destek oranı ' + yearRange,
+      'site:enerji.gov.tr YEKA GES ' + year + ' yarışma sonuçları şartname sözleşme kapasite tahsisi',
+      'site:epdk.gov.tr YEKDEM güneş enerjisi ' + nextYear + ' nihai YEK listesi başvuru koşulları',
+      'site:resmigazete.gov.tr güneş enerjisi GES yatırım teşvik yenilenebilir enerji mevzuat ' + yearRange,
+    );
+  }
   return [...new Set(queries)].slice(0, 16);
 }
 
