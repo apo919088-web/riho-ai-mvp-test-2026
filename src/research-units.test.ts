@@ -33,3 +33,29 @@ describe("YEKDEM tariff unit integrity", () => {
     expect(hasYekdemPriceUnitMismatch(report)).toBe(false);
   });
 });
+
+
+describe("complete EPİAŞ monthly tariff coverage", () => {
+  const source = {
+    url: "https://www.epias.com.tr/duyurular/yekdem-ureticifiyat",
+    title: "EPİAŞ YEKDEM üretici fiyatları",
+    extraction_status: "extracted",
+    extracted_content: "Aralık 2026 fiyat tablosu: Rezervuarlı hidroelektrik, Nehir tipi hidroelektrik, Karasal rüzgâr, Deniz üstü rüzgâr, Çöp gazı, Biyometanizasyon, Termal bertaraf, Güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı, jeotermal.",
+  };
+
+  it("rejects a report that omits categories present in the extracted tariff table", async () => {
+    const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
+    expect(hasIncompleteYekdemTariffCoverage("## YEKDEM Aralık 2026 fiyatları\\nGüneş, rüzgâr, hidroelektrik ve biyometanizasyon fiyatları.", [source])).toBe(true);
+  });
+
+  it("accepts a report that covers every category present in the extracted tariff table", async () => {
+    const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
+    const complete = "Rezervuarlı hidroelektrik, nehir tipi hidroelektrik, karasal rüzgâr, deniz üstü rüzgâr, çöp gazı, biyometanizasyon, termal bertaraf, güneş, bütünleşik depolamalı rüzgâr ve güneş, pompaj depolamalı hidroelektrik, dalga ve akıntı, jeotermal.";
+    expect(hasIncompleteYekdemTariffCoverage(complete, [source])).toBe(false);
+  });
+
+  it("does not treat an unread EPİAŞ page as extracted tariff evidence", async () => {
+    const { hasIncompleteYekdemTariffCoverage } = await import("./research-units");
+    expect(hasIncompleteYekdemTariffCoverage("YEKDEM fiyatları.", [{ ...source, extraction_status: "failed" }])).toBe(false);
+  });
+});
