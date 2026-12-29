@@ -1604,7 +1604,8 @@ export function isResearchAnswerComplete(
         !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return false;
   }
   // Guard against confusing kuruş/kWh producer tariffs with TL/kWh.
-  if (hasYekdemPriceUnitMismatch(trimmed)) return false;\n  if (sourceEvidence && hasIncompleteYekdemTariffCoverage(trimmed, sourceEvidence)) return false;
+  if (hasYekdemPriceUnitMismatch(trimmed)) return false;
+  if (sourceEvidence && hasIncompleteYekdemTariffCoverage(trimmed, sourceEvidence)) return false;
   return true;
 }
 
