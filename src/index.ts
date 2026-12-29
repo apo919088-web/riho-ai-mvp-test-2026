@@ -1255,6 +1255,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         : (/\.pdf(?:$|[?#])/i.test(source.url) || /pdf/i.test(source.title))
           ? "pdf_page_reader_required"
           : "pending") as "not_attempted" | "pdf_page_reader_required" | "pending" | "extracted" | "failed",
+      extraction_error: null as string | null,
     }));
     for (const source of auditedSources) {
       const attached = attachedDocuments.find((document) => {
@@ -1356,6 +1357,24 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         extractionFailureCount = extractionTargets.length;
         for (const source of extractionTargets) source.extraction_status = "failed";
         console.error("Tavily source extraction request failed:", error);
+      }
+    }
+
+    // Recover failed official HTML extractions directly. PDFs remain on the
+    // page-aware PDF.js path and are never treated as HTML.
+    const directFallbackTargets = auditedSources
+      .filter((source) => source.source_type === "government_domain" &&
+        source.extraction_status === "failed" &&
+        !/\.pdf(?:$|[?#])/i.test(source.url) && !/pdf/i.test(source.title))
+      .slice(0, 8);
+    for (const source of directFallbackTargets) {
+      const fallbackResult = await fetchOfficialHtmlFallback(source.url);
+      if (fallbackResult.content) {
+        source.extracted_content = fallbackResult.content;
+        source.extraction_status = "extracted";
+        source.extraction_error = null;
+      } else {
+        source.extraction_error = fallbackResult.error || "direct_fallback_failed";
       }
     }
 
