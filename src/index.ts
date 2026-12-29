@@ -1297,35 +1297,43 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   // must not mask other bare citation numbers in the report.
   if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return false;
 
-  // A finding citation must resolve to the exact same URL in the source register.
-  const registerLinks = new Map<string, string>();
-  for (const match of sourceRegister.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)) {
-    registerLinks.set(match[1], match[2].replace(/&amp;/g, "&"));
+  // A URL alone is not an auditable source-register entry. Keep each
+  // source's URL and read status together so citations cannot borrow evidence
+  // metadata from another source.
+  const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
+  if (registerLines.length === 0) return false;
+  const registerEntries = new Map<string, { url: string; readStatus: string }>();
+  for (const line of registerLines) {
+    const link = line.match(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/);
+    const metadata = line.toLocaleLowerCase("tr-TR");
+    const readStatus = metadata.match(/okuma durumu:\s*([^;]+)/)?.[1]?.trim();
+    if (!link || !/tarih:/.test(metadata) ||
+        !/kanıt aşaması:/.test(metadata) ||
+        !readStatus ||
+        !/incelenen bölüm\/sayfa:/.test(metadata) ||
+        registerEntries.has(link[1])) return false;
+    registerEntries.set(link[1], {
+      url: link[2].replace(/&amp;/g, "&"),
+      readStatus,
+    });
   }
-  if (registerLinks.size === 0) return false;
+
+  // A finding citation must resolve to the exact same URL in the source
+  // register and identify a concrete extracted heading/page, or disclose that
+  // no location was verified. Generic words such as "bölüm" are insufficient.
   const registerIndex = lower.lastIndexOf("kaynak kaydı");
   const findingText = trimmed.slice(0, registerIndex);
   const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
   for (const match of citationLinks) {
-    const registeredUrl = registerLinks.get(match[1]);
-    if (!registeredUrl || registeredUrl !== match[2].replace(/&amp;/g, "&")) return false;
-    // Every cited finding must identify the location actually read, or disclose
-    // that the location could not be verified.
+    const registered = registerEntries.get(match[1]);
+    if (!registered || registered.url !== match[2].replace(/&amp;/g, "&")) return false;
     const lineStart = findingText.lastIndexOf("\n", match.index) + 1;
     const lineEnd = findingText.indexOf("\n", match.index);
     const citationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd).toLocaleLowerCase("tr-TR");
-    if (!/(bölüm|başlık|sayfa|pdf\s*s\.?|konum doğrulanmadı|konum tespit edilmedi)/i.test(citationLine)) return false;
-  }
-
-  // A URL alone is not an auditable source-register entry.
-  const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
-  if (registerLines.length === 0) return false;
-  for (const line of registerLines) {
-    const metadata = line.toLocaleLowerCase("tr-TR");
-    if (!/tarih:/.test(metadata) ||
-        !/kanıt aşaması:/.test(metadata) ||
-        !/okuma durumu:/.test(metadata) ||
-        !/incelenen bölüm\/sayfa:/.test(metadata)) return false;
+    const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
+    const hasConcreteLocation = /(?:bölüm|başlık)\s*:\s*[^.;|]+|pdf\s*s\.?\s*\d+/i.test(citationLine);
+    if (!locationUnverified && !hasConcreteLocation) return false;
+    if (!/extracted/.test(registered.readStatus) && !locationUnverified) return false;
   }
 
   // Historical biomass rates must never appear as current support findings.
