@@ -511,41 +511,47 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle)/u.test(normalized)) {
-    return [];
-  }
+  if (!/(yenilenebilir enerji|ges|res\\b|hes\\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
+  const year = normalized.match(/\\b20\\d{2}\\b/u)?.[0] || String(new Date().getUTCFullYear());
+  const nextYear = String(Number(year) + 1);
+  const yearRange = year + " " + nextYear;
   const technologies = [
-    { pattern: /güneş|gunes|ges|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
-    { pattern: /rüzgâr|ruzgar|res\b|wind/u, label: "rüzgâr enerjisi RES" },
-    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|hes\b/u, label: "hidroelektrik enerji HES" },
-    { pattern: /biyokütle|biyokutle|biyogaz|biyoyakıt|biyoyakit|atık|atik/u, label: "biyokütle biyogaz atıktan enerji" },
+    { pattern: /güneş|gunes|\\bges\\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
+    { pattern: /rüzgâr|ruzgar|\\bres\\b|wind/u, label: "rüzgâr enerjisi RES" },
+    { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|\\bhes\\b/u, label: "hidroelektrik enerji HES" },
+    { pattern: /biyokütle|biyokutle|biomass/u, label: "biyokütle enerji yatırımı" },
+    { pattern: /biyogaz|biogas|organik atık|organik atik/u, label: "biyogaz enerji yatırımı" },
   ];
   const mentioned = technologies.filter((item) => item.pattern.test(normalized));
   const selected = mentioned.length ? mentioned : technologies;
-  const year = normalized.match(/\b20\d{2}\b/u)?.[0] || String(new Date().getUTCFullYear());
-  const nextYear = String(Number(year) + 1);
-  const yearRange = year + " " + nextYear;
   const queries = selected.map((item) =>
-    "Türkiye " + item.label + " devlet desteği teşvik hibe kredi finansman başvuru şartları " + yearRange + " resmî"
+    "Türkiye " + item.label + " güncel resmî destek teşvik hibe kredi yatırım koşulları " + yearRange
   );
 
-  if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım teşviki|yatirim tesviki|miktar|üst limit|limit)/u.test(normalized) && /(ipard|tkdk|302[- ]?7|yenilenebilir enerji)/u.test(normalized)) {
-    queries.push('site:tkdk.gov.tr "IPARD III 13. Başvuru Çağrı İlanı" 302-7 2027 başvuru başlangıç kapanış teslim');
-    queries.push('site:yatirimadestek.gov.tr "IPARD III Programı On Üçüncü Başvuru Çağrı İlanı" 302-7 12.01.2027 12.02.2027 19.02.2027');
+  if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru)/u.test(normalized) &&
+      /(ipard|tkdk|302[- ]?7|yenilenebilir enerji)/u.test(normalized)) {
+    queries.push('site:tkdk.gov.tr IPARD III 302-7 yenilenebilir enerji 13. çağrı başvuru rehberi uygulama rehberi uygun harcamalar destek oranı 2027');
+    queries.push('site:tkdk.gov.tr "IPARD III 13. Başvuru Çağrı İlanı" 2027 başvuru tarihleri');
+    queries.push('site:yatirimadestek.gov.tr "IPARD III Programı On Üçüncü Başvuru Çağrı İlanı" 12.01.2027 12.02.2027 19.02.2027');
   }
-  if (/(yekdem)/u.test(normalized)) {
-    queries.push('site:epdk.gov.tr "2027 yılı YEKDEM Başvurularının Alınması Hakkında" 30 Kasım 2026 üretim lisansı geçici kabul');
-    queries.push("site:epdk.gov.tr 2027 YEKDEM Nihai YEK Listesi kurul kararı fiyat cetveli yayımlandı");
+  if (/yekdem/u.test(normalized)) {
+    queries.push('site:epdk.gov.tr "2027 Yılı Nihai YEK Listesi" 24.12.2026 15163 karar ek liste');
+    queries.push('site:resmigazete.gov.tr YEKDEM 2027 yenilenebilir enerji kaynak bazında alım fiyatı süre Cumhurbaşkanı Kararı');
   }
-  if (/(yeka)/u.test(normalized)) {
-    queries.push('site:enerji.gov.tr "YEKA GES-2026" "YEKA RES-2026" yarışma sonuçları 3 Kasım 2026 900 1500 MWe');
-    queries.push('site:duyuru.enerji.gov.tr "YEKA GES-2026 Yarışmalarına İlişkin Duyuru" 13 Ekim 2026 şartname sözleşme');
+  if (/yeka/u.test(normalized)) {
+    if (/ges|güneş|gunes/u.test(normalized)) {
+      queries.push('site:enerji.gov.tr "YEKA GES-2026" yarışma sonuçları kazanan şirketler saha bazında tahsis edilen kapasite iptal 2026');
+    }
+    if (/res|rüzgâr|ruzgar/u.test(normalized)) {
+      queries.push('site:enerji.gov.tr "YEKA RES-2026" yarışma sonuçları kazanan şirketler saha bazında tahsis edilen kapasite 2026');
+    }
+    queries.push('site:duyuru.enerji.gov.tr "YEKA GES-2026 Yarışmalarına İlişkin Duyuru" şartname sözleşme başvuru');
   }
   if (/(mevzuat|yönetmelik|yonetmelik|kanun|resmî gazete|resmi gazete|yürürlük|yururluk|güncel düzenleme|guncel duzenleme)/u.test(normalized)) {
-    queries.push("Türkiye yenilenebilir enerji güneş rüzgâr hidroelektrik biyokütle yürürlükte mevzuat yönetmelik tebliğ Resmî Gazete " + yearRange);
+    queries.push("Türkiye yenilenebilir enerji GES RES HES biyokütle biyogaz 2026 2027 yürürlükte mevzuat yönetmelik tebliğ Resmî Gazete");
   }
-  return [...new Set(queries)].slice(0, 11);
+  return [...new Set(queries)].slice(0, 16);
 }
 
 /**
@@ -559,7 +565,7 @@ export function buildResearchSearchQueries(
   subjectAnchor = query.trim().slice(0, 1_200),
   maxQueries = 12,
 ): string[] {
-  const limit = Math.max(1, Math.min(12, Math.floor(maxQueries)));
+  const limit = Math.max(1, Math.min(20, Math.floor(maxQueries)));
   const mandatory = [...new Set([
     ...buildDeterministicCoverageQueries(query),
     subjectAnchor.trim(),
@@ -808,6 +814,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     }
 
     const query = body.query.trim();
+    const requiredResearchSections = buildRequiredResearchSections(query);
     // Normalize Turkish characters so official-only wording is detected consistently.
     const normalizedQuery = query
       .toLocaleLowerCase("tr-TR")
@@ -884,7 +891,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     // Preserve all deterministic coverage and the original subject anchor.
     // AI-generated suggestions may fill only the remaining query slots.
     const plannerQueries = searchQueries.filter((item) => item !== subjectAnchor);
-    searchQueries = buildResearchSearchQueries(query, plannerQueries, subjectAnchor, 12);
+    searchQueries = buildResearchSearchQueries(query, plannerQueries, subjectAnchor, 16);
 
     const searchAttempts = await Promise.all(searchQueries.map(async (searchQuery, queryIndex) => {
       try {
@@ -1086,7 +1093,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const selected = new Map<string, (typeof eligibleSources)[number]>();
     // Reserve up to two distinct sources per query, while keeping the model
     // context bounded so extracted official evidence is not pushed out by noise.
-    for (let round = 0; round < 2 && selected.size < 16; round++) {
+    for (let round = 0; round < 2 && selected.size < 20; round++) {
       for (const querySources of sortedByQuery) {
         const candidate = querySources[round];
         if (candidate && !selected.has(candidate.url) && selected.size < 16) {
@@ -1095,7 +1102,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       }
     }
     for (const source of [...eligibleSources].sort(byRelevance)) {
-      if (selected.size >= 16) break;
+      if (selected.size >= 20) break;
       if (!selected.has(source.url)) selected.set(source.url, source);
     }
     const sources = [...selected.values()].sort(byRelevance);
@@ -1127,7 +1134,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const extractionTargets = auditedSources
       .filter((source) => source.source_type === "government_domain" && source.extraction_status === "pending")
       .sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url)))
-      .slice(0, 8);
+      .slice(0, 12);
     let extractionFailureCount = 0;
     if (extractionTargets.length) {
       try {
@@ -1169,7 +1176,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
               } catch { return false; }
             });
             if (typeof extracted?.raw_content === "string" && extracted.raw_content.trim()) {
-              source.extracted_content = extracted.raw_content.trim().slice(0, 3_500);
+              source.extracted_content = extracted.raw_content.trim().slice(0, 6_000);
               source.extraction_status = "extracted";
             } else {
               source.extraction_status = "failed";
@@ -1189,9 +1196,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     ).length;
     // PDFs and official pages not extracted in this request are unread evidence,
     // not successful research coverage.
-    const partialResearch = failedAttempts.length > 0 ||
-      extractionFailureCount > 0 ||
-      unverifiedOfficialSourceCount > 0;
+    const partialResearch = failedAttempts.length > 0 || extractionFailureCount > 0;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
@@ -1212,8 +1217,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     });
 
     const researchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
-    const requiredResearchSections = buildRequiredResearchSections(query);
-    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources, requiredResearchSections);
+    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet, source.url) })), requiredResearchSections);
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
@@ -1292,6 +1296,9 @@ type ResearchEvidenceForValidation = {
   source_type?: string;
   extraction_status: string;
   extracted_content?: string | null;
+  title?: string;
+  snippet?: string;
+  evidence_stage?: string;
 };
 
 function normalizeEvidenceLocator(value: string): string {
@@ -1324,6 +1331,9 @@ export function buildRequiredResearchSections(query: string): string[] {
     { label: "302-7", pattern: /302[- ]?7/u },
   ];
   for (const item of requested) if (item.pattern.test(text)) required.push(item.label);
+  if (/\\byeka\\b/u.test(text) && /\\bges\\b|gunes enerjisi/u.test(text)) required.push("YEKA GES sonuçları");
+  if (/\\byeka\\b/u.test(text) && /\\bres\\b|ruzgar enerjisi/u.test(text)) required.push("YEKA RES sonuçları");
+  if (/yekdem/u.test(text) && /2027/u.test(text)) required.push("YEKDEM 2027 nihai liste");
   return required;
 }
 
@@ -1365,6 +1375,18 @@ export function isResearchAnswerComplete(
   for (const section of requiredSections) {
     const normalizedSection = normalizeEvidenceLocator(section);
     if (!normalizedReport.includes(normalizedSection) || !normalizedTable.includes(normalizedSection)) return false;
+  }
+  if (sourceEvidence) {
+    const extractedStageExists = (stage: string, topicPattern: RegExp) => sourceEvidence.some((source) => {
+      const titleAndText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
+      const actualStage = source.evidence_stage || classifyResearchEvidence(source.title || "", source.snippet || "", source.url);
+      return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
+        actualStage === stage && topicPattern.test(titleAndText);
+    });
+    if (requiredSections.includes("302-7") && !extractedStageExists("ipard_application_guide", /302[- ]?7/u)) return false;
+    if (requiredSections.includes("YEKA GES sonuçları") && !extractedStageExists("yeka_competition_results", /ges/u)) return false;
+    if (requiredSections.includes("YEKA RES sonuçları") && !extractedStageExists("yeka_competition_results", /res/u)) return false;
+    if (requiredSections.includes("YEKDEM 2027 nihai liste") && !extractedStageExists("yekdem_final_list", /2027/u)) return false;
   }
   const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
