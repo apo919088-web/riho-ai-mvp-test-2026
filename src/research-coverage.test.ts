@@ -40,6 +40,13 @@ describe("research search coverage planning", () => {
     expect(planned).toContain(query);
   });
 
+
+  it("searches biomass and biogas separately when both are requested", () => {
+    const planned = buildResearchSearchQueries("Türkiye biyokütle ve biyogaz yenilenebilir enerji destekleri 2026 2027", [], undefined, 12);
+    expect(planned.some((item) => item.includes("biyokütle enerji yatırımı"))).toBe(true);
+    expect(planned.some((item) => item.includes("biyogaz enerji yatırımı"))).toBe(true);
+  });
+
   it("does not add unrequested technology searches when a technology is named", () => {
     const planned = buildResearchSearchQueries("Türkiye yenilenebilir enerji GES", []);
 
@@ -556,6 +563,40 @@ describe("server-bound research evidence validation", () => {
       url, source_type: "government_domain", extraction_status: "extracted",
       extracted_content: "# Resmî Duyuru\\n\\n## Başvuru takvimi\\n\\nBaşvurular ocakta alınır.",
     }])).toBe(true);
+  });
+
+
+  it("validates IPARD guide classification and exact extracted PDF page citations", () => {
+    const url = "https://www.tkdk.gov.tr/Content/File/IPARD-III-302-7-Basvuru-Rehberi.pdf";
+    expect(classifyResearchEvidence(
+      "IPARD III 13. Çağrı 302-7 Başvuru Rehberi",
+      "Yenilenebilir enerji uygun harcamaları",
+      url
+    )).toBe("ipard_application_guide");
+
+    const report = [
+      "IPARD III 302-7 başvuru rehberi [1](" + url + ") (PDF s. 5).",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      "| IPARD III | Rehber okundu |",
+      "| 302-7 | Rehber okundu |",
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Belgede bulunmayan şartlar doğrulanamadı.",
+      "",
+      "Kaynak Kaydı",
+      "[1](" + url + ") — IPARD III 302-7 Başvuru Rehberi. Tarih: 2026; Kanıt aşaması: ipard_application_guide; Okuma durumu: extracted; İncelenen bölüm/sayfa: PDF s. 5.",
+    ].join("\n");
+    const evidence = [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      title: "IPARD III 13. Çağrı 302-7 Başvuru Rehberi",
+      snippet: "Yenilenebilir enerji uygun harcamaları",
+      extracted_content: "[PDF SAYFA 5]\nIPARD III 302-7 Başvuru Rehberi",
+      evidence_stage: "ipard_application_guide",
+    }];
+    expect(isResearchAnswerComplete(report, true, evidence, ["IPARD III", "302-7"])).toBe(true);
+    expect(isResearchAnswerComplete(report.replace("PDF s. 5", "PDF s. 6"), true, evidence, ["IPARD III", "302-7"])).toBe(false);
   });
 
   it("rejects a source-register URL that does not match the server source at the same index", () => {
