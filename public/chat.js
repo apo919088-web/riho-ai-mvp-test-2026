@@ -26,6 +26,8 @@ const ASSISTANT_SETTINGS_KEY = "riho-ai-assistant-settings-v1";
 const TASKS_STORAGE_KEY = "riho-ai-tasks-v1";
 let assistantSettings = { mode: "personal", responseStyle: "balanced", language: "auto" };
 let assistantTasks = [];
+let researchDocumentEvidence = [];
+let researchDocumentQuery = "";
 
 function loadAssistantWorkspace() {
   try {
@@ -356,6 +358,10 @@ document.getElementById("cancel-delete-chat-button").addEventListener("click", (
 async function researchWeb() {
   const query = userInput.value.trim();
   if (!query || isProcessing) return;
+  if (researchDocumentQuery !== query) {
+    researchDocumentEvidence = [];
+    researchDocumentQuery = query;
+  }
 
   isProcessing = true;
   userInput.disabled = true;
@@ -372,7 +378,7 @@ async function researchWeb() {
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), ...getAssistantRequestOptions() }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), documents: researchDocumentEvidence, ...getAssistantRequestOptions() }),
     });
     const data = await response.json();
 
@@ -658,10 +664,30 @@ async function readPdfSource(source, query, button) {
     chatHistory = chatHistory.slice(-100);
     saveChatHistory();
 
+    researchDocumentEvidence = researchDocumentEvidence.filter((document) => document.url !== source.url);
+    researchDocumentEvidence.push({
+      title: source.title || "Resmî PDF belgesi",
+      url: source.url,
+      total_pages: pdf.numPages,
+      pages,
+    });
+    researchDocumentEvidence = researchDocumentEvidence.slice(-4);
+
     const note = result.document?.partial
-      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Yanıt yalnızca okunan sayfalara dayanır."
-      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. " + (result.message || "");
+      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir."
+      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir. " + (result.message || "");
     addMessageToChat("assistant", note);
+
+    const includeButton = document.createElement("button");
+    includeButton.type = "button";
+    includeButton.className = "pdf-read-button";
+    includeButton.textContent = "Bu PDF'yi ana araştırma raporuna dahil et";
+    includeButton.addEventListener("click", () => {
+      userInput.value = query;
+      researchWeb();
+    });
+    chatMessages.appendChild(includeButton);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   } catch (error) {
     console.error("RIHO AI PDF reading error:", error);
     addMessageToChat("assistant", error instanceof Error ? error.message : "PDF okunurken bir hata oluştu.");
