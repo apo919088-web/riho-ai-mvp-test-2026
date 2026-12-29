@@ -1379,7 +1379,7 @@ export function isResearchAnswerComplete(
   if (sourceEvidence) {
     const extractedStageExists = (stage: string, topicPattern: RegExp) => sourceEvidence.some((source) => {
       const titleAndText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
-      const actualStage = source.evidence_stage || classifyResearchEvidence(source.title || "", source.snippet || "", source.url);
+      const actualStage = classifyResearchEvidence(source.title || "", (source.snippet || "") + " " + (source.extracted_content || ""), source.url);
       return source.source_type === "government_domain" && source.extraction_status === "extracted" &&
         actualStage === stage && topicPattern.test(titleAndText);
     });
