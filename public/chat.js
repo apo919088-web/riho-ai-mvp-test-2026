@@ -26,6 +26,8 @@ const ASSISTANT_SETTINGS_KEY = "riho-ai-assistant-settings-v1";
 const TASKS_STORAGE_KEY = "riho-ai-tasks-v1";
 let assistantSettings = { mode: "personal", responseStyle: "balanced", language: "auto" };
 let assistantTasks = [];
+let researchDocumentEvidence = [];
+let researchDocumentQuery = "";
 
 function loadAssistantWorkspace() {
   try {
@@ -234,6 +236,8 @@ function renderChatHistory() {
 
 function startNewConversation() {
   if (isProcessing) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   const conversation = createConversationRecord();
   conversations.unshift(conversation);
   currentConversationId = conversation.id;
@@ -246,6 +250,8 @@ function startNewConversation() {
 
 function switchConversation(conversationId) {
   if (isProcessing || !conversations.some((item) => item.id === conversationId)) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   currentConversationId = conversationId;
   const active = conversations.find((item) => item.id === currentConversationId);
   chatHistory = active.messages.slice(-100);
@@ -312,6 +318,36 @@ function buildRequestMessages(messages, maxBytes = 48_000) {
   return selected;
 }
 
+
+function getResearchDocumentPayload() {
+  let remainingChars = 25_000;
+  let remainingBytes = 50_000;
+  const payload = [];
+  for (const document of researchDocumentEvidence.slice(-4)) {
+    const pages = [];
+    for (const page of document.pages || []) {
+      let text = "";
+      for (const character of page.text || "") {
+        const bytes = new TextEncoder().encode(character).byteLength;
+        if (remainingChars <= 0 || remainingBytes < bytes) break;
+        text += character;
+        remainingChars--;
+        remainingBytes -= bytes;
+      }
+      if (text.trim()) pages.push({ pageNumber: page.pageNumber, text });
+      if (remainingChars <= 0 || remainingBytes <= 0) break;
+    }
+    if (pages.length) payload.push({
+      title: document.title,
+      url: document.url,
+      total_pages: document.total_pages,
+      pages,
+    });
+    if (remainingChars <= 0 || remainingBytes <= 0) break;
+  }
+  return payload;
+}
+
 userInput.addEventListener("input", function () {
   this.style.height = "auto";
   this.style.height = this.scrollHeight + "px";
@@ -356,6 +392,10 @@ document.getElementById("cancel-delete-chat-button").addEventListener("click", (
 async function researchWeb() {
   const query = userInput.value.trim();
   if (!query || isProcessing) return;
+  if (researchDocumentQuery !== query) {
+    researchDocumentEvidence = [];
+    researchDocumentQuery = query;
+  }
 
   isProcessing = true;
   userInput.disabled = true;
@@ -368,11 +408,12 @@ async function researchWeb() {
       ...chatHistory,
       { role: "user", content: query },
     ].slice(-100);
+    const documentPayload = getResearchDocumentPayload();
 
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), ...getAssistantRequestOptions() }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, documentPayload.length ? 6_000 : 46_000), documents: documentPayload, ...getAssistantRequestOptions() }),
     });
     const data = await response.json();
 
@@ -394,6 +435,9 @@ async function researchWeb() {
     saveChatHistory();
 
     addMessageToChat("user", query);
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      addMessageToChat("assistant", "⚠️ ARAŞTIRMA TAMAMLANMADI. Aşağıdaki rapor kısmi olabilir; doğrulanmış nihai sonuç olarak kullanılmamalıdır.");
+    }
     addMessageToChat("assistant", answer);
 
     const wrapper = document.createElement("div");
@@ -618,13 +662,13 @@ async function readPdfSource(source, query, button) {
         .replace(/\s+/g, " ")
         .trim();
       if (pageText) {
-        const remaining = 36_000 - totalChars;
+        const remaining = 24_000 - totalChars;
         if (remaining <= 0) break;
         const clipped = pageText.slice(0, Math.min(4000, remaining));
         pages.push({ pageNumber, text: clipped });
         totalChars += clipped.length;
       }
-      if (totalChars >= 36_000) break;
+      if (totalChars >= 24_000) break;
       button.textContent = "PDF okunuyor… " + pageNumber + "/" + maxPages;
     }
 
@@ -655,10 +699,30 @@ async function readPdfSource(source, query, button) {
     chatHistory = chatHistory.slice(-100);
     saveChatHistory();
 
+    researchDocumentEvidence = researchDocumentEvidence.filter((document) => document.url !== source.url);
+    researchDocumentEvidence.push({
+      title: source.title || "Resmî PDF belgesi",
+      url: source.url,
+      total_pages: pdf.numPages,
+      pages,
+    });
+    researchDocumentEvidence = researchDocumentEvidence.slice(-4);
+
     const note = result.document?.partial
-      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Yanıt yalnızca okunan sayfalara dayanır."
-      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. " + (result.message || "");
+      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir."
+      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir. " + (result.message || "");
     addMessageToChat("assistant", note);
+
+    const includeButton = document.createElement("button");
+    includeButton.type = "button";
+    includeButton.className = "pdf-read-button";
+    includeButton.textContent = "Bu PDF'yi ana araştırma raporuna dahil et";
+    includeButton.addEventListener("click", () => {
+      userInput.value = query;
+      researchWeb();
+    });
+    chatMessages.appendChild(includeButton);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   } catch (error) {
     console.error("RIHO AI PDF reading error:", error);
     addMessageToChat("assistant", error instanceof Error ? error.message : "PDF okunurken bir hata oluştu.");

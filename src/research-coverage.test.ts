@@ -1,21 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
-    const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları ve güncel mevzuatı araştır.";
+    const query = "Türkiye'de yenilenebilir enerji sektöründe GES, RES, HES ve biyokütle için 2026 destek, başvuru şartları, IPARD III 302-7 ve güncel mevzuatı araştır.";
     const anchor = query.slice(0, 1_200);
     const planned = buildResearchSearchQueries(query, ["planner query one", "planner query two"], anchor, 12);
 
-    expect(planned).toHaveLength(10);
+    expect(planned).toHaveLength(11);
     expect(planned).toContain(anchor);
     expect(planned.some((item) => item.includes("güneş enerjisi GES"))).toBe(true);
     expect(planned.some((item) => item.includes("rüzgâr enerjisi RES"))).toBe(true);
     expect(planned.some((item) => item.includes("hidroelektrik enerji HES"))).toBe(true);
-    expect(planned.some((item) => item.includes("biyokütle biyogaz"))).toBe(true);
+    expect(planned.some((item) => item.includes("biyokütle enerji yatırımı"))).toBe(true);
     expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("IPARD III 13."))).toBe(true);
     expect(planned.some((item) => item.includes("site:yatirimadestek.gov.tr") && item.includes("12.01.2027"))).toBe(true);
-    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru başlangıç"))).toBe(true);
+    expect(planned.some((item) => item.includes("13. Başvuru Çağrı İlanı") && item.includes("2027 başvuru tarihleri"))).toBe(true);
     expect(planned.some((item) => item.includes("yürürlükte mevzuat"))).toBe(true);
     expect(planned).toContain("planner query one");
   });
@@ -27,7 +27,7 @@ describe("research search coverage planning", () => {
     expect(planned).toContain(query);
     expect(planned).toContain("planner one");
     expect(planned).toContain("planner two");
-    expect(planned).toContain("planner three");
+    expect(planned).not.toContain("planner three");
     expect(planned).not.toContain("planner four");
     expect(planned.length).toBeLessThanOrEqual(8);
   });
@@ -38,6 +38,13 @@ describe("research search coverage planning", () => {
 
     expect(planned).toHaveLength(3);
     expect(planned).toContain(query);
+  });
+
+
+  it("searches biomass and biogas separately when both are requested", () => {
+    const planned = buildResearchSearchQueries("Türkiye biyokütle ve biyogaz yenilenebilir enerji destekleri 2026 2027", [], undefined, 12);
+    expect(planned.some((item) => item.includes("biyokütle enerji yatırımı"))).toBe(true);
+    expect(planned.some((item) => item.includes("biyogaz enerji yatırımı"))).toBe(true);
   });
 
   it("does not add unrequested technology searches when a technology is named", () => {
@@ -69,6 +76,13 @@ describe("research source discovery hints", () => {
     expect(domains).toContain("mevzuat.gov.tr");
   });
 
+
+  it("includes the water authority for hydroelectric research", () => {
+    const domains = buildResearchDomainHints("Türkiye HES hidroelektrik yatırım destekleri");
+    expect(domains).toContain("dsi.gov.tr");
+    expect(isLikelyCompetentAuthorityDomain("https://www.dsi.gov.tr/duyuru", "Türkiye HES hidroelektrik destek")).toBe(true);
+  });
+
   it("adds relevant agriculture and innovation authorities for biomass searches", () => {
     const domains = buildResearchDomainHints("Türkiye biyokütle biyogaz yatırım desteği başvuru");
     expect(domains).toContain("tarimorman.gov.tr");
@@ -89,11 +103,14 @@ describe("research source discovery hints", () => {
 describe("named renewable-energy mechanisms", () => {
   it("creates separate current-source searches for YEKDEM, YEKA, and the current IPARD 302-7 call", () => {
     const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
-    const planned = buildResearchSearchQueries(query, [], query, 12);
-    expect(planned).toHaveLength(12);
-    expect(planned.some((item) => item.includes("2027 yılı YEKDEM Başvurularının Alınması Hakkında"))).toBe(true);
-    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("YEKA RES-2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("302-7 2027 başvuru başlangıç"))).toBe(true);
+    const planned = buildResearchSearchQueries(query, [], query, 16);
+    expect(planned).toHaveLength(16);
+    expect(planned.some((item) => item.includes("2027 Yılı Nihai YEK Listesi"))).toBe(true);
+    expect(planned.some((item) => item.includes("32177") && item.includes("kuruş kWh"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:epias.com.tr") && item.includes("TL kr/kWh"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("YEKA RES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:tkdk.gov.tr") && item.includes("başvuru rehberi") && item.includes("302-7"))).toBe(true);
     expect(planned).toContain(query);
   });
 });
@@ -440,6 +457,87 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
+  it("requires every explicitly requested technology and mechanism in the report and evidence table", () => {
+    const required = buildRequiredResearchSections("GES, RES, HES, biyokütle, biyogaz, YEKDEM, YEKA ve IPARD III 302-7 desteklerini araştır.");
+    expect(required).toEqual(["GES", "RES", "HES", "Biyokütle", "Biyogaz", "YEKDEM", "YEKA", "IPARD III", "302-7", "YEKA GES sonuçları", "YEKA RES sonuçları"]);
+    const report = [
+      "GES, RES, HES, Biyokütle, Biyogaz, YEKDEM, YEKA ve IPARD III 302-7 ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | Doğrulandı veya açıkça doğrulanamadı |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kanıtlar ayrı ayrı belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://epdk.gov.tr/source) — Resmî kayıt. Tarih: 29.12.2026; Kanıt aşaması: kayıt; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai liste.",
+    ].join("\n");
+    expect(isResearchAnswerComplete(report, true, undefined, required)).toBe(true);
+    expect(isResearchAnswerComplete(report.replace("| HES | Doğrulandı veya açıkça doğrulanamadı |\n", ""), true, undefined, required)).toBe(false);
+  });
+
+
+  it("requires extracted official evidence for every requested technology", () => {
+    const required = buildRequiredResearchSections("GES RES HES biyokütle biyogaz desteklerini araştır.");
+    const report = [
+      "GES, RES, HES, biyokütle ve biyogaz ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | İncelendi veya doğrulanamadı |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kaynaklar açıkça belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://www.enerji.gov.tr/ges) — GES duyurusu. Tarih: 2026; Kanıt aşaması: resmî duyuru; Okuma durumu: extracted; İncelenen bölüm/sayfa: GES destekleri.",
+    ].join("\n");
+    const onlyGesEvidence = [{
+      url: "https://www.enerji.gov.tr/ges", source_type: "government_domain", extraction_status: "extracted",
+      title: "GES güneş enerjisi yatırımı", snippet: "Güneş enerjisi destekleri",
+      extracted_content: "GES güneş enerjisi yatırımı ve destekleri",
+    }];
+    expect(isResearchAnswerComplete(report, true, onlyGesEvidence, required)).toBe(false);
+  });
+
+  it("requires IPARD and measure code to be covered independently", () => {
+    expect(buildRequiredResearchSections("IPARD III 302-7 güncel rehberi")).toEqual(["IPARD III", "302-7"]);
+  });
+
+  it("never marks a run complete when search or source extraction was partial", () => {
+    expect(isResearchRunComplete(true, false)).toBe(true);
+    expect(isResearchRunComplete(true, true)).toBe(false);
+    expect(isResearchRunComplete(false, false)).toBe(false);
+  });
+
+
+  it("requires extracted primary outcome, final-list, and measure-guide evidence before completion", () => {
+    const required = buildRequiredResearchSections("2026 YEKA GES ve YEKA RES sonuçları, 2027 YEKDEM ve IPARD III 302-7 desteklerini araştır.");
+    expect(required).toContain("YEKA GES sonuçları");
+    expect(required).toContain("YEKA RES sonuçları");
+    expect(required).toContain("YEKDEM 2027 nihai liste");
+    const report = [
+      "YEKA GES sonuçları, YEKA RES sonuçları, YEKDEM 2027 nihai liste ve IPARD III 302-7 ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | Resmî kanıt incelendi |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kanıtlar ayrıca belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://www.epdk.gov.tr/list) — EPDK kaydı. Tarih: 25.12.2026; Kanıt aşaması: yekdem_final_list; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.",
+    ].join("\n");
+    const onlyFinalList = [{
+      url: "https://www.epdk.gov.tr/list", source_type: "government_domain", extraction_status: "extracted",
+      title: "2027 Yılı Nihai YEK Listesi", snippet: "2027 YEKDEM listesi", evidence_stage: "yekdem_final_list",
+      extracted_content: "Nihai YEK Listesi",
+    }];
+    expect(isResearchAnswerComplete(report, true, onlyFinalList, required)).toBe(false);
+  });
+
   it("rejects an empty model response", () => {
     expect(isResearchAnswerComplete("   ")).toBe(false);
   });
@@ -498,6 +596,40 @@ describe("server-bound research evidence validation", () => {
       url, source_type: "government_domain", extraction_status: "extracted",
       extracted_content: "# Resmî Duyuru\\n\\n## Başvuru takvimi\\n\\nBaşvurular ocakta alınır.",
     }])).toBe(true);
+  });
+
+
+  it("validates IPARD guide classification and exact extracted PDF page citations", () => {
+    const url = "https://www.tkdk.gov.tr/Content/File/IPARD-III-302-7-Basvuru-Rehberi.pdf";
+    expect(classifyResearchEvidence(
+      "IPARD III 13. Çağrı 302-7 Başvuru Rehberi",
+      "Yenilenebilir enerji uygun harcamaları",
+      url
+    )).toBe("ipard_application_guide");
+
+    const report = [
+      "IPARD III 302-7 başvuru rehberi [1](" + url + ") (PDF s. 5).",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      "| IPARD III | Rehber okundu |",
+      "| 302-7 | Rehber okundu |",
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Belgede bulunmayan şartlar doğrulanamadı.",
+      "",
+      "Kaynak Kaydı",
+      "[1](" + url + ") — IPARD III 302-7 Başvuru Rehberi. Tarih: 2026; Kanıt aşaması: ipard_application_guide; Okuma durumu: extracted; İncelenen bölüm/sayfa: PDF s. 5.",
+    ].join("\n");
+    const evidence = [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      title: "IPARD III 13. Çağrı 302-7 Başvuru Rehberi",
+      snippet: "Yenilenebilir enerji uygun harcamaları",
+      extracted_content: "[PDF SAYFA 5]\nIPARD III 302-7 Başvuru Rehberi",
+      evidence_stage: "ipard_application_guide",
+    }];
+    expect(isResearchAnswerComplete(report, true, evidence, ["IPARD III", "302-7"])).toBe(true);
+    expect(isResearchAnswerComplete(report.replace("PDF s. 5", "PDF s. 6"), true, evidence, ["IPARD III", "302-7"])).toBe(false);
   });
 
   it("rejects a source-register URL that does not match the server source at the same index", () => {
