@@ -871,13 +871,22 @@ export async function fetchOfficialHtmlFallback(
   }
 }
 
-export function containsHistoricalDateDeflection(answer: string): boolean {
+export function containsHistoricalDateDeflection(answer: string, currentDate = new Date()): boolean {
   const normalized = answer.toLocaleLowerCase("tr-TR").normalize("NFD")
     .replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const currentYear = currentDate.getUTCFullYear();
+  // Reject explicit claims that the current year is still future/unannounced,
+  // including "not officially announced" variants missed by earlier checks.
+  const staleCurrentYearClaim = currentYear >= 2026 &&
+    new RegExp("2026[^.\\n]{0,220}(?:henuz[^.\\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis)|gelecek donem)", "u").test(normalized);
+  // Reject a model's explicit assertion that an earlier year is the present
+  // date (for example, "as of now (2024)") when the server year is later.
+  const stalePresentYearClaim = [...normalized.matchAll(/su an itibariyla[^.\\n]{0,100}\\b(20\\d{2})\\s*yili?/gu)]
+    .some((match) => Number(match[1]) < currentYear);
+  if (staleCurrentYearClaim || stalePresentYearClaim) return true;
   // The model may incorrectly describe a month that has already passed in
-  // the authoritative server year as a future period. Catch the common
-  // Turkish variants, not just the exact wording seen in earlier regressions.
-  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\n]{0,100}(?:2026|guncel)|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026 (?:tarihi )?henuz gelmedi|2026 (?:yili )?henuz gelmedi|henuz gerceklesmemis gelecek tarihlere|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026[^.\n]{0,180}(?:gelecek donem|henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis))|2026[^.\n]{0,180}(?:gelecek donem|henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis))|(?:henuz[^.\n]{0,100}(?:gerceklesmemis|gelmedi|olusturulmamis|yayinlanmamis))[^.\n]{0,180}(?:2026|aralik 2026)/u.test(normalized);
+  // the authoritative server year as a future period. Catch common variants.
+  return /gercek dunyada henuz 2026(?: yilina)? girilmedi|2026 yilina henuz girilmedi|gercek dunyada 2026 henuz gelmedi|egitim verilerim[^.\\n]{0,100}(?:2026|guncel)|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026 (?:tarihi )?henuz gelmedi|2026 (?:yili )?henuz gelmedi|henuz gerceklesmemis gelecek tarihlere|(?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik) 2026[^.\\n]{0,180}(?:gelecek donem|henuz[^.\\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis))|2026[^.\\n]{0,180}(?:gelecek donem|henuz[^.\\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis))|(?:henuz[^.\\n]{0,100}(?:gerceklesmemis|gelmedi|olusturulmamis|yayinlanmamis|ilan edilmemis))[^.\\n]{0,180}(?:2026|aralik 2026)/u.test(normalized);
 }
 
 /** Never show a report that asserts an already-passed 2026 date is still in the future. */
