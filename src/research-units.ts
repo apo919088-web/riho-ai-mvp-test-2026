@@ -36,10 +36,10 @@ export function hasIncompleteYekdemTariffCoverage(
   sources: Array<{ url: string; title?: string; extracted_content?: string | null; extraction_status?: string }>,
 ): boolean {
   const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
-    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+    .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
   const report = normalize(answer);
   const tariffSources = sources.filter((source) =>
-    /epias\\.com\\.tr/i.test(source.url) && source.extraction_status === "extracted" &&
+    /epias\.com\.tr/i.test(source.url) && source.extraction_status === "extracted" &&
     /yekdem|uretici fiyat|fiyatlar/i.test((source.title || "") + " " + (source.extracted_content || "")),
   );
   const categories: Array<{ source: RegExp; report: RegExp }> = [
