@@ -401,12 +401,8 @@ async function researchWeb() {
       coverageList.className = "source-list";
       const coverageLabels = {
         sources_selected: "Kaynak seçildi",
-        authority_candidates_only: "Yetkili kurum adayı korundu; konu kanıtı olarak henüz doğrulanmadı",
         no_results: "Sonuç bulunamadı",
-        results_not_selected: "Konuyla eşleşen aday bulundu ancak son listeye alınmadı",
-        no_eligible_sources: data.official_only
-          ? "Sonuç bulundu ancak konu ve resmî alan adı filtresine uyan aday yok"
-          : "Sonuçlar istenen teknoloji ve kanıt kapsamıyla eşleşmedi",
+        results_not_selected: "Sonuç bulundu, kaynak listesine alınmadı",
         search_failed: "Arama başarısız",
       };
       for (const [index, coverage] of data.search_coverage.entries()) {
@@ -414,66 +410,10 @@ async function researchWeb() {
         const status = coverageLabels[coverage.status] || "Durum bilinmiyor";
         item.textContent = (index + 1) + ". " + coverage.query + " — " + status +
           " (" + Number(coverage.results_found || 0) + " sonuç, " +
-          Number(coverage.government_domain_results || 0) + " kamu alan adı, " +
-          Number(coverage.authority_domain_candidates || 0) + " yetkili kurum alan adı adayı, " +
-          Number(coverage.topic_relevant_candidates ?? coverage.eligible_sources_found ?? 0) + " konuyla eşleşen aday, " +
-          Number(coverage.authority_discovery_candidates_selected || 0) + " yalnızca kurum adayı, " +
           Number(coverage.selected_sources || 0) + " seçilen kaynak)";
         coverageList.appendChild(item);
       }
       wrapper.appendChild(coverageList);
-
-      const evidenceHeading = document.createElement("p");
-      evidenceHeading.textContent = "Arama konusu ve seçilen kaynak eşleşmesi (bu tablo tek başına kanıt doğrulaması değildir):";
-      wrapper.appendChild(evidenceHeading);
-
-      const evidenceTable = document.createElement("table");
-      evidenceTable.className = "research-coverage-table";
-      const evidenceHead = document.createElement("thead");
-      const evidenceHeadRow = document.createElement("tr");
-      for (const label of ["Arama konusu", "Durum", "Seçilen kaynaklar", "Kontrol notu"]) {
-        const cell = document.createElement("th");
-        cell.textContent = label;
-        evidenceHeadRow.appendChild(cell);
-      }
-      evidenceHead.appendChild(evidenceHeadRow);
-      evidenceTable.appendChild(evidenceHead);
-
-      const evidenceBody = document.createElement("tbody");
-      const selectedSources = Array.isArray(data.sources) ? data.sources : [];
-      for (const [queryIndex, coverage] of data.search_coverage.entries()) {
-        const row = document.createElement("tr");
-        const related = selectedSources
-          .map((source, sourceIndex) => ({ source, sourceIndex }))
-          .filter(({ source }) => Array.isArray(source.query_indexes) && source.query_indexes.includes(queryIndex));
-        const authoritySources = related.filter(({ source }) => Array.isArray(source.authority_query_indexes) && source.authority_query_indexes.includes(queryIndex));
-        const publicSources = related.filter(({ source }) => source.source_type === "government_domain");
-
-        const queryCell = document.createElement("td");
-        queryCell.textContent = coverage.query || "Arama konusu belirtilmedi";
-        row.appendChild(queryCell);
-
-        const statusCell = document.createElement("td");
-        statusCell.textContent = coverageLabels[coverage.status] || "Durum bilinmiyor";
-        row.appendChild(statusCell);
-
-        const sourcesCell = document.createElement("td");
-        sourcesCell.textContent = related.length
-          ? related.map(({ source, sourceIndex }) => "[" + (sourceIndex + 1) + "] " + (source.title || source.url)).join(" · ")
-          : "Seçilen kaynak yok";
-        row.appendChild(sourcesCell);
-
-        const noteCell = document.createElement("td");
-        noteCell.textContent = authoritySources.length
-          ? "Yetkili kurum alan adı adayı var; çağrı/karar metni ve proje uygunluğu ayrıca doğrulanmalı."
-          : publicSources.length
-            ? "Kamu alan adı var; kurum yetkisi ve belgenin kapsamı ayrıca doğrulanmalı."
-            : "Seçilen resmî kurum alan adı adayı yok; bu konu için doğrulanmış bulgu sunulmamalı.";
-        row.appendChild(noteCell);
-        evidenceBody.appendChild(row);
-      }
-      evidenceTable.appendChild(evidenceBody);
-      wrapper.appendChild(evidenceTable);
     }
 
     const list = document.createElement("ul");
@@ -517,40 +457,12 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
-      sourceDate.textContent = (source.authority_match === true
-        ? "Yetkili kurum alan adı adayı · belge kapsamı ve hukuki yetki ayrıca doğrulanmalı · "
-        : source.source_type === "government_domain"
-          ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
-          : "İkincil kaynak · ") + (source.published_date
+      sourceDate.textContent = (source.source_type === "government_domain"
+        ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
+        : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
         : "Yayınlanma tarihi tespit edilemedi.");
-      const evidenceStageLabels = {
-        yekdem_final_list: "EPDK · 2027 Nihai YEK Listesi",
-        yekdem_application_notice: "EPDK · YEKDEM başvuru duyurusu",
-        yekdem_tariff_evidence: "YEKDEM · tarife/fiyat kanıtı; kapsam ayrıca kontrol edilmeli",
-        yeka_competition_results: "YEKA · yarışma sonucu",
-        yeka_competition_schedule: "YEKA · yarışma takvimi/duyurusu",
-        yeka_competition_notice_or_documents: "YEKA · şartname/yarışma belgesi; sonuç değildir",
-        ipard_13th_call_notice: "IPARD III · 13. çağrı duyurusu",
-        ipard_application_guide: "IPARD III · başvuru rehberi",
-      };
-      if (evidenceStageLabels[source.evidence_stage]) {
-        sourceDate.textContent += " Kanıt türü: " + evidenceStageLabels[source.evidence_stage] + ".";
-      }
-      if (source.extraction_status === "extracted") {
-        sourceDate.textContent += " Resmî sayfa metni doğrudan çıkarıldı; hukukî geçerlilik ayrıca kontrol edilmelidir.";
-      } else if (source.extraction_status === "failed") {
-        sourceDate.textContent += " Tam metin çıkarılamadı; arama özeti tek başına kanıt değildir.";
-      } else if (source.extraction_status === "pdf_page_reader_required") {
-        sourceDate.textContent += " PDF, sayfa numaralı okuyucuyla ayrıca incelenmelidir.";
-      }
       item.appendChild(sourceDate);
-      if (source.extracted_content) {
-        const extracted = document.createElement("p");
-        extracted.className = "source-extract";
-        extracted.textContent = "Resmî sayfadan çıkarılan metin (ilk bölüm): " + source.extracted_content.slice(0, 1200);
-        item.appendChild(extracted);
-      }
       if (source.snippet) {
         const snippet = document.createElement("p");
         snippet.textContent = source.snippet;

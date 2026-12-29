@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isSourceRelevantToSearchQuery } from "./index";
+import { buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -371,5 +371,21 @@ describe("actual 2026 official competition outcome evidence", () => {
       "25.12.2026 tarihinde yayımlanan duyuruda, 24/12/2026 tarihli ve 15163 sayılı Kurul Kararı ile 2027 yılında YEK destekleme mekanizmasından yararlanacak lisans sahibi tüzel kişilerin belirlendiği açıklanmıştır.",
       "https://www.epdk.gov.tr/Detay/Icerik/4-16511/2027-yili-nihai-yek-listesi-yayinlanmistir"
     )).toBe(true);
+  });
+});
+
+describe("research report completion guard", () => {
+  it("rejects an answer cut off at an unfinished section heading", () => {
+    expect(isResearchAnswerComplete("### Doğrulananlar ve Doğrulanamayanlar:")).toBe(false);
+    expect(isResearchAnswerComplete("Sonuçlar;")).toBe(false);
+  });
+
+  it("accepts a report that ends with a complete sentence or completed table row", () => {
+    expect(isResearchAnswerComplete("Başvuru tarihi kaynakta doğrulanamadı.")).toBe(true);
+    expect(isResearchAnswerComplete("| IPARD III | Tarih doğrulanamadı |")).toBe(true);
+  });
+
+  it("rejects an empty model response", () => {
+    expect(isResearchAnswerComplete("   ")).toBe(false);
   });
 });
