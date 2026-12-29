@@ -664,6 +664,14 @@ describe("server-bound research evidence validation", () => {
     }];
     expect(isResearchAnswerComplete(report, true, evidence, ["IPARD III", "302-7"])).toBe(true);
     expect(isResearchAnswerComplete(report.replace("PDF s. 5", "PDF s. 6"), true, evidence, ["IPARD III", "302-7"])).toBe(false);
+
+    // An older guide mentioning a calendar year must not pass as the current 13th-call guide.
+    const olderGuideEvidence = [{
+      ...evidence[0],
+      title: "IPARD III 2026 302-7 Başvuru Rehberi",
+      extracted_content: "[PDF SAYFA 5]\nIPARD III 2026 302-7 Başvuru Rehberi",
+    }];
+    expect(isResearchAnswerComplete(report, true, olderGuideEvidence, ["IPARD III", "302-7"])).toBe(false);
   });
 
   it("rejects a source-register URL that does not match the server source at the same index", () => {
