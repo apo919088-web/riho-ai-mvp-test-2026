@@ -17,7 +17,7 @@ describe("YEKDEM tariff unit integrity", () => {
     expect(hasYekdemPriceUnitMismatch("YEKDEM güneş fiyatı 1,8552 TL/kWh")).toBe(false);
   });
 
-  it("does not flag unrelated prices outside YEKDEM figures", () => {
-    expect(hasYekdemPriceUnitMismatch("YEKA katkı bedeli 185,52 TL/kWh değildir")).toBe(true);
+  it("does not flag unrelated prices outside YEKDEM findings", () => {
+    expect(hasYekdemPriceUnitMismatch("YEKA katkı bedeli 185,52 TL/kWh değildir")).toBe(false);
   });
 });
