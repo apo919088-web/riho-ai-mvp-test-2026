@@ -1216,7 +1216,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources, requiredResearchSections);
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
-    const researchRunComplete = answerComplete && !partialResearch;
+    const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
 
     return jsonResponse({
       research_status: researchRunComplete ? "retrieved_not_verified" : "incomplete_report",
@@ -1301,6 +1301,10 @@ function normalizeEvidenceLocator(value: string): string {
     .replace(/ı/g, "i")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function isResearchRunComplete(answerComplete: boolean, partialResearch: boolean): boolean {
+  return answerComplete && !partialResearch;
 }
 
 export function buildRequiredResearchSections(query: string): string[] {
