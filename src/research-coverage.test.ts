@@ -689,8 +689,10 @@ describe("official HTML recovery and date integrity", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
-  it("rejects claims that the real world has not yet entered 2026", () => {
+  it("rejects broad false future-date claims while allowing genuine retrieval failures", () => {
     expect(containsHistoricalDateDeflection("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(true);
+    expect(containsHistoricalDateDeflection("Aralık 2026 tarihi henüz gelmediği için bu tarife yayımlanmış olamaz.")).toBe(true);
+    expect(containsHistoricalDateDeflection("Talebimdeki bazı unsurlar henüz gerçekleşmemiş gelecek tarihlere aittir.")).toBe(true);
     expect(containsHistoricalDateDeflection("Aralık 2026 belgesi sunucudan çekilemedi; erişim hatası oluştu.")).toBe(false);
     expect(isResearchAnswerComplete("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(false);
   });
