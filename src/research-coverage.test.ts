@@ -390,7 +390,12 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(incomplete, true)).toBe(false);
   });
 
-  it("rejects a report that mixes linked and bare numbered citations", () => {\n    const report = "Finding [1](https://epdk.gov.tr/source) is supported, but this claim [2] is not linked.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nNo further gaps.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/source) — official notice.";\n    expect(isResearchAnswerComplete(report, true)).toBe(false);\n  });\n\n  it("rejects an unlabelled historical biomass rate in current findings", () => {
+  it("rejects a report that mixes linked and bare numbered citations", () => {
+    const report = "Finding [1](https://epdk.gov.tr/source) is supported, but this claim [2] is not linked.\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo further gaps.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/source) — official notice.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("rejects an unlabelled historical biomass rate in current findings", () => {
     const report = "Biyogaz yatırımlarında hibe oranı %50 olarak uygulanır.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nBilgi yok.\\n\\nKaynak Kaydı\\n[1] https://tkdk.gov.tr";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
