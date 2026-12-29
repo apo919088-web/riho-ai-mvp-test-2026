@@ -1536,6 +1536,19 @@ function normalizeEvidenceLocator(value: string): string {
 }
 
 /**
+ * High-risk numeric facts in a cited finding must occur in that source's
+ * extracted text. This checks explicit rates, dates, and unit-bearing values;
+ * it is not a general semantic entailment check.
+ */
+export function hasUnsupportedNumericEvidenceAnchor(claim: string, extractedContent: string): boolean {
+  const anchors = claim.match(/(?:%\s*\d{1,3}(?:[.,]\d+)?|\d{1,3}(?:[.,]\d+)?\s*%|\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2}\b|\b\d+(?:[.,]\d+)?\s*(?:tl(?:\s*kr)?(?:\s*\/\s*kwh)?|kuruş(?:\s*\/\s*kwh)?|mw|kw|mwh|kwh|gün|ay|yıl|adet)\b)/giu) || [];
+  const evidence = normalizeEvidenceLocator(extractedContent).replace(/[\s.,;:()[\]{}]/g, "");
+  return anchors.some((anchor) =>
+    !evidence.includes(normalizeEvidenceLocator(anchor).replace(/[\s.,;:()[\]{}]/g, ""))
+  );
+}
+
+/**
  * Research completion percentages are not model-estimable facts. Until the
  * server exposes a separately computed checklist score, reject percentage
  * claims that describe the research/report as completed or verified.
@@ -1709,7 +1722,9 @@ export function isResearchAnswerComplete(
     if (!registered || registered.url !== match[2].replace(/&amp;/g, "&")) return false;
     const lineStart = findingText.lastIndexOf("\n", match.index) + 1;
     const lineEnd = findingText.indexOf("\n", match.index);
-    const citationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd).toLocaleLowerCase("tr-TR");
+    const fullCitationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd);
+    const citationLine = fullCitationLine.toLocaleLowerCase("tr-TR");
+    const claimText = fullCitationLine.slice(0, Math.max(0, (match.index ?? lineStart) - lineStart));
     const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
     const locatorMatch = citationLine.match(/(?:bölüm|başlık)\s*:\s*([^.;|)]+)|pdf\s*s\.?\s*(\d+)/i);
     const hasConcreteLocation = Boolean(locatorMatch);
@@ -1725,6 +1740,7 @@ export function isResearchAnswerComplete(
         if (!locationUnverified || !claimExplicitlyUnverified) return false;
       } else {
         if (!hasConcreteLocation || locationUnverified) return false;
+        if (hasUnsupportedNumericEvidenceAnchor(claimText, actualSource.extracted_content || "")) return false;
         const heading = locatorMatch?.[1]?.trim();
         if (heading) {
           const extractedText = normalizeEvidenceLocator(actualSource.extracted_content || "");
