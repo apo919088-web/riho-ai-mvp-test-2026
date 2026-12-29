@@ -538,6 +538,20 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(report, true, onlyFinalList, required)).toBe(false);
   });
 
+  it("rejects a generic AI capability disclaimer even if it is formatted as a research report", () => {
+    const disclaimer = [
+      "Araştırma tamamlanmamıştır.",
+      "Bir yapay zeka modeli olarak canlı web bağlantısı üzerinden anlık belge doğrulama yeteneğim sınırlıdır.",
+      "## Doğrulanamayanlar ve Araştırma Sınırları",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      "| GES | Doğrulanamadı |",
+      "## Kaynak Kaydı",
+      "[1](https://www.epdk.gov.tr/kayit) — EPDK. Tarih: tespit edilmedi; Kanıt aşaması: kayıt; Okuma durumu: failed; İncelenen bölüm/sayfa: Konum doğrulanmadı.",
+    ].join("\n");
+    expect(isResearchAnswerComplete(disclaimer, true, [], ["GES"])).toBe(false);
+  });
+
   it("rejects an empty model response", () => {
     expect(isResearchAnswerComplete("   ")).toBe(false);
   });
