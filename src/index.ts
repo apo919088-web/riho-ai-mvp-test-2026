@@ -1305,17 +1305,17 @@ function normalizeEvidenceLocator(value: string): string {
 
 export function buildRequiredResearchSections(query: string): string[] {
   const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
-    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+    .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
   const text = normalize(query);
   const required: string[] = [];
   const requested = [
-    { label: "GES", pattern: /\\bges\\b|gunes enerjisi|solar/u },
-    { label: "RES", pattern: /\\bres\\b|ruzgar enerjisi|wind/u },
-    { label: "HES", pattern: /\\bhes\\b|hidroelektrik|hydroelectric/u },
+    { label: "GES", pattern: /\bges\b|gunes enerjisi|solar/u },
+    { label: "RES", pattern: /\bres\b|ruzgar enerjisi|wind/u },
+    { label: "HES", pattern: /\bhes\b|hidroelektrik|hydroelectric/u },
     { label: "Biyokütle", pattern: /biyokutle|biomass/u },
     { label: "Biyogaz", pattern: /biyogaz|biogas/u },
     { label: "YEKDEM", pattern: /yekdem/u },
-    { label: "YEKA", pattern: /\\byeka\\b/u },
+    { label: "YEKA", pattern: /\byeka\b/u },
     { label: "IPARD III", pattern: /ipard/u },
     { label: "302-7", pattern: /302[- ]?7/u },
   ];
@@ -1344,16 +1344,16 @@ export function isResearchAnswerComplete(
   if (!registerMatch) return false;
   const auditStart = lower.lastIndexOf("doğrulanamayanlar ve araştırma sınırları");
   const preAudit = trimmed.slice(0, auditStart);
-  const tableLines = preAudit.split(/\\r?\\n/);
+  const tableLines = preAudit.split(/\r?\n/);
   const headerIndex = tableLines.findIndex((line) =>
-    /^\\s*\\|[^\\n]*(?:başlık|konu|alan)[^\\n]*\\|[^\\n]*(?:kanıt|durum)[^\\n]*\\|/i.test(line)
+    /^\s*\|[^\n]*(?:başlık|konu|alan)[^\n]*\|[^\n]*(?:kanıt|durum)[^\n]*\|/i.test(line)
   );
   const hasEvidenceStatusTable = headerIndex >= 0 &&
-    /^\\s*\\|(?:\\s*:?-{3,}:?\\|)+\\s*$/.test(tableLines[headerIndex + 1] || "") &&
-    /^\\s*\\|[^\\n]+\\|\\s*$/.test(tableLines[headerIndex + 2] || "");
+    /^\s*\|(?:\s*:?-{3,}:?\|)+\s*$/.test(tableLines[headerIndex + 1] || "") &&
+    /^\s*\|[^\n]+\|\s*$/.test(tableLines[headerIndex + 2] || "");
   if (!hasEvidenceStatusTable) return false;
   const evidenceTableRows: string[] = [];
-  for (let index = headerIndex + 2; index < tableLines.length && /^\\s*\\|/.test(tableLines[index]); index++) {
+  for (let index = headerIndex + 2; index < tableLines.length && /^\s*\|/.test(tableLines[index]); index++) {
     evidenceTableRows.push(tableLines[index]);
   }
   const normalizedTable = normalizeEvidenceLocator(evidenceTableRows.join(" "));
