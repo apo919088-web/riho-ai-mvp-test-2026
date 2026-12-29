@@ -1542,7 +1542,7 @@ function normalizeEvidenceLocator(value: string): string {
  */
 export function extractEvidenceLocatorExcerpt(extractedContent: string, locator: string): string | null {
   const normalizedLocator = normalizeEvidenceLocator(locator);
-  const lines = extractedContent.split(/(?:\\r?\\n|\r?\n)/u);
+  const lines = extractedContent.split(/(?:\\r\\n|\\n|\r\n|\n)/u);
   const normalizedLines = lines.map((line) => normalizeEvidenceLocator(line.replace(/^\s*#{1,6}\s*/u, "")));
   const headingIndex = normalizedLines.findIndex((line) => line.includes(normalizedLocator));
   if (headingIndex < 0) return null;
