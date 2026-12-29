@@ -845,8 +845,8 @@ describe("year-specific YEKA GES evidence requirements", () => {
   it("searches the year-specific YEKA GES announcement and final results separately", () => {
     const query = "Türkiye'de 2026 yılında güneş enerjisi yatırımları için güncel devlet destekleri nelerdir? Resmî kaynakları, başvuru şartlarını ve tarihlerini belirt.";
     const planned = buildResearchSearchQueries(query, [], query, 16);
-    expect(planned.some((item) => item.includes("site:enerji.gov.tr/duyuru-detay") && item.includes("YEKA GES-2026"))).toBe(true);
-    expect(planned.some((item) => item.includes("site:enerji.gov.tr/haber-detay") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:enerji.gov.tr") && item.includes("Yarışmalarına İlişkin Duyuru") && item.includes("YEKA GES-2026"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:enerji.gov.tr") && item.includes("yarışma sonuçları"))).toBe(true);
     expect(planned.some((item) => item.includes("site:resmigazete.gov.tr") && item.includes("YEKA GES-2026 YARIŞMA İLANI"))).toBe(true);
   });
 
