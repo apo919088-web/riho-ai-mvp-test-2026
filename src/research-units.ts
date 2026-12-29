@@ -63,9 +63,9 @@ export function hasIncompleteYekdemTariffCoverage(
 
     // Geothermal must not be invented as an EPİAŞ tariff row. Require the
     // extracted tariff evidence itself to contain a priced geothermal row.
-    const sourceHasGeothermalTariffRow = sourceText.split(/\\r?\\n/u).some((line) =>
+    const sourceHasGeothermalTariffRow = sourceText.split(/\r?\n/u).some((line) =>
       /jeotermal|geothermal/u.test(line) &&
-      /(?:\\d+[,.]\\d{2})\\s*(?:tl\\s*)?(?:kr|kuru[sş])/u.test(line),
+      /(?:\d+[,.]\d{2})\s*(?:tl\s*)?(?:kr|kuru[sş])/u.test(line),
     );
     if (!sourceHasGeothermalTariffRow && /jeotermal|geothermal/u.test(report)) return true;
   }
