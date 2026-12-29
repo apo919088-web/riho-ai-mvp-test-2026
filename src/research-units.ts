@@ -7,7 +7,7 @@
  */
 export function hasYekdemPriceUnitMismatch(answer: string): boolean {
   const lines = answer.toLocaleLowerCase("tr-TR").split(/\r?\n/);
-  const knownKurusFigures = "(?:185[,.]52|252[,.]02|236[,.]27|302[,.]78)";
+  const knownKurusFigures = "(?:185[,.]52|252[,.]02|236[,.]27|302[,.]78|403[,.]58|378[,.]35|297[,.]02|484[,.]85|378[,.]02|350[,.]33|566[,.]08)";
   const tlPerKwh = "(?:tl|₺)\\s*\\/\\s*kwh";
   const figureBeforeUnit = new RegExp(knownKurusFigures + "\\s*" + tlPerKwh, "u");
   const unitBeforeFigure = new RegExp(tlPerKwh + "\\s*" + knownKurusFigures, "u");
