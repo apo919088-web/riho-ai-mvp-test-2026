@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, containsUnsupportedResearchCompletionPercentage, hasUnsupportedNumericEvidenceAnchor, suppressFalseFutureDateReport } from "./index";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, mapWithConcurrency, containsHistoricalDateDeflection, containsUnsupportedResearchCompletionPercentage, extractEvidenceLocatorExcerpt, hasUnsupportedNumericEvidenceAnchor, suppressFalseFutureDateReport } from "./index";
 
 describe("research completion percentage integrity", () => {
   it("detects unsupported numeric completion claims in either percentage format", () => {
