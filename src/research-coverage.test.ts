@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
+import { describe, expect, it, vi } from "vitest";
+import { buildRequiredResearchSections, isResearchRunComplete, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery, extractReadableOfficialHtml, fetchOfficialHtmlFallback, containsHistoricalDateDeflection } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -653,5 +653,45 @@ describe("server-bound research evidence validation", () => {
       url, source_type: "government_domain", extraction_status: "extracted",
       extracted_content: "Başvuru takvimi",
     }])).toBe(false);
+  });
+});
+
+
+describe("official HTML recovery and date integrity", () => {
+  it("extracts readable page text without scripts, styles, or navigation", () => {
+    const html = "<html><head><style>.x{color:red}</style><script>alert(1)</script></head><body><nav>Menü</nav><main><h1>Resmî Duyuru</h1><p>" +
+      "Yenilenebilir enerji yatırımları hakkında doğrulanabilir resmî bilgiler. ".repeat(5) +
+      "</p></main></body></html>";
+    const result = extractReadableOfficialHtml(html);
+    expect(result).toContain("Resmî Duyuru");
+    expect(result).not.toContain("alert(1)");
+    expect(result).not.toContain("Menü");
+  });
+
+  it("does not fetch a non-government URL", async () => {
+    const fetcher = vi.fn();
+    const result = await fetchOfficialHtmlFallback("https://example.com/page", fetcher as unknown as typeof fetch);
+    expect(result.error).toBe("non_official_or_unsafe_url");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it("reads an official HTML page through the direct fallback", async () => {
+    const html = "<main><h1>EPİAŞ Resmî Duyuru</h1><p>" +
+      "Aralık 2026 dönemine ait yenilenebilir enerji fiyatları ve uygulama bilgileri. ".repeat(6) +
+      "</p></main>";
+    const fetcher = vi.fn(async () => new Response(html, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    }));
+    const result = await fetchOfficialHtmlFallback("https://www.epias.com.tr/duyuru", fetcher as unknown as typeof fetch);
+    expect(result.error).toBeNull();
+    expect(result.content).toContain("EPİAŞ Resmî Duyuru");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects claims that the real world has not yet entered 2026", () => {
+    expect(containsHistoricalDateDeflection("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(true);
+    expect(containsHistoricalDateDeflection("Aralık 2026 belgesi sunucudan çekilemedi; erişim hatası oluştu.")).toBe(false);
+    expect(isResearchAnswerComplete("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(false);
   });
 });
