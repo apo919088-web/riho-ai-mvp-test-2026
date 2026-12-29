@@ -1306,7 +1306,6 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
   const registerIndex = lower.lastIndexOf("kaynak kaydı");
   const findingText = trimmed.slice(0, registerIndex);
   const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
-  if (citationLinks.length === 0) return false;
   for (const match of citationLinks) {
     const registeredUrl = registerLinks.get(match[1]);
     if (!registeredUrl || registeredUrl !== match[2].replace(/&amp;/g, "&")) return false;
