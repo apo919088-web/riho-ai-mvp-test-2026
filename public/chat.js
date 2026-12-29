@@ -388,6 +388,13 @@ async function researchWeb() {
 
     const wrapper = document.createElement("div");
     wrapper.className = "message assistant-message";
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      const incomplete = document.createElement("p");
+      incomplete.className = "source-note";
+      incomplete.textContent = "UYARI: Bu araştırma raporu tamamlanmadı. Eksik bölümler doğrulanmış sonuç olarak kullanılmamalıdır.";
+      wrapper.appendChild(incomplete);
+    }
+
     const heading = document.createElement("p");
     heading.textContent = "Kullanılan web kaynakları (bağımsız doğrulama yapılmadı):";
     wrapper.appendChild(heading);
@@ -461,7 +468,7 @@ async function researchWeb() {
         ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
         : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.");
+        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + (source.extraction_status || "bilinmiyor") + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
