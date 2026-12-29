@@ -530,7 +530,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   );
 
   if (/(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru)/u.test(normalized) &&
-      /(ipard|tkdk|302[- ]?7|yenilenebilir enerji)/u.test(normalized)) {
+      /(ipard|tkdk|302[- ]?7)/u.test(normalized)) {
     queries.push('site:tkdk.gov.tr IPARD III 302-7 yenilenebilir enerji 13. çağrı başvuru rehberi uygulama rehberi uygun harcamalar destek oranı 2027');
     queries.push('site:tkdk.gov.tr "IPARD III 13. Başvuru Çağrı İlanı" 2027 başvuru tarihleri');
     queries.push('site:yatirimadestek.gov.tr "IPARD III Programı On Üçüncü Başvuru Çağrı İlanı" 12.01.2027 12.02.2027 19.02.2027');
@@ -703,9 +703,9 @@ export function classifyResearchEvidence(title: string, snippet: string, sourceU
     if (/sartname|sozlesme taslagi|yarismalarina iliskin|yarismaya iliskin|yarisma ilani/u.test(text)) return "yeka_competition_notice_or_documents";
     return "yeka_related";
   }
-  if (/ipard|302[- ]?7/u.test(text) || /tkdk\.gov\.tr|ipard\.tarimorman\.gov\.tr/u.test(host)) {
-    if (/13\.?\s*(basvuru )?cagri|on ucuncu.*cagri/u.test(text)) return "ipard_13th_call_notice";
-    if (/basvuru rehberi|uygulama rehberi|basvuru kilavuzu|application guide/u.test(text)) return "ipard_application_guide";
+  if (/ipard|302[- ]?7/u.test(text) || /tkdk\\.gov\\.tr|ipard\\.tarimorman\\.gov\\.tr/u.test(host)) {
+    if (/basvuru rehberi|uygulama rehberi|basvuru kilavuzu|application guide|teknik proje hazirlama/u.test(text)) return "ipard_application_guide";
+    if (/13\\.?\\s*(basvuru )?cagri|on ucuncu.*cagri/u.test(text)) return "ipard_13th_call_notice";
     return "ipard_related";
   }
   return "general_official_or_research_source";
