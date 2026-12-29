@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
+import { buildRequiredResearchSections, buildResearchDomainHints, buildResearchSearchQueries, classifyResearchEvidence, isLikelyCompetentAuthorityDomain, isOfficialOnlyRequested, isResearchAnswerComplete, isSourceRelevantToSearchQuery } from "./index";
 
 describe("research search coverage planning", () => {
   it("keeps every requested technology, current call, law, and the original topic", () => {
@@ -438,6 +438,30 @@ describe("research report completion guard", () => {
   it("rejects a finding citation without an extracted section or page locator", () => {
     const report = "The final list was published [1](https://epdk.gov.tr/official-list).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo gaps reported.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("requires every explicitly requested technology and mechanism in the report and evidence table", () => {
+    const required = buildRequiredResearchSections("GES, RES, HES, biyokütle, biyogaz, YEKDEM, YEKA ve IPARD III 302-7 desteklerini araştır.");
+    expect(required).toEqual(["GES", "RES", "HES", "Biyokütle", "Biyogaz", "YEKDEM", "YEKA", "IPARD III", "302-7"]);
+    const report = [
+      "GES, RES, HES, Biyokütle, Biyogaz, YEKDEM, YEKA ve IPARD III 302-7 ayrı ayrı incelendi.",
+      "",
+      "| Konu | Kanıt durumu |",
+      "|---|---|",
+      ...required.map((item) => "| " + item + " | Doğrulandı veya açıkça doğrulanamadı |"),
+      "",
+      "Doğrulanamayanlar ve Araştırma Sınırları",
+      "Eksik kanıtlar ayrı ayrı belirtilmiştir.",
+      "",
+      "Kaynak Kaydı",
+      "[1](https://epdk.gov.tr/source) — Resmî kayıt. Tarih: 29.12.2026; Kanıt aşaması: kayıt; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai liste.",
+    ].join("\n");
+    expect(isResearchAnswerComplete(report, true, undefined, required)).toBe(true);
+    expect(isResearchAnswerComplete(report.replace("| HES | Doğrulandı veya açıkça doğrulanamadı |\n", ""), true, undefined, required)).toBe(false);
+  });
+
+  it("requires IPARD and measure code to be covered independently", () => {
+    expect(buildRequiredResearchSections("IPARD III 302-7 güncel rehberi")).toEqual(["IPARD III", "302-7"]);
   });
 
   it("rejects an empty model response", () => {
