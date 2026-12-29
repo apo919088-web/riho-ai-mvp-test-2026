@@ -400,8 +400,13 @@ describe("research report completion guard", () => {
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
-  it("accepts a complete audit with direct clickable sources and historical context labelled", () => {
-    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir [1](https://tkdk.gov.tr) (Bölüm: Tarihsel değerlendirme).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nGüncel oran doğrulanamadı.\n\nKaynak Kaydı\n[1](https://tkdk.gov.tr) — Çağrı ilanı. Tarih: 18.12.2026; Kanıt aşaması: çağrı ilanı; Okuma durumu: extracted; İncelenen bölüm/sayfa: Çağrı takvimi.";
+  it("rejects a report that omits the evidence-status table", () => {
+    const report = "Bulgular [1](https://epdk.gov.tr/list) (Bölüm: Nihai liste).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nEksik bilgi yok.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/list) — Liste. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("accepts a complete audit with an evidence-status table and historical context labelled", () => {
+    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir [1](https://tkdk.gov.tr) (Bölüm: Tarihsel değerlendirme).\n\n| Konu | Kanıt durumu |\n|---|---|\n| Güncel oran | Doğrulanamadı |\n\nDoğrulanamayanlar ve Araştırma Sınırları\nGüncel oran doğrulanamadı.\n\nKaynak Kaydı\n[1](https://tkdk.gov.tr) — Çağrı ilanı. Tarih: 18.12.2026; Kanıt aşaması: çağrı ilanı; Okuma durumu: extracted; İncelenen bölüm/sayfa: Çağrı takvimi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
