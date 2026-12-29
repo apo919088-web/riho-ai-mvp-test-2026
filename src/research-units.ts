@@ -28,3 +28,39 @@ export function hasYekdemPriceUnitMismatch(answer: string): boolean {
   }
   return false;
 }
+
+
+/** Require every category actually present in an extracted EPİAŞ tariff table. */
+export function hasIncompleteYekdemTariffCoverage(
+  answer: string,
+  sources: Array<{ url: string; title?: string; extracted_content?: string | null; extraction_status?: string }>,
+): boolean {
+  const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
+    .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  const report = normalize(answer);
+  const tariffSources = sources.filter((source) =>
+    /epias\\.com\\.tr/i.test(source.url) && source.extraction_status === "extracted" &&
+    /yekdem|uretici fiyat|fiyatlar/i.test((source.title || "") + " " + (source.extracted_content || "")),
+  );
+  const categories: Array<{ source: RegExp; report: RegExp }> = [
+    { source: /rezervuarl[ıi] hidroelektrik|reservoir hydro/i, report: /rezervuarl[ıi] hidroelektrik|reservoir hydro/i },
+    { source: /nehir tipi hidroelektrik|nehir tipi hes|run.of.river/i, report: /nehir tipi hidroelektrik|nehir tipi hes|run.of.river/i },
+    { source: /karasal r[uü]zg[aâ]r|onshore wind/i, report: /karasal r[uü]zg[aâ]r|onshore wind/i },
+    { source: /deniz [uü]st[uü] r[uü]zg[aâ]r|offshore wind/i, report: /deniz [uü]st[uü] r[uü]zg[aâ]r|offshore wind/i },
+    { source: /biyometanizasyon|biyometan|biomethanization/i, report: /biyometanizasyon|biyometan|biomethanization/i },
+    { source: /[çc][oö]p gaz[ıi]|at[ıi]k.*lastik|used tire|garbage gas/i, report: /[çc][oö]p gaz[ıi]|at[ıi]k.*lastik|used tire|garbage gas/i },
+    { source: /termal bertaraf|termal at[ıi]k|thermal waste/i, report: /termal bertaraf|termal at[ıi]k|thermal waste/i },
+    { source: /g[uü]ne[sş]|fotovoltaik|solar/i, report: /g[uü]ne[sş]|fotovoltaik|solar/i },
+    { source: /b[uü]t[uü]nle[sş]ik depolama|entegre depolama|integrated storage/i, report: /b[uü]t[uü]nle[sş]ik depolama|entegre depolama|integrated storage/i },
+    { source: /pompaj depolamal[ıi]|pumped.storage/i, report: /pompaj depolamal[ıi]|pumped.storage/i },
+    { source: /dalga|akıntı|akinti|wave.*current/i, report: /dalga|akıntı|akinti|wave.*current/i },
+    { source: /jeotermal|geothermal/i, report: /jeotermal|geothermal/i },
+  ];
+  for (const source of tariffSources) {
+    const sourceText = normalize((source.title || "") + " " + (source.extracted_content || ""));
+    for (const category of categories) {
+      if (category.source.test(sourceText) && !category.report.test(report)) return true;
+    }
+  }
+  return false;
+}
