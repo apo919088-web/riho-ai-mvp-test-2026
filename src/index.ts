@@ -1333,7 +1333,10 @@ export function isResearchAnswerComplete(answer: string, strictResearch = false)
     const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
     const hasConcreteLocation = /(?:bölüm|başlık)\s*:\s*[^.;|]+|pdf\s*s\.?\s*\d+/i.test(citationLine);
     if (!locationUnverified && !hasConcreteLocation) return false;
-    if (!/extracted/.test(registered.readStatus) && !locationUnverified) return false;
+    const claimTextWithoutLocationNote = citationLine
+      .replace(/konum doğrulanmadı|konum tespit edilmedi/g, "");
+    const claimExplicitlyUnverified = /doğrulanmadı|doğrulanamadı|teyit edilemedi|not verified/.test(claimTextWithoutLocationNote);
+    if (!/extracted/.test(registered.readStatus) && !claimExplicitlyUnverified) return false;
   }
 
   // Historical biomass rates must never appear as current support findings.
