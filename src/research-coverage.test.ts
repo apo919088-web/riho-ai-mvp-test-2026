@@ -785,6 +785,14 @@ describe("official HTML recovery and date integrity", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects the exact stale-year and unannounced-2026 wording seen in the live research test", () => {
+    const observed = "Şu anki tarih itibarıyla (2024 yılı), 2026 yılına ait spesifik teşvik paketleri, bütçe kalemleri veya başvuru tarihleri henüz resmi olarak ilan edilmemiştir.";
+    expect(containsHistoricalDateDeflection(observed, new Date("2026-12-30T01:00:00+03:00"))).toBe(true);
+    const rejected = suppressFalseFutureDateReport(observed, new Date("2026-12-30T01:00:00+03:00"));
+    expect(rejected).toContain("ARAŞTIRMA GÜVENİLİRLİK KONTROLÜNDE REDDEDİLDİ");
+    expect(rejected).not.toContain("(2024 yılı)");
+  });
+
   it("rejects broad false future-date claims while allowing genuine retrieval failures", () => {
     expect(containsHistoricalDateDeflection("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(true);
     expect(containsHistoricalDateDeflection("Aralık 2026 tarihi henüz gelmediği için bu tarife yayımlanmış olamaz.")).toBe(true);
