@@ -1297,6 +1297,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
             .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
             .join("\n\n"),
           extraction_status: "extracted",
+          extraction_error: null,
         });
       }
     }
