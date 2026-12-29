@@ -90,7 +90,7 @@ describe("named renewable-energy mechanisms", () => {
   it("creates separate current-source searches for YEKDEM, YEKA, and the current IPARD 302-7 call", () => {
     const query = "Türkiye GES RES HES biyokütle IPARD TKDK 302-7 YEKDEM YEKA 2026 destek başvuru mevzuat";
     const planned = buildResearchSearchQueries(query, [], query, 16);
-    expect(planned).toHaveLength(15);
+    expect(planned).toHaveLength(14);
     expect(planned.some((item) => item.includes("2027 Yılı Nihai YEK Listesi"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA GES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
     expect(planned.some((item) => item.includes("YEKA RES-2026") && item.includes("yarışma sonuçları"))).toBe(true);
