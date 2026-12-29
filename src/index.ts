@@ -817,6 +817,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     const requiredResearchSections = buildRequiredResearchSections(query);
     const attachedDocuments: Array<{ title: string; url: string; total_pages: number; pages: Array<{ pageNumber: number; text: string }> }> = [];
     let attachedDocumentChars = 0;
+    let attachedDocumentBytes = 0;
     if (body.documents !== undefined) {
       if (!Array.isArray(body.documents) || body.documents.length > 4) {
         return jsonResponse({ error: "At most four page-extracted official PDF documents may be attached" }, 400);
@@ -851,7 +852,10 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           }
           seenPages.add(page.pageNumber as number);
           attachedDocumentChars += page.text.length;
-          if (attachedDocumentChars > 40_000) return jsonResponse({ error: "Attached PDF text exceeds the 40,000 character limit" }, 413);
+          attachedDocumentBytes += new TextEncoder().encode(page.text).byteLength;
+          if (attachedDocumentChars > 25_000 || attachedDocumentBytes > 50_000) {
+            return jsonResponse({ error: "Attached PDF text exceeds the 25,000 character / 50 KB limit" }, 413);
+          }
           pages.push({ pageNumber: page.pageNumber as number, text: page.text });
         }
         attachedDocuments.push({ title: document.title.trim(), url: documentUrl.toString(), total_pages: document.total_pages as number, pages });
