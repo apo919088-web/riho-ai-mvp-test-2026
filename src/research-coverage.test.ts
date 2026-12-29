@@ -386,7 +386,7 @@ describe("research report completion guard", () => {
   });
 
   it("rejects research reports missing the final audit and direct source register", () => {
-    const incomplete = "### 1. IPARD III\\n[6] TKDK çağrı ilanı.\\n### 6. Diğer destekler";
+    const incomplete = "### 1. IPARD III\n[6] TKDK çağrı ilanı.\n### 6. Diğer destekler";
     expect(isResearchAnswerComplete(incomplete, true)).toBe(false);
   });
 
@@ -396,32 +396,42 @@ describe("research report completion guard", () => {
   });
 
   it("rejects an unlabelled historical biomass rate in current findings", () => {
-    const report = "Biyogaz yatırımlarında hibe oranı %50 olarak uygulanır.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nBilgi yok.\\n\\nKaynak Kaydı\\n[1] https://tkdk.gov.tr";
+    const report = "Biyogaz yatırımlarında hibe oranı %50 olarak uygulanır.\n\nDoğrulanamayanlar ve Araştırma Sınırları\nBilgi yok.\n\nKaynak Kaydı\n[1] https://tkdk.gov.tr";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
   it("accepts a complete audit with direct clickable sources and historical context labelled", () => {
-    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir.\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nGüncel oran doğrulanamadı.\\n\\nKaynak Kaydı\\n[1](https://tkdk.gov.tr) — Çağrı ilanı. Tarih: 18.12.2026; Kanıt aşaması: çağrı ilanı; Okuma durumu: extracted; İncelenen bölüm/sayfa: Çağrı takvimi.";
+    const report = "Biyogaz için eski 2020 tarihli rapordaki %50 oran yalnızca tarihsel bilgidir [1](https://tkdk.gov.tr) (Bölüm: Tarihsel değerlendirme).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nGüncel oran doğrulanamadı.\n\nKaynak Kaydı\n[1](https://tkdk.gov.tr) — Çağrı ilanı. Tarih: 18.12.2026; Kanıt aşaması: çağrı ilanı; Okuma durumu: extracted; İncelenen bölüm/sayfa: Çağrı takvimi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
   it("rejects a finding citation whose URL differs from the source-register URL", () => {
-    const report = "The final list was published [1](https://example.com/wrong).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    const report = "The final list was published [1](https://example.com/wrong).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nPDF page details were not extracted.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
   it("accepts a finding citation only when the same numbered URL appears in the source register", () => {
-    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nPDF page details were not extracted.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nPDF page details were not extracted.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(true);
   });
 
   it("rejects a source register that contains only a URL without audit metadata", () => {
-    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nNo gaps reported.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo gaps reported.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("rejects a citation with only a generic section word instead of a locator", () => {
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (bölüm bilgisi).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo gaps reported.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    expect(isResearchAnswerComplete(report, true)).toBe(false);
+  });
+
+  it("rejects a claimed section citation when the source text was not extracted", () => {
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list) (Bölüm: Nihai YEK Listesi).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo gaps reported.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: failed; İncelenen bölüm/sayfa: Konum doğrulanmadı.";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
   it("rejects a finding citation without an extracted section or page locator", () => {
-    const report = "The final list was published [1](https://epdk.gov.tr/official-list).\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nNo gaps reported.\\n\\nKaynak Kaydı\\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
+    const report = "The final list was published [1](https://epdk.gov.tr/official-list).\n\nDoğrulanamayanlar ve Araştırma Sınırları\nNo gaps reported.\n\nKaynak Kaydı\n[1](https://epdk.gov.tr/official-list) — 2027 YEK Listesi. Tarih: 25.12.2026; Kanıt aşaması: nihai liste; Okuma durumu: extracted; İncelenen bölüm/sayfa: Nihai YEK Listesi.";
     expect(isResearchAnswerComplete(report, true)).toBe(false);
   });
 
