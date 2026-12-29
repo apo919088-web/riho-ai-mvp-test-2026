@@ -236,6 +236,8 @@ function renderChatHistory() {
 
 function startNewConversation() {
   if (isProcessing) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   const conversation = createConversationRecord();
   conversations.unshift(conversation);
   currentConversationId = conversation.id;
@@ -248,6 +250,8 @@ function startNewConversation() {
 
 function switchConversation(conversationId) {
   if (isProcessing || !conversations.some((item) => item.id === conversationId)) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   currentConversationId = conversationId;
   const active = conversations.find((item) => item.id === currentConversationId);
   chatHistory = active.messages.slice(-100);
@@ -404,11 +408,12 @@ async function researchWeb() {
       ...chatHistory,
       { role: "user", content: query },
     ].slice(-100);
+    const documentPayload = getResearchDocumentPayload();
 
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, getResearchDocumentPayload().length ? 6_000 : 46_000), documents: getResearchDocumentPayload(), ...getAssistantRequestOptions() }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, documentPayload.length ? 6_000 : 46_000), documents: documentPayload, ...getAssistantRequestOptions() }),
     });
     const data = await response.json();
 
