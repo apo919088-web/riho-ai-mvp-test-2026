@@ -26,6 +26,8 @@ const ASSISTANT_SETTINGS_KEY = "riho-ai-assistant-settings-v1";
 const TASKS_STORAGE_KEY = "riho-ai-tasks-v1";
 let assistantSettings = { mode: "personal", responseStyle: "balanced", language: "auto" };
 let assistantTasks = [];
+let researchDocumentEvidence = [];
+let researchDocumentQuery = "";
 
 function loadAssistantWorkspace() {
   try {
@@ -234,6 +236,8 @@ function renderChatHistory() {
 
 function startNewConversation() {
   if (isProcessing) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   const conversation = createConversationRecord();
   conversations.unshift(conversation);
   currentConversationId = conversation.id;
@@ -246,6 +250,8 @@ function startNewConversation() {
 
 function switchConversation(conversationId) {
   if (isProcessing || !conversations.some((item) => item.id === conversationId)) return;
+  researchDocumentEvidence = [];
+  researchDocumentQuery = "";
   currentConversationId = conversationId;
   const active = conversations.find((item) => item.id === currentConversationId);
   chatHistory = active.messages.slice(-100);
@@ -291,15 +297,55 @@ function buildRequestMessages(messages, maxBytes = 48_000) {
   const selected = [];
   let usedBytes = new TextEncoder().encode('{"messages":[]}').byteLength;
 
+  // Old local conversations can contain very long assistant reports or empty
+  // legacy entries. The Worker accepts at most 12,000 characters per message.
+  // Skip invalid/oversized history entries instead of rejecting the whole request.
   for (let index = messages.length - 1; index >= 0 && selected.length < 40; index--) {
     const message = messages[index];
-    const entryBytes = new TextEncoder().encode(JSON.stringify(message)).byteLength + 1;
-    if (usedBytes + entryBytes > maxBytes) break;
-    selected.unshift(message);
+    if (!message || !["user", "assistant"].includes(message.role) ||
+        typeof message.content !== "string" || message.content.trim().length === 0 ||
+        message.content.length > 12_000) {
+      continue;
+    }
+
+    const safeMessage = { role: message.role, content: message.content };
+    const entryBytes = new TextEncoder().encode(JSON.stringify(safeMessage)).byteLength + 1;
+    if (usedBytes + entryBytes > maxBytes) continue;
+    selected.unshift(safeMessage);
     usedBytes += entryBytes;
   }
 
   return selected;
+}
+
+
+function getResearchDocumentPayload() {
+  let remainingChars = 25_000;
+  let remainingBytes = 50_000;
+  const payload = [];
+  for (const document of researchDocumentEvidence.slice(-4)) {
+    const pages = [];
+    for (const page of document.pages || []) {
+      let text = "";
+      for (const character of page.text || "") {
+        const bytes = new TextEncoder().encode(character).byteLength;
+        if (remainingChars <= 0 || remainingBytes < bytes) break;
+        text += character;
+        remainingChars--;
+        remainingBytes -= bytes;
+      }
+      if (text.trim()) pages.push({ pageNumber: page.pageNumber, text });
+      if (remainingChars <= 0 || remainingBytes <= 0) break;
+    }
+    if (pages.length) payload.push({
+      title: document.title,
+      url: document.url,
+      total_pages: document.total_pages,
+      pages,
+    });
+    if (remainingChars <= 0 || remainingBytes <= 0) break;
+  }
+  return payload;
 }
 
 userInput.addEventListener("input", function () {
@@ -346,6 +392,10 @@ document.getElementById("cancel-delete-chat-button").addEventListener("click", (
 async function researchWeb() {
   const query = userInput.value.trim();
   if (!query || isProcessing) return;
+  if (researchDocumentQuery !== query) {
+    researchDocumentEvidence = [];
+    researchDocumentQuery = query;
+  }
 
   isProcessing = true;
   userInput.disabled = true;
@@ -358,11 +408,15 @@ async function researchWeb() {
       ...chatHistory,
       { role: "user", content: query },
     ].slice(-100);
+    const documentPayload = getResearchDocumentPayload();
 
     const response = await fetch("/api/research", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, 46_000), ...getAssistantRequestOptions() }),
+      body: JSON.stringify({ query, messages: buildRequestMessages(researchMessages, documentPayload.length ? 6_000 : 46_000), documents: documentPayload, ...getAssistantRequestOptions() }),
+      // Research includes multiple external-source stages; fail visibly rather
+      // than leaving the interface waiting indefinitely on a stalled request.
+      signal: AbortSignal.timeout(180_000),
     });
     const data = await response.json();
 
@@ -384,13 +438,47 @@ async function researchWeb() {
     saveChatHistory();
 
     addMessageToChat("user", query);
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      addMessageToChat("assistant", "⚠️ ARAŞTIRMA TAMAMLANMADI. Aşağıdaki rapor kısmi olabilir; doğrulanmış nihai sonuç olarak kullanılmamalıdır.");
+    }
     addMessageToChat("assistant", answer);
 
     const wrapper = document.createElement("div");
     wrapper.className = "message assistant-message";
+    if (data.completion_status === "incomplete" || data.research_status === "incomplete_report") {
+      const incomplete = document.createElement("p");
+      incomplete.className = "source-note";
+      incomplete.textContent = "UYARI: Bu araştırma raporu tamamlanmadı. Eksik bölümler doğrulanmış sonuç olarak kullanılmamalıdır.";
+      wrapper.appendChild(incomplete);
+    }
+
     const heading = document.createElement("p");
     heading.textContent = "Kullanılan web kaynakları (bağımsız doğrulama yapılmadı):";
     wrapper.appendChild(heading);
+
+    if (Array.isArray(data.search_coverage)) {
+      const coverageHeading = document.createElement("p");
+      coverageHeading.textContent = "Arama kapsamı (arama sonuçlarıdır; iddiaların doğrulandığı anlamına gelmez):";
+      wrapper.appendChild(coverageHeading);
+
+      const coverageList = document.createElement("ul");
+      coverageList.className = "source-list";
+      const coverageLabels = {
+        sources_selected: "Kaynak seçildi",
+        no_results: "Sonuç bulunamadı",
+        results_not_selected: "Sonuç bulundu, kaynak listesine alınmadı",
+        search_failed: "Arama başarısız",
+      };
+      for (const [index, coverage] of data.search_coverage.entries()) {
+        const item = document.createElement("li");
+        const status = coverageLabels[coverage.status] || "Durum bilinmiyor";
+        item.textContent = (index + 1) + ". " + coverage.query + " — " + status +
+          " (" + Number(coverage.results_found || 0) + " sonuç, " +
+          Number(coverage.selected_sources || 0) + " seçilen kaynak)";
+        coverageList.appendChild(item);
+      }
+      wrapper.appendChild(coverageList);
+    }
 
     const list = document.createElement("ul");
     list.className = "source-list";
@@ -402,6 +490,20 @@ async function researchWeb() {
       link.rel = "noopener noreferrer";
       link.textContent = "[" + (index + 1) + "] " + (source.title || source.url);
       item.appendChild(link);
+
+      const originIndexes = Array.isArray(source.query_indexes)
+        ? source.query_indexes.filter((value) => Number.isInteger(value) && value >= 0 && value < (data.search_coverage || []).length)
+        : [];
+      if (originIndexes.length && Array.isArray(data.search_coverage)) {
+        const origin = document.createElement("p");
+        origin.className = "source-date";
+        origin.textContent = "Bulunduğu arama konuları: " + originIndexes
+          .map((value) => data.search_coverage[value]?.query || "")
+          .filter(Boolean)
+          .join(" · ");
+        item.appendChild(origin);
+      }
+
       if (isPdfSource(source)) {
         const readButton = document.createElement("button");
         readButton.type = "button";
@@ -419,9 +521,11 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
-      sourceDate.textContent = (source.source_type === "official" ? "Resmî birincil kaynak · " : "İkincil kaynak · ") + (source.published_date
+      sourceDate.textContent = (source.source_type === "government_domain"
+        ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
+        : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.");
+        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + (source.extraction_status || "bilinmiyor") + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
@@ -561,13 +665,13 @@ async function readPdfSource(source, query, button) {
         .replace(/\s+/g, " ")
         .trim();
       if (pageText) {
-        const remaining = 36_000 - totalChars;
+        const remaining = 24_000 - totalChars;
         if (remaining <= 0) break;
         const clipped = pageText.slice(0, Math.min(4000, remaining));
         pages.push({ pageNumber, text: clipped });
         totalChars += clipped.length;
       }
-      if (totalChars >= 36_000) break;
+      if (totalChars >= 24_000) break;
       button.textContent = "PDF okunuyor… " + pageNumber + "/" + maxPages;
     }
 
@@ -598,10 +702,30 @@ async function readPdfSource(source, query, button) {
     chatHistory = chatHistory.slice(-100);
     saveChatHistory();
 
+    researchDocumentEvidence = researchDocumentEvidence.filter((document) => document.url !== source.url);
+    researchDocumentEvidence.push({
+      title: source.title || "Resmî PDF belgesi",
+      url: source.url,
+      total_pages: pdf.numPages,
+      pages,
+    });
+    researchDocumentEvidence = researchDocumentEvidence.slice(-4);
+
     const note = result.document?.partial
-      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Yanıt yalnızca okunan sayfalara dayanır."
-      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. " + (result.message || "");
+      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir."
+      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir. " + (result.message || "");
     addMessageToChat("assistant", note);
+
+    const includeButton = document.createElement("button");
+    includeButton.type = "button";
+    includeButton.className = "pdf-read-button";
+    includeButton.textContent = "Bu PDF'yi ana araştırma raporuna dahil et";
+    includeButton.addEventListener("click", () => {
+      userInput.value = query;
+      researchWeb();
+    });
+    chatMessages.appendChild(includeButton);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   } catch (error) {
     console.error("RIHO AI PDF reading error:", error);
     addMessageToChat("assistant", error instanceof Error ? error.message : "PDF okunurken bir hata oluştu.");
