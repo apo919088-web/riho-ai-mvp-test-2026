@@ -325,25 +325,34 @@ function getResearchDocumentPayload() {
   const payload = [];
   for (const document of researchDocumentEvidence.slice(-4)) {
     const pages = [];
+    const unreadPages = new Set(Array.isArray(document.unread_pages) ? document.unread_pages : []);
+    let truncated = document.partial === true;
     for (const page of document.pages || []) {
       let text = "";
       for (const character of page.text || "") {
         const bytes = new TextEncoder().encode(character).byteLength;
-        if (remainingChars <= 0 || remainingBytes < bytes) break;
+        if (remainingChars <= 0 || remainingBytes < bytes) {
+          truncated = true;
+          unreadPages.add(page.pageNumber);
+          break;
+        }
         text += character;
         remainingChars--;
         remainingBytes -= bytes;
       }
       if (text.trim()) pages.push({ pageNumber: page.pageNumber, text });
-      if (remainingChars <= 0 || remainingBytes <= 0) break;
+      if (remainingChars <= 0 || remainingBytes <= 0) {
+        truncated = true;
+        break;
+      }
     }
     if (pages.length) payload.push({
       title: document.title,
       url: document.url,
       total_pages: document.total_pages,
       pages,
-      partial: document.partial === true,
-      unread_pages: Array.isArray(document.unread_pages) ? document.unread_pages : [],
+      partial: truncated || pages.length < document.total_pages,
+      unread_pages: [...unreadPages].sort((a, b) => a - b),
     });
     if (remainingChars <= 0 || remainingBytes <= 0) break;
   }
@@ -519,7 +528,15 @@ async function researchWeb() {
         readButton.textContent = "PDF'yi oku ve sayfa numaralarıyla yanıtla";
         readButton.addEventListener("click", () => readPdfSource(source, query, readButton));
         item.appendChild(readButton);
-        if (requestsPdfReading && !documentPayload.length &&
+        const pdfIdentity = (String(source.title || "") + " " + String(source.url || ""))
+          .toLocaleLowerCase("tr-TR")
+          .normalize("NFD")
+          .replace(/\p{Diacritic}/gu, "")
+          .replace(/ı/g, "i");
+        const wantsYekaSpecification = /yeka/u.test(normalizedQuery) && /şartname|sartname/u.test(normalizedQuery);
+        const matchesRequestedDocument = !wantsYekaSpecification ||
+          (/yeka/u.test(pdfIdentity) && /sartname|şartname/u.test(pdfIdentity));
+        if (requestsPdfReading && matchesRequestedDocument && !documentPayload.length &&
             !researchDocumentEvidence.some((document) => document.url === source.url) &&
             !autoReadCandidate) {
           autoReadCandidate = { source, button: readButton };
