@@ -17,7 +17,8 @@ describe("RuVector WASM on Cloudflare Workers runtime", () => {
     const results = db.search(new Float32Array([1, 0, 0]), 1);
     expect(results).toHaveLength(1);
     expect(results[0].id).toBe(id);
-    expect(results[0].score).toBeGreaterThan(0.99);
+    // Raw VectorDB scores are distances (lower is better), not similarities.
+    expect(results[0].score).toBeCloseTo(0, 5);
 
     expect(db.delete(id)).toBe(true);
     expect(db.len()).toBe(0);
