@@ -24,14 +24,14 @@
     "agents": "0.38.1"
   },
   "devDependencies": {
-    "@cloudflare/vitest-plugin": "1.9.1",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "^5.20261102.1",
     "@types/node": "24.10.1",
-    "@vitest/runner": "4.1.10",
-    "@vitest/snapshot": "4.1.10",
+    "@vitest/runner": "4.1.12",
+    "@vitest/snapshot": "4.1.12",
     "typescript": "5.9.3",
-    "vitest": "4.1.10",
-    "wrangler": "4.145.0"
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0"
   },
   "scripts": {
     "cf-typegen": "wrangler types",
