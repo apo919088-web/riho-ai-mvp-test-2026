@@ -1,6 +1,4 @@
 export { RihoAgentState } from "./agent-state";
-// Bundle the lazy RuVector WASM adapter without exposing a public route.
-import "./ruvector-wasm";
 /**
  * RIHO AI — Cloudflare Worker entry point.
  * Server-controlled instructions and bounded request handling.
