@@ -1,0 +1,7 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "riho-ai-ruvector-wasm-compat-test",
+  "main": "src/ruvector-test-worker.ts",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["nodejs_compat"]
+}

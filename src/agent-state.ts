@@ -1,6 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
 import type { Env } from "./types";
+import type { VectorDB } from "@ruvector/wasm";
+import {
+  embedRihoText,
+  RIHO_EMBEDDING_DIMENSIONS,
+  RIHO_EMBEDDING_MODEL,
+} from "./riho-embeddings";
 
 export type AgentTaskKind = "research_quality";
 export type AgentTaskStatus = "queued" | "running" | "completed" | "failed";
@@ -21,6 +27,41 @@ const MAX_RETAINED_TASKS = 500;
 const TASK_ID_PATTERN = /^[a-zA-Z0-9_-]{16,80}$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 const EXPIRY_JOB_ID = "riho-agent-state-expiry";
+const VECTOR_MODEL_ID = RIHO_EMBEDDING_MODEL;
+const VECTOR_DIMENSIONS = RIHO_EMBEDDING_DIMENSIONS;
+const MAX_VECTOR_ROWS = 500;
+const VECTOR_ID_PATTERN = /^[a-zA-Z0-9_-]{16,100}$/;
+const VECTOR_NAMESPACE_PATTERN = /^[a-zA-Z0-9:_-]{1,80}$/;
+const VECTOR_SOURCE_ID_PATTERN = /^[a-zA-Z0-9:_-]{1,120}$/;
+const VECTOR_LANGUAGE_PATTERN = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/;
+const VECTOR_SOURCE_TYPES = new Set(["research_source", "project_note", "agent_memory"]);
+
+export interface RihoVectorMetadata {
+  namespace: string;
+  source_type: "research_source" | "project_note" | "agent_memory";
+  source_id: string;
+  language?: string;
+}
+
+interface StoredVectorRow {
+  id: string;
+  embedding: ArrayBuffer | ArrayBufferView;
+  metadata_json: string;
+}
+
+function vectorToBytes(vector: Float32Array): Uint8Array {
+  return new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength).slice();
+}
+
+function vectorFromBytes(value: ArrayBuffer | ArrayBufferView): Float32Array {
+  const bytes = value instanceof ArrayBuffer
+    ? new Uint8Array(value.slice(0))
+    : new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+  if (bytes.byteLength !== VECTOR_DIMENSIONS * Float32Array.BYTES_PER_ELEMENT) {
+    throw new Error("INVALID_STORED_VECTOR_BYTES");
+  }
+  return new Float32Array(bytes.buffer, bytes.byteOffset, VECTOR_DIMENSIONS);
+}
 
 /**
  * Private SQLite-backed task metadata substrate with the Cloudflare Agents
@@ -33,6 +74,7 @@ const EXPIRY_JOB_ID = "riho-agent-state-expiry";
  */
 export class RihoAgentState extends DurableObject<Env> {
   readonly lifecycle = Lifecycle.install(this);
+  private vectorIndexPromise?: Promise<VectorDB>;
 
   /** Lifecycle startup replaces constructor-side async initialization. */
   async onStart(): Promise<void> {
@@ -49,6 +91,24 @@ export class RihoAgentState extends DurableObject<Env> {
     `);
     this.ctx.storage.sql.exec(
       "CREATE INDEX IF NOT EXISTS idx_agent_tasks_expiry ON agent_tasks(expires_at)",
+    );
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS agent_vectors (
+        id TEXT PRIMARY KEY,
+        namespace TEXT NOT NULL,
+        source_type TEXT NOT NULL CHECK (source_type IN ('research_source', 'project_note', 'agent_memory')),
+        source_id TEXT NOT NULL,
+        language TEXT,
+        embedding BLOB NOT NULL,
+        metadata_json TEXT NOT NULL,
+        model_id TEXT NOT NULL,
+        dimensions INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    `);
+    this.ctx.storage.sql.exec(
+      "CREATE INDEX IF NOT EXISTS idx_agent_vectors_namespace ON agent_vectors(namespace)",
     );
     await this.scheduleNextExpiry();
   }
@@ -146,6 +206,206 @@ export class RihoAgentState extends DurableObject<Env> {
       next, now, id, current.status, now,
     );
     return result.rowsWritten === 1;
+  }
+
+  /**
+   * Persist a vector and its non-content metadata in this Durable Object's
+   * SQLite store. The index itself is in-memory and rebuilt from SQLite after
+   * an isolate restart. Raw text, prompts, and chat content are never stored.
+   */
+  async upsertVector(
+    id: string,
+    input: number[] | Float32Array,
+    metadata: RihoVectorMetadata,
+  ): Promise<{ stored: boolean; error?: string }> {
+    await this.lifecycle.start();
+    if (!VECTOR_ID_PATTERN.test(id)) return { stored: false, error: "INVALID_VECTOR_ID" };
+    if (!(Array.isArray(input) || input instanceof Float32Array) || input.length !== VECTOR_DIMENSIONS) {
+      return { stored: false, error: "INVALID_VECTOR_DIMENSIONS" };
+    }
+
+    const vector = Float32Array.from(input);
+    if (vector.some((value) => !Number.isFinite(value))) {
+      return { stored: false, error: "INVALID_VECTOR_VALUES" };
+    }
+    if (
+      !metadata ||
+      typeof metadata !== "object" ||
+      typeof metadata.namespace !== "string" ||
+      !VECTOR_NAMESPACE_PATTERN.test(metadata.namespace) ||
+      !VECTOR_SOURCE_TYPES.has(metadata.source_type) ||
+      typeof metadata.source_id !== "string" ||
+      !VECTOR_SOURCE_ID_PATTERN.test(metadata.source_id) ||
+      (metadata.language !== undefined &&
+        (typeof metadata.language !== "string" || !VECTOR_LANGUAGE_PATTERN.test(metadata.language)))
+    ) {
+      return { stored: false, error: "INVALID_VECTOR_METADATA" };
+    }
+
+    const normalizedMetadata: RihoVectorMetadata = {
+      namespace: metadata.namespace,
+      source_type: metadata.source_type,
+      source_id: metadata.source_id,
+      ...(metadata.language ? { language: metadata.language } : {}),
+    };
+    const metadataJson = JSON.stringify(normalizedMetadata);
+    if (metadataJson.length > 512) return { stored: false, error: "VECTOR_METADATA_TOO_LARGE" };
+
+    const exists = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM agent_vectors WHERE id = ?", id)
+      .toArray().length > 0;
+    const count = this.ctx.storage.sql
+      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM agent_vectors")
+      .toArray()[0]?.count ?? 0;
+    if (!exists && count >= MAX_VECTOR_ROWS) {
+      return { stored: false, error: "VECTOR_STORAGE_CAP_REACHED" };
+    }
+
+    const index = await this.getVectorIndex();
+    const now = Date.now();
+    try {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO agent_vectors
+          (id, namespace, source_type, source_id, language, embedding, metadata_json, model_id, dimensions, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+          namespace = excluded.namespace,
+          source_type = excluded.source_type,
+          source_id = excluded.source_id,
+          language = excluded.language,
+          embedding = excluded.embedding,
+          metadata_json = excluded.metadata_json,
+          model_id = excluded.model_id,
+          dimensions = excluded.dimensions,
+          updated_at = excluded.updated_at`,
+        id,
+        normalizedMetadata.namespace,
+        normalizedMetadata.source_type,
+        normalizedMetadata.source_id,
+        normalizedMetadata.language ?? null,
+        vectorToBytes(vector),
+        metadataJson,
+        VECTOR_MODEL_ID,
+        VECTOR_DIMENSIONS,
+        now,
+        now,
+      );
+      index.delete(id);
+      index.insert(vector, id, normalizedMetadata);
+      return { stored: true };
+    } catch (error) {
+      this.vectorIndexPromise = undefined;
+      throw error;
+    }
+  }
+
+  /** Embed transient text with Workers AI, then persist only its vector. */
+  async upsertTextVector(
+    id: string,
+    text: string,
+    metadata: RihoVectorMetadata,
+  ): Promise<{ stored: boolean; error?: string }> {
+    await this.lifecycle.start();
+    const vector = await embedRihoText(this.env.AI, text);
+    return this.upsertVector(id, vector, metadata);
+  }
+
+  /** Embed a query transiently and search its namespace without storing the query. */
+  async searchTextVectors(
+    text: string,
+    namespace: string,
+    limit = 10,
+  ): Promise<Array<{ id: string; distance: number; metadata: RihoVectorMetadata }>> {
+    await this.lifecycle.start();
+    const vector = await embedRihoText(this.env.AI, text);
+    return this.searchVectors(vector, namespace, limit);
+  }
+
+  /** Search only within the requested namespace; lower distance is better. */
+  async searchVectors(
+    query: number[] | Float32Array,
+    namespace: string,
+    limit = 10,
+  ): Promise<Array<{ id: string; distance: number; metadata: RihoVectorMetadata }>> {
+    await this.lifecycle.start();
+    if (
+      !(Array.isArray(query) || query instanceof Float32Array) ||
+      query.length !== VECTOR_DIMENSIONS ||
+      !query.every((value) => Number.isFinite(value)) ||
+      !VECTOR_NAMESPACE_PATTERN.test(namespace) ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > 20
+    ) {
+      return [];
+    }
+
+    const index = await this.getVectorIndex();
+    const hits = index.search(Float32Array.from(query), MAX_VECTOR_ROWS);
+    const rows = this.ctx.storage.sql
+      .exec<{ id: string; namespace: string; metadata_json: string }>(
+        "SELECT id, namespace, metadata_json FROM agent_vectors WHERE model_id = ? AND dimensions = ?",
+        VECTOR_MODEL_ID,
+        VECTOR_DIMENSIONS,
+      )
+      .toArray();
+    const metadataById = new Map(rows.map((row) => [row.id, row]));
+
+    return hits
+      .map((hit) => {
+        const row = metadataById.get(hit.id);
+        if (!row || row.namespace !== namespace) return null;
+        return {
+          id: hit.id,
+          distance: hit.score,
+          metadata: JSON.parse(row.metadata_json) as RihoVectorMetadata,
+        };
+      })
+      .filter((hit): hit is { id: string; distance: number; metadata: RihoVectorMetadata } => hit !== null)
+      .slice(0, limit);
+  }
+
+  async deleteVector(id: string, namespace: string): Promise<boolean> {
+    await this.lifecycle.start();
+    if (!VECTOR_ID_PATTERN.test(id) || !VECTOR_NAMESPACE_PATTERN.test(namespace)) return false;
+    const index = await this.getVectorIndex();
+    const result = this.ctx.storage.sql.exec(
+      "DELETE FROM agent_vectors WHERE id = ? AND namespace = ?",
+      id,
+      namespace,
+    );
+    if (result.rowsWritten !== 1) return false;
+    index.delete(id);
+    return true;
+  }
+
+  private async getVectorIndex(): Promise<VectorDB> {
+    if (!this.vectorIndexPromise) {
+      this.vectorIndexPromise = (async () => {
+        const { createRihoVectorIndex } = await import("./ruvector-wasm");
+        const index = await createRihoVectorIndex(VECTOR_DIMENSIONS);
+        const rows = this.ctx.storage.sql
+          .exec<Record<string, SqlStorageValue>>(
+            "SELECT id, embedding, metadata_json FROM agent_vectors WHERE model_id = ? AND dimensions = ? ORDER BY created_at ASC",
+            VECTOR_MODEL_ID,
+            VECTOR_DIMENSIONS,
+          )
+          .toArray() as unknown as StoredVectorRow[];
+        for (const row of rows) {
+          const vector = vectorFromBytes(row.embedding);
+          const metadata = JSON.parse(row.metadata_json) as RihoVectorMetadata;
+          index.insert(vector, row.id, metadata);
+        }
+        return index;
+      })();
+    }
+
+    try {
+      return await this.vectorIndexPromise;
+    } catch (error) {
+      this.vectorIndexPromise = undefined;
+      throw error;
+    }
   }
 
   private async getTaskAfterStart(id: string): Promise<AgentTaskRecord | null> {
