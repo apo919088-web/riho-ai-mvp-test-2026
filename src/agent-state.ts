@@ -224,10 +224,13 @@ export class RihoAgentState extends DurableObject<Env> {
     if (
       !metadata ||
       typeof metadata !== "object" ||
+      typeof metadata.namespace !== "string" ||
       !VECTOR_NAMESPACE_PATTERN.test(metadata.namespace) ||
       !VECTOR_SOURCE_TYPES.has(metadata.source_type) ||
+      typeof metadata.source_id !== "string" ||
       !VECTOR_SOURCE_ID_PATTERN.test(metadata.source_id) ||
-      (metadata.language !== undefined && !VECTOR_LANGUAGE_PATTERN.test(metadata.language))
+      (metadata.language !== undefined &&
+        (typeof metadata.language !== "string" || !VECTOR_LANGUAGE_PATTERN.test(metadata.language)))
     ) {
       return { stored: false, error: "INVALID_VECTOR_METADATA" };
     }
