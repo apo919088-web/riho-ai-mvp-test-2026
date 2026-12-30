@@ -26,7 +26,7 @@ afterEach(() => {
 
 describe("official PDF proxy HTTP behavior", () => {
   it("forwards a byte-range request and preserves a valid 206 response", async () => {
-    const upstreamFetch = vi.fn(async () => new Response(pdfBytes.slice(0, 8), {
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(pdfBytes.slice(0, 8), {
       status: 206,
       headers: {
         "content-type": "application/pdf",
@@ -45,7 +45,7 @@ describe("official PDF proxy HTTP behavior", () => {
   });
 
   it("downloads a complete PDF when the client does not send Range", async () => {
-    const upstreamFetch = vi.fn(async () => new Response(pdfBytes, {
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(pdfBytes, {
       status: 200,
       headers: { "content-type": "application/pdf", "content-length": String(pdfBytes.length) },
     }));
@@ -60,7 +60,7 @@ describe("official PDF proxy HTTP behavior", () => {
   });
 
   it("rejects an unsolicited partial response for a full-file request", async () => {
-    const upstreamFetch = vi.fn(async () => new Response(pdfBytes, {
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(pdfBytes, {
       status: 206,
       headers: { "content-type": "application/pdf", "content-range": "bytes 0-7/100" },
     }));
@@ -76,7 +76,7 @@ describe("official PDF proxy HTTP behavior", () => {
   });
 
   it("reports an upstream 502 without disguising it as a successful PDF", async () => {
-    const upstreamFetch = vi.fn(async () => new Response("Bad Gateway", { status: 502 }));
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("Bad Gateway", { status: 502 }));
     vi.stubGlobal("fetch", upstreamFetch);
 
     const response = await requestPdf();
