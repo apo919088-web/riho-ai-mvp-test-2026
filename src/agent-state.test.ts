@@ -43,7 +43,9 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
     expect(result.task).toMatchObject({
       id, kind: "research_quality", input_hash: hash, status: "queued",
     });
-    expect(result.task?.expires_at).toBe(Date.now() + 24 * 60 * 60 * 1000);
+    const ttl = 24 * 60 * 60 * 1000;
+    expect(result.task?.expires_at).toBeGreaterThanOrEqual(Date.now() + ttl - 5);
+    expect(result.task?.expires_at).toBeLessThanOrEqual(Date.now() + ttl + 5);
     expect(Object.keys(result.task ?? {}).sort()).toEqual([
       "created_at", "expires_at", "id", "input_hash", "kind", "status", "updated_at",
     ]);
