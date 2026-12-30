@@ -40,7 +40,7 @@
     "dev": "wrangler dev",
     "e2e:dev": "wrangler dev --config wrangler.e2e.jsonc",
     "start": "wrangler dev",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.config.mts",
     "test:agent-state": "vitest run --config vitest.agent.config.mts"
   }
 }
