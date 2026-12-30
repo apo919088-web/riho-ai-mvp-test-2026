@@ -44,5 +44,8 @@
     "test": "vitest run --config vitest.config.mts",
     "test:agent-state": "vitest run --config vitest.agent.config.mts",
     "test:ruvector-bundle": "wrangler deploy --dry-run --config wrangler.ruvector-test.jsonc"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }

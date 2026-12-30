@@ -1,0 +1,48 @@
+# RIHO AI — Integration Architecture
+
+## Direction
+
+RIHO uses proven external capabilities first, grows its own product and infrastructure around them, and considers training an independent RIHO model only after technical and economic capacity is sufficient. The integration layer is the boundary between RIHO orchestration and provider-specific implementations.
+
+## Contract
+
+- Provider adapters implement stable RIHO request/result contracts.
+- Credentials remain server-side and are never sent to browser code.
+- Adapters validate model identifiers, message roles, request sizes and output limits.
+- Provider-specific errors are normalized; upstream response bodies and secrets are not exposed.
+- Orchestration owns provider selection, permissions, task lifecycle, cost budgets, rate limits, audit and fallback policy.
+- Integrations run where they are supported: Workers binding, Durable Object, server API, separate service or external runtime. They are not forced into one runtime.
+
+## Current inventory
+
+| Technology | State | Role | Remaining gate |
+|---|---|---|---|
+| Cloudflare Workers AI | Active | Current chat and multilingual embeddings | Continue model quality and cost evaluation |
+| Cloudflare Agents SDK | Foundation | Private task lifecycle | Authenticated task ownership and execution policy |
+| RuVector WASM | Foundation | Vector search and persistence | Tenant isolation, consent, retention and authorized access |
+| OpenAI API | Adapter-ready | Optional external chat provider | Server secret, model policy, spend caps, user consent and authenticated routing |
+| Ruflo | Planned | Agent orchestration candidate | Verify upstream API, license, runtime, security and deployment |
+| RuView | Hardware-dependent | Sensing/vision candidate | Verify supported hardware, sensor data policy and separate service architecture |
+| Flash-MoE | Planned | Efficient model inference candidate | Verify model/license, hardware memory, accelerator and hosting economics |
+
+A lifecycle label is an engineering status, not a claim that the external service is connected or available in production.
+
+## OpenAI adapter safety
+
+The initial adapter is a server-only module with a fixed official API endpoint and injectable fetch for tests. It is not mounted on a public Worker route. Do not expose it to anonymous callers until RIHO has authentication, per-user authorization, spend limits, abuse controls, provider consent and monitoring. The API key must be configured as a Cloudflare secret; never add it to source control, browser code, logs or chat.
+
+## Release and data boundaries
+
+- This branch is staging-only and stacked on the current RuVector draft branch.
+- No production Worker, production secret or production data is changed.
+- The RuVector Durable Object remains private; embeddings are sensitive derived data even when raw text is not stored.
+- No merge or deployment to production is authorized by this package.
+- Before production use, add tenant-aware access, consent, retention/deletion controls, observability, incident handling and documented provider data handling.
+
+## Next integration steps
+
+1. Validate the OpenAI adapter contract with mocked tests and type checks.
+2. Add authenticated provider routing and user-level budgets only after RIHO authentication exists.
+3. Review Ruflo and Flash-MoE against actual runtime/hardware constraints.
+4. Keep RuView isolated until hardware and data protection feasibility is proven.
+5. Add end-to-end staging tests for the integrated agent, embedding and vector-memory flow.
