@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
 import type { Env } from "./types";
 
 export type AgentTaskKind = "research_quality";
@@ -19,38 +20,42 @@ const MAX_ACTIVE_TASKS = 100;
 const MAX_RETAINED_TASKS = 500;
 const TASK_ID_PATTERN = /^[a-zA-Z0-9_-]{16,80}$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+const EXPIRY_JOB_ID = "riho-agent-state-expiry";
 
 /**
- * Private task-state substrate for RIHO AI.
- * Stores task metadata and a SHA-256 input fingerprint only. It never stores
- * prompts, chat messages, credentials, research documents, or personal data.
- * No public route is wired to this class before authentication and
- * authorization are implemented.
+ * Private SQLite-backed task metadata substrate with the Cloudflare Agents
+ * Lifecycle installed. Lifecycle owns the Durable Object alarm; expiry work
+ * is therefore queued as a Lifecycle job instead of calling setAlarm().
+ *
+ * Only task metadata and a SHA-256 input fingerprint are persisted. Prompts,
+ * chat messages, credentials, research documents, and personal data are not.
+ * No public route exposes this object before authentication and authorization.
  */
 export class RihoAgentState extends DurableObject<Env> {
-  constructor(ctx: DurableObjectState, env: Env) {
-    super(ctx, env);
-    ctx.blockConcurrencyWhile(async () => {
-      ctx.storage.sql.exec(`
-        CREATE TABLE IF NOT EXISTS agent_tasks (
-          id TEXT PRIMARY KEY,
-          kind TEXT NOT NULL CHECK (kind = 'research_quality'),
-          input_hash TEXT NOT NULL,
-          status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed')),
-          created_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL,
-          expires_at INTEGER NOT NULL
-        )
-      `);
-      ctx.storage.sql.exec(
-        "CREATE INDEX IF NOT EXISTS idx_agent_tasks_expiry ON agent_tasks(expires_at)",
-      );
-      await this.scheduleNextExpiry();
-    });
+  readonly lifecycle = Lifecycle.install(this);
+
+  /** Lifecycle startup replaces constructor-side async initialization. */
+  async onStart(): Promise<void> {
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS agent_tasks (
+        id TEXT PRIMARY KEY,
+        kind TEXT NOT NULL CHECK (kind = 'research_quality'),
+        input_hash TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('queued', 'running', 'completed', 'failed')),
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )
+    `);
+    this.ctx.storage.sql.exec(
+      "CREATE INDEX IF NOT EXISTS idx_agent_tasks_expiry ON agent_tasks(expires_at)",
+    );
+    await this.scheduleNextExpiry();
   }
 
-  /** Durable Object alarm: remove expired rows and schedule the next expiry. */
-  async alarm(): Promise<void> {
+  /** Lifecycle-owned durable job; do not define alarm() on this class. */
+  async onJob({ job }: LifecycleJobContext): Promise<LifecycleJobOutcome> {
+    if (job.fn !== "expireAgentTasks") return;
     this.ctx.storage.sql.exec(
       "DELETE FROM agent_tasks WHERE expires_at <= ?",
       Date.now(),
@@ -63,6 +68,7 @@ export class RihoAgentState extends DurableObject<Env> {
     kind: AgentTaskKind,
     inputHash: string,
   ): Promise<{ created: boolean; task?: AgentTaskRecord; error?: string }> {
+    await this.lifecycle.start();
     if (!TASK_ID_PATTERN.test(id)) {
       return { created: false, error: "INVALID_TASK_ID" };
     }
@@ -72,7 +78,6 @@ export class RihoAgentState extends DurableObject<Env> {
 
     const now = Date.now();
     const expiresAt = now + TASK_TTL_MS;
-    // Opportunistic cleanup is a backup; the alarm performs scheduled cleanup.
     this.ctx.storage.sql.exec(
       "DELETE FROM agent_tasks WHERE expires_at <= ?",
       now,
@@ -108,32 +113,27 @@ export class RihoAgentState extends DurableObject<Env> {
       throw error;
     }
 
-    await this.ensureExpiryAlarm(expiresAt);
-    const task = await this.getTask(id);
+    await this.scheduleNextExpiry();
+    const task = await this.getTaskAfterStart(id);
     return { created: true, task: task ?? undefined };
   }
 
   async getTask(id: string): Promise<AgentTaskRecord | null> {
-    if (!TASK_ID_PATTERN.test(id)) return null;
-    const row = this.ctx.storage.sql
-      .exec(
-        "SELECT id, kind, input_hash, status, created_at, updated_at, expires_at FROM agent_tasks WHERE id = ? AND expires_at > ?",
-        id, Date.now(),
-      )
-      .toArray()[0] as unknown as AgentTaskRecord | undefined;
-    return row ?? null;
+    await this.lifecycle.start();
+    return this.getTaskAfterStart(id);
   }
 
   async updateTaskStatus(
     id: string,
     next: AgentTaskStatus,
   ): Promise<boolean> {
+    await this.lifecycle.start();
     if (!TASK_ID_PATTERN.test(id)) return false;
     if (next !== "running" && next !== "completed" && next !== "failed") {
       return false;
     }
 
-    const current = await this.getTask(id);
+    const current = await this.getTaskAfterStart(id);
     if (!current) return false;
     const allowed =
       (current.status === "queued" && next === "running") ||
@@ -148,13 +148,18 @@ export class RihoAgentState extends DurableObject<Env> {
     return result.rowsWritten === 1;
   }
 
-  private async ensureExpiryAlarm(expiresAt: number): Promise<void> {
-    const currentAlarm = await this.ctx.storage.getAlarm();
-    if (currentAlarm === null || currentAlarm > expiresAt) {
-      await this.ctx.storage.setAlarm(expiresAt);
-    }
+  private async getTaskAfterStart(id: string): Promise<AgentTaskRecord | null> {
+    if (!TASK_ID_PATTERN.test(id)) return null;
+    const row = this.ctx.storage.sql
+      .exec(
+        "SELECT id, kind, input_hash, status, created_at, updated_at, expires_at FROM agent_tasks WHERE id = ? AND expires_at > ?",
+        id, Date.now(),
+      )
+      .toArray()[0] as unknown as AgentTaskRecord | undefined;
+    return row ?? null;
   }
 
+  /** Keep expiry cleanup in the SDK's shared, durable alarm queue. */
   private async scheduleNextExpiry(): Promise<void> {
     const now = Date.now();
     const next = this.ctx.storage.sql
@@ -165,9 +170,14 @@ export class RihoAgentState extends DurableObject<Env> {
       .toArray()[0]?.expires_at;
 
     if (typeof next === "number") {
-      await this.ctx.storage.setAlarm(next);
+      await this.lifecycle.jobs.push({
+        id: EXPIRY_JOB_ID,
+        fn: "expireAgentTasks",
+        time: next,
+        retry: { maxAttempts: 5 },
+      });
     } else {
-      await this.ctx.storage.deleteAlarm();
+      await this.lifecycle.jobs.cancel(EXPIRY_JOB_ID);
     }
   }
 }

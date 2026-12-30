@@ -1,6 +1,6 @@
 {
   "name": "riho-ai-mvp-test-2026",
-  "description": "A simple chat application powered by Cloudflare Workers AI",
+  "description": "RIHO AI — Cloudflare Workers AI assistant",
   "cloudflare": {
     "label": "LLM Chat App",
     "products": [
@@ -16,17 +16,23 @@
     "preview_image_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/65dd8441-89d3-491d-c5a1-0a000d070700/preview",
     "publish": true
   },
+  "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "agents": "0.38.1"
+  },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.21.3",
+    "@cloudflare/vitest-plugin": "1.13.2",
     "@cloudflare/workers-types": "^5.20261102.1",
     "@types/node": "24.10.1",
-    "@vitest/runner": "4.1.10",
-    "@vitest/snapshot": "4.1.10",
+    "@vitest/runner": "4.1.12",
+    "@vitest/snapshot": "4.1.12",
     "typescript": "5.9.3",
-    "vitest": "4.1.10",
-    "wrangler": "4.136.1"
+    "vitest": "4.1.12",
+    "wrangler": "4.177.0"
   },
-  "private": true,
   "scripts": {
     "cf-typegen": "wrangler types",
     "check": "npm test && npm run test:agent-state && tsc --noEmit && wrangler deploy --dry-run",
@@ -34,7 +40,7 @@
     "dev": "wrangler dev",
     "e2e:dev": "wrangler dev --config wrangler.e2e.jsonc",
     "start": "wrangler dev",
-    "test": "vitest run",
+    "test": "vitest run --config vitest.config.mts",
     "test:agent-state": "vitest run --config vitest.agent.config.mts"
   }
 }
