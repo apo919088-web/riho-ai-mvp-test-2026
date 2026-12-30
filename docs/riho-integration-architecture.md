@@ -27,6 +27,14 @@ RIHO uses proven external capabilities first, grows its own product and infrastr
 
 A lifecycle label is an engineering status, not a claim that the external service is connected or available in production.
 
+## Provider selection policy
+
+- Omitted provider preference always resolves to Cloudflare Workers AI, preserving current behavior.
+- OpenAI selection fails closed unless trusted server context confirms authentication, explicit provider consent, an available budget, and an allow-list entry.
+- The access context must never be accepted from request JSON, query parameters, browser storage or other client-controlled input.
+- The policy helper is not authentication, authorization storage, or a financial reservation system. It must only receive verified context from those future server-side systems.
+- No provider-selection route is mounted yet; the existing anonymous chat endpoint continues to use Workers AI only.
+
 ## OpenAI adapter safety
 
 The initial adapter is a server-only module with a fixed official API endpoint and injectable fetch for tests. It is not mounted on a public Worker route. Do not expose it to anonymous callers until RIHO has authentication, per-user authorization, spend limits, abuse controls, provider consent and monitoring. The API key must be configured as a Cloudflare secret; never add it to source control, browser code, logs or chat.
