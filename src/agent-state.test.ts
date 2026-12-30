@@ -1,6 +1,9 @@
-import { env } from "cloudflare:workers";
+import { env as cloudflareEnv } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import type { Env } from "./types";
+
+const env = cloudflareEnv as unknown as Env;
 
 const hash = "a".repeat(64);
 const taskId = () => "task_" + crypto.randomUUID().replace(/-/g, "");
