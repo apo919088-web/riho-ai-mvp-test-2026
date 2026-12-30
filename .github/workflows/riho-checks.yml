@@ -9,6 +9,7 @@ on:
       - feature/research-system-unified
       - feature/agent-state-hardening
       - feature/riho-external-ai-integration
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -28,6 +29,10 @@ jobs:
         run: npm install --package-lock-only --ignore-scripts
       - name: Install dependencies from the resolved lockfile
         run: npm ci
+      - name: Report dependency security advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node -e 'const a=require("/tmp/npm-audit.json"); Object.entries(a.vulnerabilities||{}).forEach(([n,v])=>console.log(n+" | "+v.severity+" | direct="+v.isDirect+" | fix="+JSON.stringify(v.fixAvailable)))'
       - name: Type check and Cloudflare dry run
         run: npm run check
       - name: Commit the regenerated lockfile on the integration branch
