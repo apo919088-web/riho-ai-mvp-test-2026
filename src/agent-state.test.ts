@@ -62,6 +62,24 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
       .toMatchObject({ created: false, error: "TASK_ALREADY_EXISTS" });
   });
 
+  it("does not misreport unrelated SQLite failures as duplicate task IDs", async () => {
+    const stub = newStub();
+    await stub.getTask("invalid");
+
+    await runInDurableObject(stub, (_instance, state) => {
+      state.storage.sql.exec(`
+        CREATE TRIGGER force_agent_task_insert_failure
+        BEFORE INSERT ON agent_tasks
+        BEGIN
+          SELECT RAISE(ABORT, 'forced test insert failure');
+        END;
+      `);
+    });
+
+    await expect(stub.createTask(taskId(), "research_quality", hash))
+      .rejects.toThrow(/forced test insert failure/);
+  });
+
   it("enforces the 100 active-task limit in SQLite", async () => {
     const stub = newStub();
     await seedTasks(stub, 100, "queued");
