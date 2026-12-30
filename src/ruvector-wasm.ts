@@ -15,7 +15,7 @@ export async function createRihoVectorIndex(dimensions: number): Promise<VectorD
     throw new Error("Invalid RuVector dimensions");
   }
 
-  wasmInitialization ??= init(wasmModule);
+  wasmInitialization ??= init({ module_or_path: wasmModule });
   await wasmInitialization;
 
   return new VectorDB(dimensions, "cosine", true);
