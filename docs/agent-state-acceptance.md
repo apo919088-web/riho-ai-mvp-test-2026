@@ -26,4 +26,4 @@ No Worker route exposes this Durable Object. Do not add a public route or accept
 
 ## Required validation
 
-The `agent-state.test.ts` suite covers input validation, metadata-only persistence shape, alarm scheduling, duplicate IDs, database error propagation, active/retained limits, state transitions, expiry cleanup, and rescheduling. CI must also pass TypeScript checks and Wrangler dry-run. A Cloudflare Preview deployment is a configuration/deployment check, not proof that production data or authentication is ready.
+The `src/agent-state.test.ts` suite runs against Cloudflare's local Workers runtime and the actual SQLite Durable Object binding. It covers input validation, metadata-only persistence shape, alarm scheduling, duplicate IDs, active/retained limits, state transitions, expiry cleanup, and rescheduling. The regular Node-based test suite remains separate. CI must pass both suites, TypeScript checks, and Wrangler dry-run. A Preview deployment is a configuration/deployment check, not proof that production data or authentication is ready.
