@@ -1,3 +1,4 @@
+export { RihoAgentState } from "./agent-state";
 /**
  * RIHO AI — Cloudflare Worker entry point.
  * Server-controlled instructions and bounded request handling.
