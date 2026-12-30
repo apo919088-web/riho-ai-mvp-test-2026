@@ -361,6 +361,7 @@ userInput.addEventListener("keydown", function (event) {
 });
 
 sendButton.addEventListener("click", sendMessage);
+researchButton.title = "Web’de araştır. Açık araştırma istekleri Gönder düğmesiyle de otomatik araştırılır.";
 researchButton.addEventListener("click", researchWeb);
 
 loadAssistantWorkspace();
@@ -741,9 +742,22 @@ async function readPdfSource(source, query, button) {
   }
 }
 
+function shouldAutoResearch(message) {
+  const normalized = String(message || "").toLocaleLowerCase("tr-TR")
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .replace(/ı/g, "i");
+  // Explicit research verbs/commands must use the web-research pipeline even
+  // when the user presses the ordinary Send button or Enter on mobile.
+  return /\b(?:arastir|arastirma yap|webde ara|web'de ara|internette ara|kaynaklari tara|kaynaklari incele|guncel kaynaklari bul|look up|research|search the web|browse the web|find current sources)\b/u.test(normalized);
+}
+
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message || isProcessing) return;
+  if (shouldAutoResearch(message)) {
+    return researchWeb();
+  }
 
   isProcessing = true;
   userInput.disabled = true;
