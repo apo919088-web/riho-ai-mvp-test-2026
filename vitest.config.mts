@@ -10,6 +10,11 @@ export default defineConfig({
       },
     ],
   },
+  // The Agents SDK imports platform modules. Inline it so the test-only
+  // cloudflare:workers alias is applied by Vite instead of native Node ESM.
+  ssr: {
+    noExternal: ["agents"],
+  },
   test: {
     environment: "node",
     include: ["src/**/*.test.ts"],
