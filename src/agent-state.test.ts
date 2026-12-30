@@ -66,7 +66,7 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
     const stub = newStub();
     await stub.getTask("invalid");
 
-    await runInDurableObject(stub, (_instance, state) => {
+    const message = await runInDurableObject(stub, async (instance, state) => {
       state.storage.sql.exec(`
         CREATE TRIGGER force_agent_task_insert_failure
         BEFORE INSERT ON agent_tasks
@@ -74,10 +74,16 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
           SELECT RAISE(ABORT, 'forced test insert failure');
         END;
       `);
+
+      try {
+        await instance.createTask(taskId(), "research_quality", hash);
+        return "NO_ERROR";
+      } catch (error) {
+        return error instanceof Error ? error.message : String(error);
+      }
     });
 
-    await expect(stub.createTask(taskId(), "research_quality", hash))
-      .rejects.toThrow(/forced test insert failure/);
+    expect(message).toContain("forced test insert failure");
   });
 
   it("enforces the 100 active-task limit in SQLite", async () => {
