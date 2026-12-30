@@ -108,14 +108,15 @@ describe("RIHO agent task state", () => {
   });
 
   it("stores only task metadata and schedules a 24-hour expiry alarm", async () => {
-    const { agent, alarm } = await makeAgent();
+    const fixture = await makeAgent();
+    const { agent } = fixture;
     const result = await agent.createTask(taskId(1), "research_quality", hash.toUpperCase());
     expect(result.created).toBe(true);
     expect(result.task).toMatchObject({
       id: taskId(1), kind: "research_quality", input_hash: hash, status: "queued",
     });
     expect(result.task?.expires_at).toBe(Date.now() + 24 * 60 * 60 * 1000);
-    expect(alarm).toBe(result.task?.expires_at);
+    expect(fixture.alarm).toBe(result.task?.expires_at);
     expect(Object.keys(result.task ?? {}).sort()).toEqual([
       "created_at", "expires_at", "id", "input_hash", "kind", "status", "updated_at",
     ]);
@@ -164,11 +165,12 @@ describe("RIHO agent task state", () => {
 
   it("physically removes expired rows and clears the alarm when empty", async () => {
     vi.useFakeTimers();
-    const { agent, sql, alarm: initialAlarm } = await makeAgent();
+    const fixture = await makeAgent();
+    const { agent, sql } = fixture;
     const id = taskId(6);
     await agent.createTask(id, "research_quality", hash);
     expect(sql.rows).toHaveLength(1);
-    expect(initialAlarm).toBeNull();
+    expect(fixture.alarm).toBe(Date.now() + 24 * 60 * 60 * 1000);
 
     vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
     await agent.alarm();
@@ -178,22 +180,23 @@ describe("RIHO agent task state", () => {
 
   it("reschedules the next remaining expiry after cleaning an earlier task", async () => {
     vi.useFakeTimers();
-    const { agent, alarm: initialAlarm } = await makeAgent();
+    const fixture = await makeAgent();
+    const { agent } = fixture;
     const first = taskId(7);
     const second = taskId(8);
     await agent.createTask(first, "research_quality", hash);
     const firstExpiry = Date.now() + 24 * 60 * 60 * 1000;
-    expect(initialAlarm).toBeNull();
+    expect(fixture.alarm).toBe(firstExpiry);
 
     vi.setSystemTime(Date.now() + 1000);
     await agent.createTask(second, "research_quality", hash);
     const secondExpiry = Date.now() + 24 * 60 * 60 * 1000;
+    expect(fixture.alarm).toBe(firstExpiry);
 
     vi.setSystemTime(firstExpiry);
     await agent.alarm();
     expect(await agent.getTask(first)).toBeNull();
     expect(await agent.getTask(second)).not.toBeNull();
-    expect(agent).toBeDefined();
-    expect(secondExpiry).toBeGreaterThan(Date.now());
+    expect(fixture.alarm).toBe(secondExpiry);
   });
 });
