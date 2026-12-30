@@ -458,7 +458,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
 
     const unreadPages = Array.isArray(body.unread_pages)
       ? [...new Set(body.unread_pages.filter((page): page is number =>
-          Number.isInteger(page) && page >= 1 && page <= (Number.isInteger(body.total_pages) ? Number(body.total_pages) : 500)
+          typeof page === "number" && Number.isInteger(page) && page >= 1 && page <= (Number.isInteger(body.total_pages) ? Number(body.total_pages) : 500)
         ))].sort((a, b) => a - b)
       : [];
     const extractedDocument = pages
@@ -1004,7 +1004,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         }
         const unreadPages = Array.isArray(document.unread_pages)
           ? [...new Set(document.unread_pages.filter((page): page is number =>
-              Number.isInteger(page) && page >= 1 && page <= (document.total_pages as number)
+              typeof page === "number" && Number.isInteger(page) && page >= 1 && page <= (document.total_pages as number)
             ))].sort((a, b) => a - b)
           : [];
         const partial = document.partial === true || unreadPages.length > 0 ||
