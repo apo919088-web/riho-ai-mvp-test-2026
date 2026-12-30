@@ -342,6 +342,8 @@ function getResearchDocumentPayload() {
       url: document.url,
       total_pages: document.total_pages,
       pages,
+      partial: document.partial === true,
+      unread_pages: Array.isArray(document.unread_pages) ? document.unread_pages : [],
     });
     if (remainingChars <= 0 || remainingBytes <= 0) break;
   }
@@ -397,6 +399,11 @@ async function researchWeb() {
     researchDocumentEvidence = [];
     researchDocumentQuery = query;
   }
+
+  let autoReadCandidate = null;
+  const normalizedQuery = query.toLocaleLowerCase("tr-TR");
+  const requestsPdfReading = /(pdf|şartname|ek-1|ek 1|belge)/u.test(normalizedQuery) &&
+    /(oku|incele|analiz|çıkar|sayfa)/u.test(normalizedQuery);
 
   isProcessing = true;
   userInput.disabled = true;
@@ -512,6 +519,11 @@ async function researchWeb() {
         readButton.textContent = "PDF'yi oku ve sayfa numaralarıyla yanıtla";
         readButton.addEventListener("click", () => readPdfSource(source, query, readButton));
         item.appendChild(readButton);
+        if (requestsPdfReading && !documentPayload.length &&
+            !researchDocumentEvidence.some((document) => document.url === source.url) &&
+            !autoReadCandidate) {
+          autoReadCandidate = { source, button: readButton };
+        }
       } else if (isOfficialPageSource(source)) {
         const discoverButton = document.createElement("button");
         discoverButton.type = "button";
@@ -556,8 +568,12 @@ async function researchWeb() {
     sendButton.disabled = false;
     userInput.focus();
   }
-}
 
+  if (autoReadCandidate) {
+    userInput.value = query;
+    await readPdfSource(autoReadCandidate.source, query, autoReadCandidate.button, { autoInclude: true });
+  }
+}
 
 
 function isOfficialPageSource(source) {
@@ -624,13 +640,63 @@ function isPdfSource(source) {
   }
 }
 
-async function readPdfSource(source, query, button) {
+function extractPdfPageLayout(items) {
+  const positioned = (Array.isArray(items) ? items : [])
+    .filter((item) => item && typeof item.str === "string" && item.str.trim())
+    .map((item) => {
+      const transform = Array.isArray(item.transform) ? item.transform : [];
+      return {
+        text: item.str,
+        x: Number(transform[4]) || 0,
+        y: Number(transform[5]) || 0,
+        width: Number(item.width) || 0,
+        fontSize: Math.abs(Number(transform[3]) || Number(transform[0]) || 10),
+      };
+    })
+    .sort((a, b) => b.y - a.y || a.x - b.x);
+
+  const rows = [];
+  for (const item of positioned) {
+    const tolerance = Math.max(1.8, Math.min(4, item.fontSize * 0.28));
+    let row = rows.find((candidate) => Math.abs(candidate.y - item.y) <= tolerance);
+    if (!row) {
+      row = { y: item.y, items: [] };
+      rows.push(row);
+    }
+    row.items.push(item);
+  }
+
+  return rows
+    .sort((a, b) => b.y - a.y)
+    .map((row) => {
+      const cells = row.items.sort((a, b) => a.x - b.x);
+      let line = "";
+      let previous = null;
+      for (const cell of cells) {
+        if (previous) {
+          const gap = cell.x - (previous.x + previous.width);
+          line += gap >= Math.max(9, cell.fontSize * 1.15) ? "\t" : " ";
+        }
+        line += cell.text.trim();
+        previous = cell;
+      }
+      return line.trim();
+    })
+    .filter(Boolean)
+    .join("\n")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
+}
+
+async function readPdfSource(source, query, button, options = {}) {
   if (isProcessing) return;
   if (!window.pdfjsLib) {
     addMessageToChat("assistant", "PDF okuyucu yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.");
     return;
   }
 
+  const autoInclude = options.autoInclude === true;
+  let includeInResearchAfterRead = false;
   isProcessing = true;
   button.disabled = true;
   const originalLabel = button.textContent;
@@ -644,10 +710,6 @@ async function readPdfSource(source, query, button) {
     window.pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    // Use the same-origin proxy. Prefer byte ranges, but some official
-    // government PDF servers ignore Range and answer with HTTP 200. The proxy
-    // correctly rejects that as a partial response, so retry once as a normal
-    // full-file download instead of leaving the user with a generic 502.
     const pdfUrl = "/api/pdf?url=" + encodeURIComponent(source.url);
     let pdf;
     try {
@@ -668,31 +730,38 @@ async function readPdfSource(source, query, button) {
         disableAutoFetch: false,
       }).promise;
     }
+
     const pages = [];
+    const unreadPages = [];
     let totalChars = 0;
     const maxPages = Math.min(pdf.numPages, 40);
 
     for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
-      const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
-      const pageText = content.items
-        .map((item) => item && typeof item.str === "string" ? item.str : "")
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (pageText) {
-        const remaining = 24_000 - totalChars;
-        if (remaining <= 0) break;
-        const clipped = pageText.slice(0, Math.min(4000, remaining));
-        pages.push({ pageNumber, text: clipped });
-        totalChars += clipped.length;
+      if (totalChars >= 24_000) {
+        for (let remaining = pageNumber; remaining <= maxPages; remaining++) unreadPages.push(remaining);
+        break;
       }
-      if (totalChars >= 24_000) break;
+      const page = await pdf.getPage(pageNumber);
+      const pageContent = await page.getTextContent();
+      const pageText = extractPdfPageLayout(pageContent.items);
+      if (!pageText) {
+        unreadPages.push(pageNumber);
+        button.textContent = "OCR gerektiren sayfa bulundu: " + pageNumber;
+        continue;
+      }
+      const remaining = 24_000 - totalChars;
+      const clipped = pageText.slice(0, Math.min(4000, remaining));
+      pages.push({ pageNumber, text: clipped });
+      totalChars += clipped.length;
+      if (clipped.length < pageText.length) unreadPages.push(pageNumber);
       button.textContent = "PDF okunuyor… " + pageNumber + "/" + maxPages;
     }
 
+    if (pdf.numPages > maxPages) {
+      for (let remaining = maxPages + 1; remaining <= pdf.numPages; remaining++) unreadPages.push(remaining);
+    }
     if (!pages.length) {
-      throw new Error("PDF'de seçilebilir metin bulunamadı. Belge taranmış görüntülerden oluşuyor olabilir; OCR henüz desteklenmiyor.");
+      throw new Error("PDF'de seçilebilir metin bulunamadı. Taranmış sayfalar için OCR henüz desteklenmiyor.");
     }
 
     button.textContent = "RIHO AI belgeyi inceliyor…";
@@ -705,7 +774,9 @@ async function readPdfSource(source, query, button) {
         document_url: source.url,
         total_pages: pdf.numPages,
         pages,
+        unread_pages: [...new Set(unreadPages)].sort((a, b) => a - b),
       }),
+      signal: AbortSignal.timeout(180_000),
     });
     const result = await analysis.json();
     if (!analysis.ok) throw new Error(result.error || "PDF analizi başarısız oldu.");
@@ -724,24 +795,34 @@ async function readPdfSource(source, query, button) {
       url: source.url,
       total_pages: pdf.numPages,
       pages,
+      partial: result.document?.partial === true,
+      unread_pages: result.document?.pages_unread || unreadPages,
     });
     researchDocumentEvidence = researchDocumentEvidence.slice(-4);
 
+    const pagesRead = Array.isArray(result.document?.pages_read) ? result.document.pages_read.length : pages.length;
+    const pagesUnread = Array.isArray(result.document?.pages_unread) ? result.document.pages_unread : unreadPages;
     const note = result.document?.partial
-      ? "Not: Belgenin " + result.document.pages_read.length + " / " + result.document.total_pages + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir."
-      : "Not: " + result.document?.pages_read.length + " PDF sayfası incelendi. Okunan sayfalar ana araştırma raporuna da eklenebilir. " + (result.message || "");
+      ? "Not: " + pagesRead + " / " + pdf.numPages + " sayfanın metni okundu. Okunamayan veya kesilen sayfalar: " +
+        (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") +
+        ". Bu sayfalar OCR veya ek inceleme gerektiriyor; belge tam okunmuş sayılmaz."
+      : "Not: PDF'nin " + pagesRead + " sayfası işlendi ve sayfa numaraları korundu.";
     addMessageToChat("assistant", note);
 
-    const includeButton = document.createElement("button");
-    includeButton.type = "button";
-    includeButton.className = "pdf-read-button";
-    includeButton.textContent = "Bu PDF'yi ana araştırma raporuna dahil et";
-    includeButton.addEventListener("click", () => {
-      userInput.value = query;
-      researchWeb();
-    });
-    chatMessages.appendChild(includeButton);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+    if (autoInclude) {
+      includeInResearchAfterRead = true;
+    } else {
+      const includeButton = document.createElement("button");
+      includeButton.type = "button";
+      includeButton.className = "pdf-read-button";
+      includeButton.textContent = "Bu PDF'yi ana araştırma raporuna dahil et";
+      includeButton.addEventListener("click", () => {
+        userInput.value = query;
+        researchWeb();
+      });
+      chatMessages.appendChild(includeButton);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
   } catch (error) {
     console.error("RIHO AI PDF reading error:", error);
     addMessageToChat("assistant", error instanceof Error ? error.message : "PDF okunurken bir hata oluştu.");
@@ -754,6 +835,11 @@ async function readPdfSource(source, query, button) {
     sendButton.disabled = false;
     researchButton.disabled = false;
     userInput.focus();
+  }
+
+  if (includeInResearchAfterRead) {
+    userInput.value = query;
+    await researchWeb();
   }
 }
 
