@@ -35,14 +35,6 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$RIHO_PREVIEW_TEST_TOKEN"
 
-      - name: Install one-time test authorization secret
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          RIHO_PREVIEW_TEST_TOKEN: ${{ secrets.RIHO_PREVIEW_TEST_TOKEN }}
-        run: |
-          printf '%s' "$RIHO_PREVIEW_TEST_TOKEN" | npx wrangler secret put RIHO_PREVIEW_TEST_TOKEN --config wrangler.ruvector-live-smoke.jsonc
-
       - name: Deploy isolated smoke-test Worker
         id: deploy
         env:
@@ -54,6 +46,14 @@ jobs:
           URL="$(grep -Eo 'https://[^[:space:]]+\.workers\.dev' /tmp/riho-smoke-deploy.log | tail -n 1)"
           test -n "$URL"
           echo "worker_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Install one-time test authorization secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RIHO_PREVIEW_TEST_TOKEN: ${{ secrets.RIHO_PREVIEW_TEST_TOKEN }}
+        run: |
+          printf '%s' "$RIHO_PREVIEW_TEST_TOKEN" | npx wrangler secret put RIHO_PREVIEW_TEST_TOKEN --config wrangler.ruvector-live-smoke.jsonc
 
       - name: Run real BGE-M3 and RuVector test
         env:
