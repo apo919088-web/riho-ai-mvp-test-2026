@@ -1,6 +1,15 @@
 name: RuVector live embedding smoke test
 
 on:
+  push:
+    branches:
+      - feature/ruvector-wasm-compatibility
+    paths:
+      - ".github/workflows/ruvector-live-smoke.yml"
+      - "src/ruvector-live-smoke-worker.ts"
+      - "src/riho-embeddings.ts"
+      - "src/ruvector-wasm.ts"
+      - "wrangler.ruvector-live-smoke.jsonc"
   workflow_dispatch:
 
 permissions:
