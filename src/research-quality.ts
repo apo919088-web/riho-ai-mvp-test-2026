@@ -23,13 +23,15 @@ function hostOf(source: ResearchQualitySource): string {
   try { return new URL(source.url).hostname.toLowerCase(); } catch { return ""; }
 }
 
-function textOf(source: ResearchQualitySource): string {
-  return normalize([source.title, source.snippet, source.extracted_content].filter(Boolean).join(" "));
+/** Only extracted page text can establish topical evidence; titles/snippets are discovery metadata. */
+function extractedTextOf(source: ResearchQualitySource): string {
+  return normalize(source.extracted_content || "");
 }
 
 function officialExtracted(source: ResearchQualitySource, domains: string[]): boolean {
   const host = hostOf(source);
   return source.extraction_status === "extracted" &&
+    Boolean(source.extracted_content?.trim()) &&
     (host.endsWith(".gov.tr") || host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") ||
       host === "epias.com.tr" || host.endsWith(".epias.com.tr")) &&
     domains.some((domain) => host === domain || host.endsWith("." + domain));
@@ -54,7 +56,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       critical: true,
       reason: "Yatırım teşvik belgesi, KDV/gümrük/vergi unsurları ve güncel uygunluk doğrudan yetkili kaynaktan okunmalı.",
       matches: (s) => officialExtracted(s, ["yatirimadestek.gov.tr", "sanayi.gov.tr"]) &&
-        /yatirim|tesvik|vergi|kdv|gumruk|ges|gunes enerjisi/u.test(textOf(s)),
+        /yatirim|tesvik|vergi|kdv|gumruk|ges|gunes enerjisi/u.test(extractedTextOf(s)),
     },
     {
       id: "ges_unlicensed_generation",
@@ -62,7 +64,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       critical: true,
       reason: "Çatı/öz tüketim şartları ve başvuru belgeleri güncel mevzuat veya EPDK kaynağından okunmalı.",
       matches: (s) => officialExtracted(s, ["epdk.gov.tr", "mevzuat.gov.tr"]) &&
-        /lisanssiz|oz tuketim|mahsuplasma|elektrik piyasasinda lisanssiz|ges|gunes enerjisi/u.test(textOf(s)),
+        /lisanssiz|oz tuketim|mahsuplasma|elektrik piyasasinda lisanssiz|ges|gunes enerjisi/u.test(extractedTextOf(s)),
     },
     {
       id: "yeka_annual_notice",
@@ -71,7 +73,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       reason: "Yıllık duyuru/şartname, sonuç belgesiyle karıştırılmamalı.",
       matches: (s) => officialExtracted(s, ["enerji.gov.tr", "resmigazete.gov.tr"]) &&
         ["yeka_competition_schedule", "yeka_competition_notice_or_documents"].includes(s.evidence_stage || "") &&
-        /yeka/u.test(textOf(s)),
+        /yeka/u.test(extractedTextOf(s)),
     },
     {
       id: "yeka_final_results",
@@ -79,7 +81,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       critical: true,
       reason: "İlk ilan edilen kapasite değil, iptaller sonrası kesin tahsis sonucu esas alınmalı.",
       matches: (s) => officialExtracted(s, ["enerji.gov.tr"]) &&
-        s.evidence_stage === "yeka_competition_results" && /yeka/u.test(textOf(s)),
+        s.evidence_stage === "yeka_competition_results" && /yeka/u.test(extractedTextOf(s)),
     },
     {
       id: "yekdem_current_basis",
@@ -87,7 +89,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       critical: true,
       reason: "Başvuru duyurusu, nihai liste ve aylık üretici fiyatı ayrı kayıtlar ve doğru birimlerle gösterilmeli.",
       matches: (s) => officialExtracted(s, ["epdk.gov.tr", "resmigazete.gov.tr", "epias.com.tr"]) &&
-        /yekdem|nihai yek listesi|tl kr\/kwh|kurus\/kwh/u.test(textOf(s)),
+        /yekdem|nihai yek listesi|tl kr\/kwh|kurus\/kwh/u.test(extractedTextOf(s)),
     },
   ] : [];
 
@@ -99,7 +101,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
         critical: true,
         reason: "Çağrı numarası ve başvuru takvimi aynı güncel resmî çağrı ilanından doğrulanmalı.",
         matches: (s) => officialExtracted(s, ["tkdk.gov.tr", "ipard.tarimorman.gov.tr", "yatirimadestek.gov.tr"]) &&
-          /ipard/u.test(textOf(s)) && /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)),
+          /ipard/u.test(extractedTextOf(s)) && /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(extractedTextOf(s)),
       },
       {
         id: "ipard_current_measure_guide",
@@ -107,9 +109,9 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
         critical: true,
         reason: "Eski çağrı rehberi güncel çağrı koşulu, destek oranı veya uygun harcama kanıtı sayılamaz.",
         matches: (s) => officialExtracted(s, ["tkdk.gov.tr", "ipard.tarimorman.gov.tr"]) &&
-          /302[- ]?7/u.test(textOf(s)) &&
-          /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)) &&
-          /basvuru rehberi|uygulama rehberi|teknik proje hazirlama/u.test(textOf(s)),
+          /302[- ]?7/u.test(extractedTextOf(s)) &&
+          /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(extractedTextOf(s)) &&
+          /basvuru rehberi|uygulama rehberi|teknik proje hazirlama/u.test(extractedTextOf(s)),
       },
     );
   }
