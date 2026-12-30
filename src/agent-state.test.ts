@@ -18,7 +18,9 @@ async function seedTasks(
   count: number,
   status: "queued" | "completed",
 ) {
-  await runInDurableObject(stub, async (_instance, state) => {
+  await runInDurableObject(stub, async (instance, state) => {
+    // Direct SQL seeding bypasses RPC, so explicitly start the SDK lifecycle.
+    await instance.lifecycle.start();
     const now = Date.now();
     for (let i = 0; i < count; i++) {
       state.storage.sql.exec(
