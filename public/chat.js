@@ -867,7 +867,12 @@ function shouldAutoResearch(message) {
     .replace(/ı/g, "i");
   // Explicit research verbs/commands must use the web-research pipeline even
   // when the user presses the ordinary Send button or Enter on mobile.
-  return /\b(?:arastir|arastirma yap|webde ara|web'de ara|internette ara|kaynaklari tara|kaynaklari incele|guncel kaynaklari bul|look up|research|search the web|browse the web|find current sources)\b/u.test(normalized);
+  const explicitResearch = /\b(?:arastir|arastirma yap|webde ara|web'de ara|internette ara|kaynaklari tara|kaynaklari incele|guncel kaynaklari bul|look up|research|search the web|browse the web|find current sources)\b/u.test(normalized);
+  // Requests to read/analyse an official PDF or specification are research
+  // tasks too; route them through source discovery instead of ordinary chat.
+  const documentResearch = /\b(?:pdf|sartname|ek-1|ek 1|belge|dokuman)\b/u.test(normalized) &&
+    /\b(?:oku|okum|incele|analiz|cikar|sayfa|tara|read|review|analyse|analyze|extract)\b/u.test(normalized);
+  return explicitResearch || documentResearch;
 }
 
 async function sendMessage() {
