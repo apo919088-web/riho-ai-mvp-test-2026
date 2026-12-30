@@ -17,6 +17,7 @@ permissions:
 jobs:
   typecheck-and-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out repository
         uses: actions/checkout@v7.0.1
@@ -39,6 +40,8 @@ jobs:
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           node -e 'const a=require("/tmp/npm-audit.json"); Object.entries(a.vulnerabilities||{}).forEach(([n,v])=>console.log(n+" | "+v.severity+" | direct="+v.isDirect+" | fix="+JSON.stringify(v.fixAvailable)))'
+      - name: Enforce no high or critical dependency advisories
+        run: npm audit --audit-level=high
       - name: Type check and Cloudflare dry run
         run: npm run check
       - name: Commit the regenerated lockfile on the integration branch
