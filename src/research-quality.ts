@@ -44,9 +44,10 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
   const q = normalize(query);
   const hasGes = /\bges\b|gunes enerjisi|fotovoltaik|solar/u.test(q);
   const asksSupport = /destek|tesvik|hibe|finansman|kredi|yatirim|basvuru|sart|kosul/u.test(q);
-  if (!hasGes || !asksSupport) return [];
+  const asksIpard = /ipard|tkdk|302[- ]?7/u.test(q);
+  if ((!hasGes || !asksSupport) && !asksIpard) return [];
 
-  const requirements: ResearchQualityRequirement[] = [
+  const requirements: ResearchQualityRequirement[] = hasGes && asksSupport ? [
     {
       id: "ges_investment_incentives",
       label: "Yatırım teşvikleri ve vergi destekleri",
@@ -88,9 +89,9 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       matches: (s) => officialExtracted(s, ["epdk.gov.tr", "resmigazete.gov.tr", "epias.com.tr"]) &&
         /yekdem|nihai yek listesi|tl kr\/kwh|kurus\/kwh/u.test(textOf(s)),
     },
-  ];
+  ] : [];
 
-  if (/ipard|tkdk|302[- ]?7/u.test(q)) {
+  if (asksIpard) {
     requirements.push(
       {
         id: "ipard_current_call_notice",
