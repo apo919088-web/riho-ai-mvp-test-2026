@@ -2,6 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
 import type { Env } from "./types";
 import type { VectorDB } from "@ruvector/wasm";
+import {
+  embedRihoText,
+  RIHO_EMBEDDING_DIMENSIONS,
+  RIHO_EMBEDDING_MODEL,
+} from "./riho-embeddings";
 
 export type AgentTaskKind = "research_quality";
 export type AgentTaskStatus = "queued" | "running" | "completed" | "failed";
@@ -22,8 +27,8 @@ const MAX_RETAINED_TASKS = 500;
 const TASK_ID_PATTERN = /^[a-zA-Z0-9_-]{16,80}$/;
 const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
 const EXPIRY_JOB_ID = "riho-agent-state-expiry";
-const VECTOR_MODEL_ID = "@cf/baai/bge-m3";
-const VECTOR_DIMENSIONS = 1024;
+const VECTOR_MODEL_ID = RIHO_EMBEDDING_MODEL;
+const VECTOR_DIMENSIONS = RIHO_EMBEDDING_DIMENSIONS;
 const MAX_VECTOR_ROWS = 500;
 const VECTOR_ID_PATTERN = /^[a-zA-Z0-9_-]{16,100}$/;
 const VECTOR_NAMESPACE_PATTERN = /^[a-zA-Z0-9:_-]{1,80}$/;
