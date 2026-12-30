@@ -38,7 +38,7 @@ export interface RihoVectorMetadata {
   language?: string;
 }
 
-interface StoredVectorRow {
+interface StoredVectorRow extends Record<string, SqlStorageValue> {
   id: string;
   embedding: Uint8Array | ArrayBuffer;
   metadata_json: string;
