@@ -17,7 +17,7 @@ export type ResearchQualityRequirement = {
 };
 
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
-  .normalize("NFD").replace(/\\p{Diacritic}/gu, "").replace(/ı/g, "i");
+  .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
 
 function hostOf(source: ResearchQualitySource): string {
   try { return new URL(source.url).hostname.toLowerCase(); } catch { return ""; }
@@ -42,7 +42,7 @@ function officialExtracted(source: ResearchQualitySource, domains: string[]): bo
  */
 export function buildResearchQualityPlan(query: string): ResearchQualityRequirement[] {
   const q = normalize(query);
-  const hasGes = /\\bges\\b|gunes enerjisi|fotovoltaik|solar/u.test(q);
+  const hasGes = /\bges\b|gunes enerjisi|fotovoltaik|solar/u.test(q);
   const asksSupport = /destek|tesvik|hibe|finansman|kredi|yatirim|basvuru|sart|kosul/u.test(q);
   if (!hasGes || !asksSupport) return [];
 
@@ -86,7 +86,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       critical: true,
       reason: "Başvuru duyurusu, nihai liste ve aylık üretici fiyatı ayrı kayıtlar ve doğru birimlerle gösterilmeli.",
       matches: (s) => officialExtracted(s, ["epdk.gov.tr", "resmigazete.gov.tr", "epias.com.tr"]) &&
-        /yekdem|nihai yek listesi|tl kr\\/kwh|kurus\\/kwh/u.test(textOf(s)),
+        /yekdem|nihai yek listesi|tl kr\/kwh|kurus\/kwh/u.test(textOf(s)),
     },
   ];
 
@@ -98,7 +98,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
         critical: true,
         reason: "Çağrı numarası ve başvuru takvimi aynı güncel resmî çağrı ilanından doğrulanmalı.",
         matches: (s) => officialExtracted(s, ["tkdk.gov.tr", "ipard.tarimorman.gov.tr", "yatirimadestek.gov.tr"]) &&
-          /ipard/u.test(textOf(s)) && /13\\.?\\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)),
+          /ipard/u.test(textOf(s)) && /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)),
       },
       {
         id: "ipard_current_measure_guide",
@@ -107,7 +107,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
         reason: "Eski çağrı rehberi güncel çağrı koşulu, destek oranı veya uygun harcama kanıtı sayılamaz.",
         matches: (s) => officialExtracted(s, ["tkdk.gov.tr", "ipard.tarimorman.gov.tr"]) &&
           /302[- ]?7/u.test(textOf(s)) &&
-          /13\\.?\\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)) &&
+          /13\.?\s*(basvuru )?cagri|on ucuncu/u.test(textOf(s)) &&
           /basvuru rehberi|uygulama rehberi|teknik proje hazirlama/u.test(textOf(s)),
       },
     );
