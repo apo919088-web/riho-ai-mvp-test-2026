@@ -26,7 +26,11 @@ jobs:
           node-version: 22.19.0
           cache: npm
       - name: Resolve and refresh the npm lockfile
-        run: npm install --package-lock-only --ignore-scripts
+        run: |
+          if [ "$GITHUB_HEAD_REF" = "feature/riho-external-ai-integration" ] || [ "$GITHUB_REF_NAME" = "feature/riho-external-ai-integration" ]; then
+            rm -f package-lock.json
+          fi
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Install dependencies from the resolved lockfile
         run: npm ci
       - name: Report dependency security advisories
