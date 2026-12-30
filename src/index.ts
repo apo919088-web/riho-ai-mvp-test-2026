@@ -4,6 +4,7 @@
  */
 import { Env, ChatMessage } from "./types";
 import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
+import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1466,7 +1467,17 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
     // Judge completeness from the final post-fallback evidence state. A source
     // recovered by direct HTML reading must not keep the run partial merely
     // because the earlier Tavily extraction attempt failed.
-    const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 || unverifiedOfficialSourceCount > 0;
+    const researchQuality = evaluateResearchQuality(
+      buildResearchQualityPlan(query),
+      auditedSources.map((source) => ({
+        ...source,
+        evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url),
+      })),
+    );
+    // The integrated acceptance plan is a single critical gate for broad GES
+    // support research. Search snippets and unread PDFs never satisfy it.
+    const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
+      unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
@@ -1549,6 +1560,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
         failed: extractionFailureCount,
         pdf_pages_require_page_reader: auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length,
       },
+      research_quality: researchQuality,
       sources: auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })),
     });
   } catch (error) {
