@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: 22.19.0
           cache: npm
+      - name: Use npm with the patched dependency resolver
+        run: npm install --global npm@11.21.3
       - name: Resolve and refresh the npm lockfile
         run: |
           if [ "$GITHUB_HEAD_REF" = "feature/riho-external-ai-integration" ] || [ "$GITHUB_REF_NAME" = "feature/riho-external-ai-integration" ]; then
