@@ -9,6 +9,6 @@ export default defineConfig({
     }),
   ],
   test: {
-    include: ["src/agent-state.test.ts", "src/ruvector-wasm.test.ts"],
+    include: ["src/agent-state.test.ts", "src/ruvector-wasm.test.ts", "src/agent-vector-memory.test.ts"],
   },
 });
