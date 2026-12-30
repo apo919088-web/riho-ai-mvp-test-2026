@@ -83,11 +83,11 @@ export class RihoAgentState extends DurableObject<Env> {
   async getTask(id: string): Promise<AgentTaskRecord | null> {
     if (!/^[a-zA-Z0-9_-]{16,80}$/.test(id)) return null;
     const row = this.ctx.storage.sql
-      .exec<AgentTaskRecord>(
+      .exec(
         "SELECT id, kind, input_hash, status, created_at, updated_at, expires_at FROM agent_tasks WHERE id = ? AND expires_at > ?",
         id, Date.now(),
       )
-      .toArray()[0];
+      .toArray()[0] as unknown as AgentTaskRecord | undefined;
     return row ?? null;
   }
 
