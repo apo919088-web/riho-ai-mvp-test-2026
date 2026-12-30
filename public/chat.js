@@ -644,15 +644,30 @@ async function readPdfSource(source, query, button) {
     window.pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
-    // Give PDF.js the same-origin proxy URL. It can then request byte ranges
-    // instead of downloading the entire PDF into browser memory at once.
+    // Use the same-origin proxy. Prefer byte ranges, but some official
+    // government PDF servers ignore Range and answer with HTTP 200. The proxy
+    // correctly rejects that as a partial response, so retry once as a normal
+    // full-file download instead of leaving the user with a generic 502.
     const pdfUrl = "/api/pdf?url=" + encodeURIComponent(source.url);
-    const pdf = await window.pdfjsLib.getDocument({
-      url: pdfUrl,
-      disableStream: true,
-      disableAutoFetch: true,
-      rangeChunkSize: 256 * 1024,
-    }).promise;
+    let pdf;
+    try {
+      pdf = await window.pdfjsLib.getDocument({
+        url: pdfUrl,
+        disableStream: true,
+        disableAutoFetch: true,
+        rangeChunkSize: 256 * 1024,
+      }).promise;
+    } catch (rangeError) {
+      const rangeMessage = rangeError instanceof Error ? rangeError.message : String(rangeError);
+      if (!/502|range|server response|unexpected server/i.test(rangeMessage)) throw rangeError;
+      button.textContent = "PDF tam dosya olarak yeniden deneniyor…";
+      pdf = await window.pdfjsLib.getDocument({
+        url: pdfUrl,
+        disableRange: true,
+        disableStream: false,
+        disableAutoFetch: false,
+      }).promise;
+    }
     const pages = [];
     let totalChars = 0;
     const maxPages = Math.min(pdf.numPages, 40);
