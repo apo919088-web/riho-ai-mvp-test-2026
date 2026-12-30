@@ -14,15 +14,18 @@ export interface AgentTaskRecord {
   expires_at: number;
 }
 
+const TASK_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_ACTIVE_TASKS = 100;
+const MAX_RETAINED_TASKS = 500;
+const TASK_ID_PATTERN = /^[a-zA-Z0-9_-]{16,80}$/;
+const SHA256_PATTERN = /^[a-f0-9]{64}$/i;
+
 /**
  * Private task-state substrate for RIHO AI.
- *
- * This object stores task metadata and a SHA-256 input fingerprint only.
- * It deliberately does not persist prompts, chat messages, credentials,
- * research documents, or personal information.
- *
- * No public route is wired to this class until RIHO authentication and
- * authorization are ready.
+ * Stores task metadata and a SHA-256 input fingerprint only. It never stores
+ * prompts, chat messages, credentials, research documents, or personal data.
+ * No public route is wired to this class before authentication and
+ * authorization are implemented.
  */
 export class RihoAgentState extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -42,7 +45,17 @@ export class RihoAgentState extends DurableObject<Env> {
       ctx.storage.sql.exec(
         "CREATE INDEX IF NOT EXISTS idx_agent_tasks_expiry ON agent_tasks(expires_at)",
       );
+      await this.scheduleNextExpiry();
     });
+  }
+
+  /** Durable Object alarm: remove expired rows and schedule the next expiry. */
+  async alarm(): Promise<void> {
+    this.ctx.storage.sql.exec(
+      "DELETE FROM agent_tasks WHERE expires_at <= ?",
+      Date.now(),
+    );
+    await this.scheduleNextExpiry();
   }
 
   async createTask(
@@ -50,38 +63,58 @@ export class RihoAgentState extends DurableObject<Env> {
     kind: AgentTaskKind,
     inputHash: string,
   ): Promise<{ created: boolean; task?: AgentTaskRecord; error?: string }> {
-    if (!/^[a-zA-Z0-9_-]{16,80}$/.test(id)) {
+    if (!TASK_ID_PATTERN.test(id)) {
       return { created: false, error: "INVALID_TASK_ID" };
     }
-    if (kind !== "research_quality" || !/^[a-f0-9]{64}$/i.test(inputHash)) {
+    if (kind !== "research_quality" || !SHA256_PATTERN.test(inputHash)) {
       return { created: false, error: "INVALID_TASK_METADATA" };
     }
 
     const now = Date.now();
-    const expiresAt = now + 24 * 60 * 60 * 1000;
-    this.ctx.storage.sql.exec("DELETE FROM agent_tasks WHERE expires_at <= ?", now);
+    const expiresAt = now + TASK_TTL_MS;
+    // Opportunistic cleanup is a backup; the alarm performs scheduled cleanup.
+    this.ctx.storage.sql.exec(
+      "DELETE FROM agent_tasks WHERE expires_at <= ?",
+      now,
+    );
 
     const active = this.ctx.storage.sql
       .exec<{ count: number }>(
-        "SELECT COUNT(*) AS count FROM agent_tasks WHERE status IN ('queued', 'running')",
+        "SELECT COUNT(*) AS count FROM agent_tasks WHERE status IN ('queued', 'running') AND expires_at > ?",
+        now,
       )
       .toArray()[0]?.count ?? 0;
-    if (active >= 100) return { created: false, error: "TASK_CAP_REACHED" };
+    if (active >= MAX_ACTIVE_TASKS) {
+      return { created: false, error: "TASK_CAP_REACHED" };
+    }
+
+    const retained = this.ctx.storage.sql
+      .exec<{ count: number }>("SELECT COUNT(*) AS count FROM agent_tasks")
+      .toArray()[0]?.count ?? 0;
+    if (retained >= MAX_RETAINED_TASKS) {
+      return { created: false, error: "TASK_STORAGE_CAP_REACHED" };
+    }
 
     try {
       this.ctx.storage.sql.exec(
         "INSERT INTO agent_tasks (id, kind, input_hash, status, created_at, updated_at, expires_at) VALUES (?, ?, ?, 'queued', ?, ?, ?)",
         id, kind, inputHash.toLowerCase(), now, now, expiresAt,
       );
-    } catch {
-      return { created: false, error: "TASK_ALREADY_EXISTS" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (message.includes("UNIQUE constraint failed: agent_tasks.id")) {
+        return { created: false, error: "TASK_ALREADY_EXISTS" };
+      }
+      throw error;
     }
 
-    return { created: true, task: await this.getTask(id) ?? undefined };
+    await this.ensureExpiryAlarm(expiresAt);
+    const task = await this.getTask(id);
+    return { created: true, task: task ?? undefined };
   }
 
   async getTask(id: string): Promise<AgentTaskRecord | null> {
-    if (!/^[a-zA-Z0-9_-]{16,80}$/.test(id)) return null;
+    if (!TASK_ID_PATTERN.test(id)) return null;
     const row = this.ctx.storage.sql
       .exec(
         "SELECT id, kind, input_hash, status, created_at, updated_at, expires_at FROM agent_tasks WHERE id = ? AND expires_at > ?",
@@ -95,8 +128,10 @@ export class RihoAgentState extends DurableObject<Env> {
     id: string,
     next: AgentTaskStatus,
   ): Promise<boolean> {
-    if (!/^[a-zA-Z0-9_-]{16,80}$/.test(id)) return false;
-    if (!["running", "completed", "failed"].includes(next)) return false;
+    if (!TASK_ID_PATTERN.test(id)) return false;
+    if (next !== "running" && next !== "completed" && next !== "failed") {
+      return false;
+    }
 
     const current = await this.getTask(id);
     if (!current) return false;
@@ -105,10 +140,34 @@ export class RihoAgentState extends DurableObject<Env> {
       (current.status === "running" && (next === "completed" || next === "failed"));
     if (!allowed) return false;
 
+    const now = Date.now();
     const result = this.ctx.storage.sql.exec(
       "UPDATE agent_tasks SET status = ?, updated_at = ? WHERE id = ? AND status = ? AND expires_at > ?",
-      next, Date.now(), id, current.status, Date.now(),
+      next, now, id, current.status, now,
     );
     return result.rowsWritten === 1;
+  }
+
+  private async ensureExpiryAlarm(expiresAt: number): Promise<void> {
+    const currentAlarm = await this.ctx.storage.getAlarm();
+    if (currentAlarm === null || currentAlarm > expiresAt) {
+      await this.ctx.storage.setAlarm(expiresAt);
+    }
+  }
+
+  private async scheduleNextExpiry(): Promise<void> {
+    const now = Date.now();
+    const next = this.ctx.storage.sql
+      .exec<{ expires_at: number | null }>(
+        "SELECT MIN(expires_at) AS expires_at FROM agent_tasks WHERE expires_at > ?",
+        now,
+      )
+      .toArray()[0]?.expires_at;
+
+    if (typeof next === "number") {
+      await this.ctx.storage.setAlarm(next);
+    } else {
+      await this.ctx.storage.deleteAlarm();
+    }
   }
 }
