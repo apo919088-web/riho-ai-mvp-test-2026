@@ -29,7 +29,7 @@ async function seedTasks(
   });
 }
 
-describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
+describe("RIHO agent task state — Agents Lifecycle and real SQLite runtime", () => {
   it("validates task IDs and SHA-256 fingerprints", async () => {
     const stub = newStub();
     expect(await stub.createTask("short", "research_quality", hash))
@@ -38,7 +38,7 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
       .toMatchObject({ created: false, error: "INVALID_TASK_METADATA" });
   });
 
-  it("persists only task metadata and schedules a 24-hour alarm", async () => {
+  it("persists only task metadata and queues expiry in the SDK lifecycle", async () => {
     const stub = newStub();
     const id = taskId();
     const result = await stub.createTask(id, "research_quality", hash.toUpperCase());
@@ -53,8 +53,13 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
       "created_at", "expires_at", "id", "input_hash", "kind", "status", "updated_at",
     ]);
 
-    const alarm = await runInDurableObject(stub, (_instance, state) => state.storage.getAlarm());
-    expect(alarm).toBe(result.task?.expires_at);
+    const jobs = await runInDurableObject(stub, async (instance) => {
+      await instance.lifecycle.start();
+      return instance.lifecycle.jobs.list();
+    });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ id: "riho-agent-state-expiry", fn: "expireAgentTasks" });
+    expect(jobs[0].time).toBe(result.task?.expires_at);
   });
 
   it("rejects duplicate task IDs using SQLite's unique constraint", async () => {
@@ -113,26 +118,25 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
     expect(await stub.updateTaskStatus(id, "completed")).toBe(false);
   });
 
-  it("physically deletes expired rows and clears the alarm when empty", async () => {
+  it("deletes expired rows through the lifecycle job and clears the queued expiry", async () => {
     const stub = newStub();
     const id = taskId();
     await stub.createTask(id, "research_quality", hash);
 
-    await runInDurableObject(stub, async (instance, state) => {
+    const remainingJobs = await runInDurableObject(stub, async (instance, state) => {
       state.storage.sql.exec(
         "UPDATE agent_tasks SET expires_at = ? WHERE id = ?",
         Date.now() - 1, id,
       );
-      await state.storage.setAlarm(Date.now() - 1);
-      await instance.alarm();
+      await instance.onJob({ job: { fn: "expireAgentTasks" } } as never);
+      return instance.lifecycle.jobs.list();
     });
 
     expect(await stub.getTask(id)).toBeNull();
-    const alarm = await runInDurableObject(stub, (_instance, state) => state.storage.getAlarm());
-    expect(alarm).toBeNull();
+    expect(remainingJobs).toHaveLength(0);
   });
 
-  it("schedules the next remaining expiry after deleting an earlier task", async () => {
+  it("reschedules the lifecycle expiry job for the next remaining task", async () => {
     const stub = newStub();
     const first = taskId();
     const second = taskId();
@@ -140,7 +144,7 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
     await stub.createTask(second, "research_quality", hash);
     const nextExpiry = Date.now() + 60_000;
 
-    const alarm = await runInDurableObject(stub, async (instance, state) => {
+    const jobs = await runInDurableObject(stub, async (instance, state) => {
       state.storage.sql.exec(
         "UPDATE agent_tasks SET expires_at = ? WHERE id = ?",
         Date.now() - 1, first,
@@ -149,12 +153,13 @@ describe("RIHO agent task state — real Durable Object SQLite runtime", () => {
         "UPDATE agent_tasks SET expires_at = ? WHERE id = ?",
         nextExpiry, second,
       );
-      await instance.alarm();
-      return state.storage.getAlarm();
+      await instance.onJob({ job: { fn: "expireAgentTasks" } } as never);
+      return instance.lifecycle.jobs.list();
     });
 
     expect(await stub.getTask(first)).toBeNull();
     expect(await stub.getTask(second)).not.toBeNull();
-    expect(alarm).toBe(nextExpiry);
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ id: "riho-agent-state-expiry", fn: "expireAgentTasks", time: nextExpiry });
   });
 });
