@@ -355,7 +355,7 @@ async function handlePdfProxy(request: Request): Promise<Response> {
     if (range && upstream.status !== 206) {
       return jsonResponse({ error: "Official PDF source does not support byte-range reading", upstream_status: upstream.status }, 502);
     }
-    if (!range && upstream.status !== 200 && upstream.status !== 206) {
+    if (!range && upstream.status !== 200) {
       return jsonResponse({ error: "Unexpected response from official PDF source", upstream_status: upstream.status }, 502);
     }
 
