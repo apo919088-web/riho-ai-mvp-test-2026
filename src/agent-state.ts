@@ -38,9 +38,9 @@ export interface RihoVectorMetadata {
   language?: string;
 }
 
-interface StoredVectorRow extends Record<string, SqlStorageValue> {
+interface StoredVectorRow {
   id: string;
-  embedding: ArrayBuffer | ArrayBufferView<ArrayBuffer>;
+  embedding: ArrayBuffer | ArrayBufferView;
   metadata_json: string;
 }
 
@@ -48,7 +48,7 @@ function vectorToBytes(vector: Float32Array): Uint8Array {
   return new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength).slice();
 }
 
-function vectorFromBytes(value: ArrayBuffer | ArrayBufferView<ArrayBuffer>): Float32Array {
+function vectorFromBytes(value: ArrayBuffer | ArrayBufferView): Float32Array {
   const bytes = value instanceof ArrayBuffer
     ? new Uint8Array(value.slice(0))
     : new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
@@ -358,12 +358,12 @@ export class RihoAgentState extends DurableObject<Env> {
         const { createRihoVectorIndex } = await import("./ruvector-wasm");
         const index = await createRihoVectorIndex(VECTOR_DIMENSIONS);
         const rows = this.ctx.storage.sql
-          .exec<StoredVectorRow>(
+          .exec<Record<string, SqlStorageValue>>(
             "SELECT id, embedding, metadata_json FROM agent_vectors WHERE model_id = ? AND dimensions = ? ORDER BY created_at ASC",
             VECTOR_MODEL_ID,
             VECTOR_DIMENSIONS,
           )
-          .toArray();
+          .toArray() as unknown as StoredVectorRow[];
         for (const row of rows) {
           const vector = vectorFromBytes(row.embedding);
           const metadata = JSON.parse(row.metadata_json) as RihoVectorMetadata;
