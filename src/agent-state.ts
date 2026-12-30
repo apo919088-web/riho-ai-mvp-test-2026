@@ -299,6 +299,28 @@ export class RihoAgentState extends DurableObject<Env> {
     }
   }
 
+  /** Embed transient text with Workers AI, then persist only its vector. */
+  async upsertTextVector(
+    id: string,
+    text: string,
+    metadata: RihoVectorMetadata,
+  ): Promise<{ stored: boolean; error?: string }> {
+    await this.lifecycle.start();
+    const vector = await embedRihoText(this.env.AI, text);
+    return this.upsertVector(id, vector, metadata);
+  }
+
+  /** Embed a query transiently and search its namespace without storing the query. */
+  async searchTextVectors(
+    text: string,
+    namespace: string,
+    limit = 10,
+  ): Promise<Array<{ id: string; distance: number; metadata: RihoVectorMetadata }>> {
+    await this.lifecycle.start();
+    const vector = await embedRihoText(this.env.AI, text);
+    return this.searchVectors(vector, namespace, limit);
+  }
+
   /** Search only within the requested namespace; lower distance is better. */
   async searchVectors(
     query: number[] | Float32Array,
