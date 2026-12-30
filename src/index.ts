@@ -1516,7 +1516,10 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
           (missingRequiredSearchQueries.length > 0 ? missingRequiredSearchQueries.length + " zorunlu alt konu araması ilgili kaynak bulamadı. " : "") +
           (unverifiedOfficialSourceCount > 0
             ? unverifiedOfficialSourceCount + " resmî kaynak tam metin olarak okunamadı veya PDF sayfa okuyucusu bekliyor. "
-            : extractionFailureCount > 0 ? "Bazı resmî sayfaların tam metni çıkarılamadı. " : "")
+            : extractionFailureCount > 0 ? "Bazı resmî sayfaların tam metni çıkarılamadı. " : "") +
+          (researchQuality.incomplete.length > 0
+            ? "Kritik kanıt kontrolleri eksik: " + researchQuality.incomplete.map((item) => item.label).join(", ") + ". "
+            : "")
         : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       partial: partialResearch,
       search_coverage: searchQueries.map((searchQuery, queryIndex) => {
