@@ -40,7 +40,7 @@ export interface RihoVectorMetadata {
 
 interface StoredVectorRow extends Record<string, SqlStorageValue> {
   id: string;
-  embedding: ArrayBuffer | ArrayBufferView;
+  embedding: ArrayBuffer | ArrayBufferView<ArrayBuffer>;
   metadata_json: string;
 }
 
@@ -48,7 +48,7 @@ function vectorToBytes(vector: Float32Array): Uint8Array {
   return new Uint8Array(vector.buffer, vector.byteOffset, vector.byteLength).slice();
 }
 
-function vectorFromBytes(value: ArrayBuffer | ArrayBufferView): Float32Array {
+function vectorFromBytes(value: ArrayBuffer | ArrayBufferView<ArrayBuffer>): Float32Array {
   const bytes = value instanceof ArrayBuffer
     ? new Uint8Array(value.slice(0))
     : new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
