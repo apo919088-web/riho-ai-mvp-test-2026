@@ -176,6 +176,7 @@ describe("RIHO agent task state", () => {
     await agent.alarm();
     expect(await agent.getTask(id)).toBeNull();
     expect(sql.rows).toHaveLength(0);
+    expect(fixture.alarm).toBeNull();
   });
 
   it("reschedules the next remaining expiry after cleaning an earlier task", async () => {
