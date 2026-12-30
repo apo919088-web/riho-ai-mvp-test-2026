@@ -37,6 +37,19 @@ describe("integrated GES research acceptance plan", () => {
     expect(result.incomplete.map((item) => item.id)).toContain("yekdem_current_basis");
   });
 
+  it("does not accept matching titles or snippets when the extracted page text does not support the topic", () => {
+    const plan = buildResearchQualityPlan(query);
+    const misleadingMetadata = source(
+      "https://enerji.gov.tr/duyuru",
+      "YEKA GES-2026 yarışma sonuçları",
+      "Kurumsal duyuru ve genel iletişim bilgileri.",
+      "yeka_competition_results",
+    );
+    const result = evaluateResearchQuality(plan, [misleadingMetadata]);
+    expect(result.complete).toBe(false);
+    expect(result.incomplete.map((item) => item.id)).toContain("yeka_final_results");
+  });
+
   it("accepts each mechanism only when its competent official full text is extracted", () => {
     const plan = buildResearchQualityPlan(query);
     const sources = [
