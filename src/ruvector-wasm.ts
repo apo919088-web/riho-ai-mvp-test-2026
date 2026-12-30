@@ -1,4 +1,7 @@
 import init, { VectorDB } from "@ruvector/wasm";
+// Wrangler loads .wasm?module as a WebAssembly.Module. Passing it to
+// wasm-bindgen avoids fetch()/instantiateStreaming(), which Workers do not support.
+import wasmModule from "../node_modules/@ruvector/wasm/pkg/ruvector_wasm_bg.wasm?module";
 
 let wasmInitialization: Promise<unknown> | undefined;
 
@@ -12,7 +15,7 @@ export async function createRihoVectorIndex(dimensions: number): Promise<VectorD
     throw new Error("Invalid RuVector dimensions");
   }
 
-  wasmInitialization ??= init();
+  wasmInitialization ??= init(wasmModule);
   await wasmInitialization;
 
   return new VectorDB(dimensions, "cosine", true);
