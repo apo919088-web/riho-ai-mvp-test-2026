@@ -1,32 +1,23 @@
 {
   "name": "riho-ai-mvp-test-2026",
-  "description": "A simple chat application powered by Cloudflare Workers AI",
-  "cloudflare": {
-    "label": "LLM Chat App",
-    "products": [
-      "Workers",
-      "Workers AI",
-      "AI Gateway"
-    ],
-    "categories": [
-      "ai"
-    ],
-    "docs_url": "https://developers.cloudflare.com/workers-ai/",
-    "preview_icon_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/a974bd55-20c6-4656-fa29-1551d43ddc00/public",
-    "preview_image_url": "https://imagedelivery.net/wSMYJvS3Xw-n339CbDyDIA/65dd8441-89d3-491d-c5a1-0a000d070700/preview",
-    "publish": true
+  "description": "RIHO AI — Cloudflare Workers AI assistant",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "agents": "0.38.1"
   },
   "devDependencies": {
-    "@cloudflare/vitest-pool-workers": "0.21.3",
+    "@cloudflare/vitest-plugin": "1.9.1",
     "@cloudflare/workers-types": "^5.20261102.1",
     "@types/node": "24.10.1",
     "@vitest/runner": "4.1.10",
     "@vitest/snapshot": "4.1.10",
     "typescript": "5.9.3",
     "vitest": "4.1.10",
-    "wrangler": "4.136.1"
+    "wrangler": "4.145.0"
   },
-  "private": true,
   "scripts": {
     "cf-typegen": "wrangler types",
     "check": "npm test && npm run test:agent-state && tsc --noEmit && wrangler deploy --dry-run",
