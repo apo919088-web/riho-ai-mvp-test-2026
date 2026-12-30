@@ -43,7 +43,7 @@ export function resolveChatProvider(
   if (!access.budgetAvailable) {
     throw new Error("PROVIDER_BUDGET_UNAVAILABLE");
   }
-  if (!access.allowedProviders.includes("openai")) {
+  if (!Array.isArray(access.allowedProviders) || !access.allowedProviders.includes("openai")) {
     throw new Error("PROVIDER_NOT_ALLOWED");
   }
 
