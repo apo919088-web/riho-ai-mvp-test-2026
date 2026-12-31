@@ -1,9 +1,23 @@
 import type { RihoAgentState } from "./agent-state";
 
 /**
+ * Minimal Browser Run binding surface used for managed PDF extraction.
+ */
+export interface BrowserRunBinding {
+  script(code: string, options?: {
+    library?: "playwright";
+    timeout?: number;
+    keepAlive?: number;
+  }): Promise<Response>;
+  closeSession?(sessionId: string): Promise<void>;
+}
+
+/**
  * Type definitions for RIHO AI.
  */
 export interface Env {
+  /** Managed browser session used for server-controlled PDF page extraction. */
+  BROWSER?: BrowserRunBinding;
   /** Cloudflare Workers AI binding. */
   AI: Ai;
 
