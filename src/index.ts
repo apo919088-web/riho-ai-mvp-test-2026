@@ -1701,7 +1701,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
         source.extracted_content = pdf.pages
           .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
-          .join("\\n\\n");
+          .join("\n\n");
         source.extraction_status = pdf.partial ? "extracted_partial" : "extracted";
         source.extraction_error = pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
       } catch (error) {
@@ -1796,15 +1796,15 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // unchanged, so a second malformed answer still fails closed.
     if (!answerComplete && answerValidationDiagnostics.some((item) => item.startsWith("source_register_url_mismatch_source_"))) {
       const exactSourceMap = auditedSources.map((source, index) =>
-        "[" + (index + 1) + "] " + source.title + "\\nEXACT URL (copy byte-for-byte): " + source.url
-      ).join("\\n\\n");
+        "[" + (index + 1) + "] " + source.title + "\nEXACT URL (copy byte-for-byte): " + source.url
+      ).join("\n\n");
       const repairResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
         messages: [
           ...aiMessages,
           { role: "assistant", content: generatedResearchAnswer },
           {
             role: "user",
-            content: "The previous report failed strict source URL validation. Repair ONLY the source URLs in factual citations and the source register. Do not invent, shorten, normalize, decode, or reconstruct any URL. Copy the exact URL strings below byte-for-byte for the matching source numbers. Preserve findings, limitations, section headings, and citation locations; do not add claims. Return the complete corrected report only.\\n\\n" + exactSourceMap,
+            content: "The previous report failed strict source URL validation. Repair ONLY the source URLs in factual citations and the source register. Do not invent, shorten, normalize, decode, or reconstruct any URL. Copy the exact URL strings below byte-for-byte for the matching source numbers. Preserve findings, limitations, section headings, and citation locations; do not add claims. Return the complete corrected report only.\n\n" + exactSourceMap,
           },
         ],
         max_tokens: 8192,
