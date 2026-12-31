@@ -145,6 +145,38 @@ describe("strict research answer completeness — Markdown evidence table", () =
     expect(isResearchAnswerComplete(reorderedAnswer, true, sources)).toBe(true);
   });
 
+  it("accepts citation-specific bare section headings when multiple sources share one sentence", () => {
+    const report = [
+      "Fotosentez pigmenti ışığı soğurur [1](https://example.gov.tr/a) (Kısaca), [2](https://example.gov.tr/b) (Formül).",
+      "",
+      "| Konu/Alan | Kanıt durumu |",
+      "| :--- | :--- |",
+      "| Fotosentez | Kaynaklarla desteklendi |",
+      "",
+      "### Doğrulanamayanlar ve Araştırma Sınırları",
+      "Bazı ayrıntılar kaynaklarda bulunmamaktadır.",
+      "",
+      "### Kaynak Kaydı",
+      "[1](https://example.gov.tr/a) — Kaynak A. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Kısaca.",
+      "[2](https://example.gov.tr/b) — Kaynak B. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Formül.",
+    ].join("\n");
+    const sources = [
+      {
+        url: "https://example.gov.tr/a",
+        source_type: "government_domain",
+        extraction_status: "extracted",
+        extracted_content: "# Kısaca\nFotosentez pigmenti ışığı soğurur.",
+      },
+      {
+        url: "https://example.gov.tr/b",
+        source_type: "government_domain",
+        extraction_status: "extracted",
+        extracted_content: "# Formül\nFotosentez pigmenti ışığı soğurur.",
+      },
+    ];
+    expect(isResearchAnswerComplete(report, true, sources)).toBe(true);
+  });
+
   it("still rejects a source-register URL that does not match any server-selected source", () => {
     const sources = [{
       url: "https://example.gov.tr/different",
