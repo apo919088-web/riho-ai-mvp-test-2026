@@ -4,7 +4,7 @@ import type { BrowserRunBinding } from "./types";
 
 function makeBrowser(result: unknown, status = 200) {
   const closeSession = vi.fn(async () => undefined);
-  const script = vi.fn(async () => new Response(JSON.stringify(
+  const script = vi.fn(async (_code: string, _options?: { library?: "playwright"; timeout?: number; keepAlive?: number }) => new Response(JSON.stringify(
     status === 200 ? { success: true, result } : { success: false, errors: [{ message: "browser unavailable" }] },
   ), {
     status,
