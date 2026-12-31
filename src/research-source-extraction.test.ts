@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   canonicalizeResearchSourceUrl,
+  extractSelectedResearchSources,
   initialSourceExtractionState,
   isSafeResearchExtractionUrl,
   researchSourceUrlsMatch,
@@ -54,5 +55,87 @@ describe("RIHO source extraction eligibility", () => {
       extraction_status: "pending",
     }));
     expect(selectResearchExtractionTargets(sources, 2)).toHaveLength(2);
+  });
+});
+
+
+describe("RIHO Tavily extraction execution", () => {
+  it("sends secondary and official pages to Tavily and records per-source outcomes", async () => {
+    const sources = [
+      {
+        url: "https://www.britannica.com/topic/mythology",
+        title: "Mythology",
+        extraction_status: "pending",
+        extracted_content: null as string | null,
+        extraction_error: null as string | null,
+      },
+      {
+        url: "https://www.gov.tr/official-page",
+        title: "Official page",
+        extraction_status: "pending",
+        extracted_content: null as string | null,
+        extraction_error: null as string | null,
+      },
+    ];
+    let requestedUrls: string[] = [];
+    const fetcher: typeof fetch = async (_input, init) => {
+      const body = JSON.parse(String(init?.body)) as { urls: string[] };
+      requestedUrls = body.urls;
+      return new Response(JSON.stringify({
+        results: [{
+          url: "https://www.britannica.com/topic/mythology#section",
+          raw_content: "Full extracted mythology text ".repeat(12),
+        }],
+        failed_results: [{
+          url: "https://www.gov.tr/official-page",
+          error: "robots_blocked",
+        }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+
+    await extractSelectedResearchSources(sources, "Mitoloji", "test-key", fetcher);
+
+    expect(requestedUrls).toEqual(sources.map((source) => source.url));
+    expect(sources[0].extraction_status).toBe("extracted");
+    expect(sources[0].extracted_content).toContain("Full extracted mythology text");
+    expect(sources[1].extraction_status).toBe("attempted_failed");
+    expect(sources[1].extraction_error).toBe("tavily_failed_result");
+  });
+
+  it("marks batch HTTP failures as attempted_failed rather than not_attempted", async () => {
+    const sources = [{
+      url: "https://example.com/article",
+      title: "Article",
+      extraction_status: "pending",
+      extracted_content: null as string | null,
+      extraction_error: null as string | null,
+    }];
+    const fetcher: typeof fetch = async () => new Response("unavailable", { status: 503 });
+
+    await extractSelectedResearchSources(sources, "query", "test-key", fetcher);
+
+    expect(sources[0].extraction_status).toBe("attempted_failed");
+    expect(sources[0].extraction_error).toBe("tavily_extract_http_503");
+  });
+
+  it("marks sources beyond the bounded batch as not_attempted", async () => {
+    const sources = Array.from({ length: 3 }, (_, index) => ({
+      url: `https://example${index}.com/article`,
+      extraction_status: "pending",
+      extracted_content: null as string | null,
+      extraction_error: null as string | null,
+    }));
+    const fetcher: typeof fetch = async () => new Response(JSON.stringify({ results: [] }), {
+      status: 200, headers: { "content-type": "application/json" },
+    });
+
+    await extractSelectedResearchSources(sources, "query", "test-key", fetcher, 2);
+
+    expect(sources.map((source) => source.extraction_status)).toEqual([
+      "attempted_failed",
+      "attempted_failed",
+      "not_attempted",
+    ]);
+    expect(sources[2].extraction_error).toBe("per_run_extraction_limit");
   });
 });
