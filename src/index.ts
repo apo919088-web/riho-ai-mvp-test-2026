@@ -1794,17 +1794,35 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // Retry once if the model truncated or mutated a supplied source URL. The
     // retry receives an exact server-authored URL map; strict validation remains
     // unchanged, so a second malformed answer still fails closed.
-    if (!answerComplete && answerValidationDiagnostics.some((item) => item.startsWith("source_register_url_mismatch_source_"))) {
-      const exactSourceMap = auditedSources.map((source, index) =>
-        "[" + (index + 1) + "] " + source.title + "\nEXACT URL (copy byte-for-byte): " + source.url
-      ).join("\n\n");
+    if (!answerComplete && answerValidationDiagnostics.some((item) =>
+      item.startsWith("source_register_url_mismatch_source_") ||
+      item.startsWith("citation_heading_not_found") ||
+      item.startsWith("citation_pdf_page_not_found") ||
+      item.startsWith("missing_concrete_citation_location")
+    )) {
+      const exactSourceMap = auditedSources.map((source, index) => {
+        const extractedText = (source.extracted_content || "").replace(/\\r\\n|\\n|\\r/g, "\n").replace(/\\r\n?/g, "\n");
+        const headings = extractedText.split("\n")
+          .map((line) => line.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*$/u)?.[1]?.trim())
+          .filter((heading): heading is string => Boolean(heading))
+          .slice(0, 30);
+        const pdfPages = [...extractedText.matchAll(/\[PDF SAYFA (\d+)\]/gu)].map((match) => match[1]);
+        const locatorLines = headings.length ? headings : extractedText.split("\n")
+          .map((line) => line.trim())
+          .filter((line) => line.length > 0 && line.length <= 120)
+          .slice(0, 20);
+        const locators = [...new Set([...locatorLines, ...pdfPages.map((page) => "PDF s. " + page)])];
+        return "[" + (index + 1) + "] " + source.title +
+          "\nEXACT URL (copy byte-for-byte): " + source.url +
+          "\nEXACT LOCATORS PRESENT IN EXTRACTED TEXT: " + (locators.length ? locators.join(" | ") : "No concrete locator was extracted.");
+      }).join("\n\n");
       const repairResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
         messages: [
           ...aiMessages,
           { role: "assistant", content: generatedResearchAnswer },
           {
             role: "user",
-            content: "The previous report failed strict source URL validation. Repair ONLY the source URLs in factual citations and the source register. Do not invent, shorten, normalize, decode, or reconstruct any URL. Copy the exact URL strings below byte-for-byte for the matching source numbers. Preserve findings, limitations, section headings, and citation locations; do not add claims. Return the complete corrected report only.\n\n" + exactSourceMap,
+            content: "The previous report failed strict source or citation-location validation. Repair only the incorrect source URLs and citation locators in factual citations and the source register. Copy each exact URL byte-for-byte for the matching source number. For every extracted HTML source, use a citation heading copied exactly from that source's EXACT LOCATORS list. For PDF sources, use only an actual listed PDF page. Never invent, shorten, normalize, decode, or reconstruct URLs or headings. If no valid locator is available, remove the unsupported factual claim rather than inventing a locator. Preserve the report structure and do not add claims. Return the complete corrected report only.\n\n" + exactSourceMap,
           },
         ],
         max_tokens: 8192,
