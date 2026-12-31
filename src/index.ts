@@ -8,7 +8,7 @@ import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from ".
 import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
-import { initialSourceExtractionState, researchSourceUrlsMatch, selectResearchExtractionTargets } from "./research-source-extraction";
+import { extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1460,79 +1460,17 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         });
       }
     }
-    // Extract all selected public web pages, not just .gov.tr pages. Official
-    // status remains a separate evidence-quality rule; it is not an extraction
-    // eligibility rule. PDFs stay on the page-aware PDF.js path.
-    const extractionTargets = selectResearchExtractionTargets(
+    // Extract every selected safe public HTML source, including secondary
+    // references. Official status remains an independent evidence-quality rule.
+    // PDFs stay on the supported page-aware reader path.
+    const extractionResult = await extractSelectedResearchSources(
       auditedSources.sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url))),
+      query,
+      tavilyApiKey,
+      fetch,
       20,
     );
-    const extractionTargetUrls = new Set(extractionTargets.map((source) => source.url));
-    for (const source of auditedSources) {
-      if (source.extraction_status === "pending" && !extractionTargetUrls.has(source.url)) {
-        source.extraction_status = "not_attempted";
-        source.extraction_error = "per_run_extraction_limit";
-      }
-    }
-    if (extractionTargets.length) {
-      try {
-        const extractionResponse = await fetch("https://api.tavily.com/extract", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            accept: "application/json",
-            authorization: "Bearer " + tavilyApiKey,
-          },
-          body: JSON.stringify({
-            urls: extractionTargets.map((source) => source.url),
-            extract_depth: "basic",
-            format: "markdown",
-            include_published_date: true,
-            query: query.slice(0, 500),
-            chunks_per_source: 5,
-            timeout: 20,
-          }),
-          signal: AbortSignal.timeout(25_000),
-        });
-        if (!extractionResponse.ok) {
-          for (const source of extractionTargets) {
-            source.extraction_status = "attempted_failed";
-            source.extraction_error = "tavily_extract_http_" + extractionResponse.status;
-          }
-          console.error("Tavily source extraction failed:", extractionResponse.status);
-        } else {
-          const extractionData = await extractionResponse.json() as {
-            results?: Array<{ url?: string; raw_content?: string }>;
-            failed_results?: Array<{ url?: string; error?: string }>;
-          };
-          for (const source of extractionTargets) {
-            const extracted = (Array.isArray(extractionData.results) ? extractionData.results : []).find((item) => {
-              if (typeof item.url !== "string") return false;
-              try {
-                const resultUrl = new URL(item.url);
-                const sourceUrl = new URL(source.url);
-                return researchSourceUrlsMatch(resultUrl.toString(), sourceUrl.toString());
-              } catch { return false; }
-            });
-            if (typeof extracted?.raw_content === "string" && extracted.raw_content.trim()) {
-              source.extracted_content = extracted.raw_content.trim().slice(0, 6_000);
-              source.extraction_status = "extracted";
-            } else {
-              const failedResult = (Array.isArray(extractionData.failed_results) ? extractionData.failed_results : [])
-                .find((item) => typeof item.url === "string" && researchSourceUrlsMatch(item.url, source.url));
-              source.extraction_status = "attempted_failed";
-              source.extraction_error = failedResult ? "tavily_failed_result" : "tavily_returned_no_readable_content";
-            }
-          }
-        }
-      } catch (error) {
-        for (const source of extractionTargets) {
-          source.extraction_status = "attempted_failed";
-          source.extraction_error = error instanceof Error && error.name === "TimeoutError" ? "tavily_extract_timeout" : "tavily_extract_network_error";
-        }
-        console.error("Tavily source extraction request failed:", error);
-      }
-    }
+    const extractionTargets = extractionResult.targets;
 
     // Recover failed official HTML extractions directly. PDFs remain on the
     // page-aware PDF.js path and are never treated as HTML.
