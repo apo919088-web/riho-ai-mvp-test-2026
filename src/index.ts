@@ -11,6 +11,7 @@ import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
 import { extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
 import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
+import { postTavilySearch } from "./tavily-search";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1175,24 +1176,16 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
 
     const searchAttempts = await Promise.all(searchQueries.map(async (searchQuery, queryIndex) => {
       try {
-        const response = await fetch("https://api.tavily.com/search", {
-          method: "POST",
-          headers: {
-            "content-type": "application/json",
-            "accept": "application/json",
-          },
-          body: JSON.stringify({
-            api_key: tavilyApiKey,
-            query: searchQuery,
-            search_depth: /(yekdem|yeka|mevzuat|başvuru|gerekli belgeler|yönetmelik|tebliğ)/iu.test(searchQuery) ? "advanced" : "basic",
-            max_results: 10,
-            include_answer: false,
-            include_published_date: true,
-            include_domains: buildResearchDomainHints(searchQuery),
-            include_domains_mode: "prefer",
-            language: "tr",
-          }),
-        });
+        const response = await postTavilySearch({
+          query: searchQuery,
+          search_depth: /(yekdem|yeka|mevzuat|başvuru|gerekli belgeler|yönetmelik|tebliğ)/iu.test(searchQuery) ? "advanced" : "basic",
+          max_results: 10,
+          include_answer: false,
+          include_published_date: true,
+          include_domains: buildResearchDomainHints(searchQuery),
+          include_domains_mode: "prefer",
+          language: "tr",
+        }, tavilyApiKey);
         if (!response.ok) {
           const providerError = (await response.clone().text()).slice(0, 1000);
           console.error("Tavily search failed:", response.status, providerError);
