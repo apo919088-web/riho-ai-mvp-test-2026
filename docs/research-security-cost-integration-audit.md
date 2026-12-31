@@ -21,7 +21,7 @@ Audit scope: the staging branch `feature/riho-unified-runtime-integration`. This
 - Research extraction accepts HTTPS URLs only, rejects credentials, non-default ports, IP-literal hosts and local/internal hostnames.
 - Cloudflare Worker uses `global_fetch_strictly_public` compatibility flag.
 - Official HTML/PDF fallback routes validate the allowlisted `.gov.tr` / Resmî Gazete host boundary and revalidate every redirect.
-- PDF proxy supports a single byte range, rejects upstream responses that ignore range requests, checks PDF content type, and enforces the byte limit while streaming as well as from Content-Length.
+- PDF proxy supports a single byte range, rejects upstream responses that ignore range requests, checks PDF content type, and enforces the 12 MiB cap from both Content-Length and the full-object size in Content-Range (including streamed-byte enforcement).
 - Browser-provided PDF text is never upgraded to verified evidence. Only server-controlled Browser Run extraction can mark PDF text as extracted.
 - Browser Run output is checked for page order, duplicate/out-of-range pages, page count, per-page text size and total extracted text size.
 - Tavily credentials are sent server-side in the Authorization Bearer header; they are not included in browser payloads.
