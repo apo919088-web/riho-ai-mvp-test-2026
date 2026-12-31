@@ -5,7 +5,7 @@ export { RihoAgentState } from "./agent-state";
  */
 import { Env, ChatMessage } from "./types";
 import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
-import { buildResearchQualityPlan, evaluateResearchQuality, hasGenericTopicMatch } from "./research-quality";
+import { buildResearchQualityPlan, evaluateResearchQuality, hasGenericTopicMatch, isSocialPlatformSource } from "./research-quality";
 import { hasLexicalEvidenceAnchor } from "./claim-evidence";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
@@ -674,6 +674,7 @@ export function isSourceRelevantToSearchQuery(
     .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
   const query = normalize(searchQuery);
   const source = normalize(title + " " + snippet);
+  if (sourceUrl && isSocialPlatformSource(sourceUrl)) return false;
 
   const technologyGroups: Array<{ pattern: RegExp; evidence: RegExp }> = [
     { pattern: /\bges\b|gunes enerjisi|solar/u, evidence: /\bges\b|gunes enerjisi|solar|fotovoltaik/u },

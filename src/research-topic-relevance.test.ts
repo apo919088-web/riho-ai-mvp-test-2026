@@ -27,6 +27,34 @@ describe("generic research topical relevance", () => {
     )).toBe(false);
   });
 
+  it("rejects social-network pages as factual research sources even when their snippets match", () => {
+    expect(isSourceRelevantToSearchQuery(
+      photosynthesisQuery,
+      "Fotosentez ve klorofil",
+      "Bitkiler fotosentez sırasında klorofil kullanır ve glikoz üretir.",
+      "https://www.instagram.com/p/example",
+    )).toBe(false);
+    expect(isSourceRelevantToSearchQuery(
+      photosynthesisQuery,
+      "Fotosentez ve bitkiler",
+      "Bitkiler fotosentez sırasında klorofil kullanır.",
+      "https://www.facebook.com/example",
+    )).toBe(false);
+  });
+
+  it("does not accept a generic query when it has no distinctive topical anchor", () => {
+    expect(hasGenericTopicMatch("Güneş ışığı enerji", "Güneş panelleri elektrik enerjisi üretir.")).toBe(false);
+  });
+
+  it("does not count social-network pages toward distinct-publisher full-text coverage", () => {
+    const plan = buildResearchQualityPlan(photosynthesisQuery);
+    const socialSources = [
+      extractedSource("https://www.instagram.com/p/example", "Fotosentez", "Fotosentez bitkilerde klorofil ile gerçekleşir. ".repeat(12)),
+      extractedSource("https://www.facebook.com/example", "Fotosentez", "Bitkiler fotosentez sırasında karbondioksit kullanır. ".repeat(12)),
+    ];
+    expect(evaluateResearchQuality(plan, socialSources).complete).toBe(false);
+  });
+
   it("accepts a source whose title and excerpt overlap with the requested photosynthesis topic", () => {
     expect(isSourceRelevantToSearchQuery(
       photosynthesisQuery,

@@ -21,6 +21,14 @@ Before provider extraction, RIHO rejects non-HTTPS URLs, embedded credentials, I
 
 A search snippet, title, domain suffix, or source-register entry is never equivalent to extracted evidence.
 
+## 1.2 General-topic relevance and publisher eligibility
+
+For ordinary research topics, search-result selection and extracted-text coverage must share a conservative topical-overlap check. Long queries require more than one distinctive topic anchor; broad words such as sunlight or energy cannot alone make an unrelated solar-panel page relevant. If a query contains no distinctive topic anchor, it cannot pass the general full-text coverage gate.
+
+Social-network pages (including Facebook, Instagram, LinkedIn, TikTok, X/Twitter, YouTube, Threads, Pinterest, and Snapchat) are excluded from factual publisher coverage even if an extraction provider returns readable text. They may be useful as discovery leads in future community-specific workflows, but do not count as factual full-text publishers here.
+
+Two distinct publisher domains establish only a minimum source-coverage floor. They do not establish editorial independence, semantic claim entailment, or truth.
+
 ## 2. Critical checks for broad GES support questions
 
 | Check | Required evidence | Cannot substitute |

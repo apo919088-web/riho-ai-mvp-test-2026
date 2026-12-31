@@ -88,6 +88,16 @@ const extracted = sources.filter((source) =>
   source.extracted_content.trim().length >= 250
 );
 const extractedSecondary = extracted.filter((source) => source.source_type === "secondary");
+const socialDomains = [
+  "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
+  "twitter.com", "youtube.com", "youtu.be", "threads.net", "pinterest.com", "snapchat.com",
+];
+const socialSources = sources.filter((source) => {
+  try {
+    const host = new URL(source.url).hostname.toLowerCase();
+    return socialDomains.some((domain) => host === domain || host.endsWith("." + domain));
+  } catch { return false; }
+});
 const publishers = new Set(extracted.map((source) => publisherKey(source.url)));
 const quality = result.research_quality || {};
 const summary = {
@@ -98,6 +108,7 @@ const summary = {
   selected_sources: sources.length,
   extracted_full_text_sources: extracted.length,
   extracted_secondary_sources: extractedSecondary.length,
+  social_platform_sources: socialSources.length,
   distinct_publishers_with_full_text: publishers.size,
   research_quality: {
     required: quality.required,
@@ -107,6 +118,7 @@ const summary = {
   extraction: result.source_extraction || null,
   source_outcomes: sources.map((source) => ({
     host: (() => { try { return new URL(source.url).hostname; } catch { return "invalid-url"; } })(),
+    title: source.title,
     source_type: source.source_type,
     extraction_status: source.extraction_status,
     extracted_chars: typeof source.extracted_content === "string" ? source.extracted_content.length : 0,
@@ -123,6 +135,12 @@ if (extractedSecondary.length < 1) {
 }
 if (publishers.size < 2) {
   throw new Error("Fewer than two distinct publishers supplied extracted full text");
+}
+if (socialSources.length > 0) {
+  throw new Error("Social-network pages were incorrectly selected as factual research sources");
+}
+if (result.source_extraction?.pdf_pages_require_page_reader > 0 && result.completion_status === "complete") {
+  throw new Error("The report was marked complete while official PDF pages still require the page reader");
 }
 if (quality.complete !== true || quality.verified < 1) {
   throw new Error("The generic research full-text source-coverage gate did not pass");

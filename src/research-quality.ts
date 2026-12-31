@@ -21,6 +21,20 @@ export type ResearchQualityRequirement = {
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
   .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
 
+const socialPlatformDomains = [
+  "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
+  "twitter.com", "youtube.com", "youtu.be", "threads.net", "pinterest.com", "snapchat.com",
+];
+
+export function isSocialPlatformSource(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return socialPlatformDomains.some((domain) => host === domain || host.endsWith("." + domain));
+  } catch {
+    return false;
+  }
+}
+
 const genericTopicStopWords = new Set([
   "icin", "olan", "olarak", "nedir", "hakkinda", "with", "from", "that", "this",
   "what", "when", "where", "which", "about", "the", "and", "for", "how", "does",
@@ -37,7 +51,7 @@ export function hasGenericTopicMatch(query: string, content: string): boolean {
   const topicTerms = normalize(query).split(/[^\p{L}\p{N}]+/u)
     .filter((term) => term.length >= 4 && !genericTopicStopWords.has(term))
     .filter((term) => !/^(?:gunes|isik|enerji|solar|sunlight|light|energy)/u.test(term));
-  if (!topicTerms.length) return true;
+  if (!topicTerms.length) return false;
 
   const sourceTerms = normalize(content).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const matched = topicTerms.filter((term) => {
@@ -86,6 +100,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       matches: (source) => {
         const content = extractedTextOf(source);
         return source.extraction_status === "extracted" && content.length >= 250 &&
+          !isSocialPlatformSource(source.url) &&
           hasGenericTopicMatch(query, source.extracted_content || "");
       },
     }];
