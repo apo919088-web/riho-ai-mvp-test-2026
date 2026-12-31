@@ -27,6 +27,17 @@ describe("RIHO source extraction eligibility", () => {
     expect(initialSourceExtractionState("https://example.com/document", "Annual PDF report")).toBe("blocked_unsupported");
   });
 
+  it("fails closed for EPUB files until a dedicated EPUB reader is integrated", () => {
+    expect(initialSourceExtractionState("https://www.example.gov.tr/report.epub", "Report")).toBe("blocked_unsupported");
+    expect(initialSourceExtractionState("https://publisher.example/book", "EPUB edition")).toBe("blocked_unsupported");
+    const sources = [{
+      url: "https://publisher.example/book.epub",
+      title: "EPUB book",
+      extraction_status: initialSourceExtractionState("https://publisher.example/book.epub", "EPUB book"),
+    }];
+    expect(selectResearchExtractionTargets(sources)).toHaveLength(0);
+  });
+
   it("blocks unsafe, local, non-HTTPS and IP-literal targets", () => {
     for (const url of [
       "http://example.com/page",
