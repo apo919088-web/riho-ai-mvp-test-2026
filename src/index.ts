@@ -2074,9 +2074,10 @@ export function isResearchAnswerComplete(
     if (requiredSections.includes("YEKDEM 2027 nihai liste") && !extractedStageExists("yekdem_final_list", /2027/u)) return fail("missing_yekdem_final_list");
   }
   const sourceRegister = registerMatch[0];
-  // Every numbered citation must itself be a clickable link; one linked source
-  // must not mask other bare citation numbers in the report.
-  if (/\[\d+\](?!\(https?:\/\/)|\[\d+(?:\s*,\s*\d+)+\]/.test(preAudit)) return fail("bare_numeric_citation");
+  // Every factual citation must itself be a clickable link. A plain list of
+  // source numbers is permitted only in the explicit extraction-status note.
+  const factualReport = preAudit.replace(/^\s*[-*]\s*\*\*Tam Metin Okuma Durumu:\*\*.*$/gim, "");
+  if (/\[\d+\](?!\(https?:\/\/)|\[\d+(?:\s*,\s*\d+)+\]/.test(factualReport)) return fail("bare_numeric_citation");
 
   // A URL alone is not an auditable source-register entry. Keep each
   // source's URL and read status together so citations cannot borrow evidence
