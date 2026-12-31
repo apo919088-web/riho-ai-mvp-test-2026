@@ -133,6 +133,16 @@ describe("research source discovery hints", () => {
   });
 
 
+  it("routes minimum-wage and labour research to official labour authorities", () => {
+    const query = "Türkiye'de 2026 yılında yürürlükte olan asgari ücret";
+    const domains = buildResearchDomainHints(query);
+    expect(domains).toContain("csgb.gov.tr");
+    expect(domains).toContain("resmigazete.gov.tr");
+    expect(domains).toContain("mevzuat.gov.tr");
+    expect(isLikelyCompetentAuthorityDomain("https://www.csgb.gov.tr/duyurular", query)).toBe(true);
+    expect(isLikelyCompetentAuthorityDomain("https://www.sgk.gov.tr/duyurular", "Türkiye istihdam ve SGK mevzuatı")).toBe(true);
+  });
+
   it("includes the water authority for hydroelectric research", () => {
     const domains = buildResearchDomainHints("Türkiye HES hidroelektrik yatırım destekleri");
     expect(domains).toContain("dsi.gov.tr");
