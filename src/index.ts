@@ -19,6 +19,7 @@ const MAX_BODY_BYTES = 64_000;
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 12_000;
 const MAX_RESEARCH_QUERY_CHARS = 5_000;
+const MAX_OFFICIAL_PDF_BYTES = 12 * 1024 * 1024;
 
 const SYSTEM_PROMPT =
   "You are RIHO AI, a helpful, friendly, and reliable assistant. Reply in the user's language unless asked otherwise. Be accurate, clear, and useful. Explain ideas with appropriate depth, but stay focused. Never claim that you searched the web, checked a source, verified a fact, or used a tool unless the server explicitly provided the corresponding result. Distinguish established facts, reasonable interpretations, and uncertainty. Always finish your answer with a complete sentence. For web research, use the server-provided current date and source publication/update dates as evidence. For current, latest, official, or in-force questions, prioritize current official primary sources over old PDFs and news summaries. Compare dates; never present an older strategy as current. Label older documents by their stated period and say they may have been superseded. Never invent dates. If evidence cannot establish which document is currently in force, say so. Cite only supplied search results and do not claim independent verification.";
@@ -384,6 +385,11 @@ async function handlePdfProxy(request: Request): Promise<Response> {
       return jsonResponse({ error: "Unexpected response from official PDF source", upstream_status: upstream.status }, 502);
     }
 
+    const declaredPdfBytes = Number(upstream.headers.get("content-length") || 0);
+    if (declaredPdfBytes > MAX_OFFICIAL_PDF_BYTES) {
+      return jsonResponse({ error: "Official PDF exceeds the 12 MB extraction limit" }, 413);
+    }
+
     const contentType = (upstream.headers.get("content-type") || "").toLowerCase();
     if (contentType && !contentType.includes("pdf") && !contentType.includes("octet-stream")) {
       return jsonResponse({ error: "The official source did not return a PDF response" }, 415);
@@ -403,7 +409,18 @@ async function handlePdfProxy(request: Request): Promise<Response> {
       if (value) responseHeaders.set(name, value);
     }
 
-    return new Response(upstream.body, {
+    let streamedBytes = 0;
+    const boundedBody = upstream.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        streamedBytes += chunk.byteLength;
+        if (streamedBytes > MAX_OFFICIAL_PDF_BYTES) {
+          controller.error(new Error("PDF_EXCEEDS_12_MB_LIMIT"));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    }));
+    return new Response(boundedBody, {
       status: upstream.status,
       headers: responseHeaders,
     });
