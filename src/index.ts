@@ -965,7 +965,7 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
   const taskId = "task_" + crypto.randomUUID().replace(/-/g, "");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(query));
   const inputHash = [...new Uint8Array(digest)].map((v) => v.toString(16).padStart(2, "0")).join("");
-  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("research-task:" + taskId));
+  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("riho-research-agent"));
   try {
     const created = await stub.createTask(taskId, "research_quality", inputHash);
     if (!created.created) return jsonResponse({ error: "Research task capacity is temporarily unavailable", code: created.error || "AGENT_TASK_CREATE_FAILED" }, 503);
