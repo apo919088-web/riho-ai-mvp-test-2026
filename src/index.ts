@@ -1518,8 +1518,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
               source.extracted_content = extracted.raw_content.trim().slice(0, 6_000);
               source.extraction_status = "extracted";
             } else {
+              const failedResult = (Array.isArray(extractionData.failed_results) ? extractionData.failed_results : [])
+                .find((item) => typeof item.url === "string" && researchSourceUrlsMatch(item.url, source.url));
               source.extraction_status = "attempted_failed";
-              source.extraction_error = "tavily_returned_no_readable_content";
+              source.extraction_error = failedResult ? "tavily_failed_result" : "tavily_returned_no_readable_content";
             }
           }
         }
