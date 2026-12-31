@@ -45,6 +45,10 @@ describe("RIHO source extraction eligibility", () => {
       "https://service.internal/path",
       "https://127.0.0.1/private",
       "https://[::1]/private",
+      "https://example.com:8443/private",
+      "https://user:pass@example.com/private",
+      "https://2130706433/private",
+      "https://metadata.google.internal/latest/meta-data",
     ]) {
       expect(isSafeResearchExtractionUrl(url), url).toBe(false);
       expect(initialSourceExtractionState(url)).toBe("blocked_unsupported");
