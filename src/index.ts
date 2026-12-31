@@ -389,6 +389,23 @@ async function handlePdfProxy(request: Request): Promise<Response> {
     if (declaredPdfBytes > MAX_OFFICIAL_PDF_BYTES) {
       return jsonResponse({ error: "Official PDF exceeds the 12 MB extraction limit" }, 413);
     }
+    if (range) {
+      // Content-Length on a 206 response is only the current chunk. Enforce the
+      // limit against the complete object size from Content-Range as well, or
+      // a large PDF could bypass the cap through many small range requests.
+      const contentRange = upstream.headers.get("content-range") || "";
+      const totalMatch = contentRange.match(/^bytes\\s+\\d+-\\d+\\/(\\d+)$/i);
+      if (!totalMatch) {
+        return jsonResponse({ error: "Official PDF source returned an invalid byte-range size" }, 502);
+      }
+      const totalPdfBytes = Number(totalMatch[1]);
+      if (!Number.isSafeInteger(totalPdfBytes) || totalPdfBytes < 1) {
+        return jsonResponse({ error: "Official PDF source returned an invalid byte-range size" }, 502);
+      }
+      if (totalPdfBytes > MAX_OFFICIAL_PDF_BYTES) {
+        return jsonResponse({ error: "Official PDF exceeds the 12 MB extraction limit" }, 413);
+      }
+    }
 
     const contentType = (upstream.headers.get("content-type") || "").toLowerCase();
     if (contentType && !contentType.includes("pdf") && !contentType.includes("octet-stream")) {
