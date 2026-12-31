@@ -1465,7 +1465,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // eligibility rule. PDFs stay on the page-aware PDF.js path.
     const extractionTargets = selectResearchExtractionTargets(
       auditedSources.sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url))),
-      16,
+      20,
     );
     const extractionTargetUrls = new Set(extractionTargets.map((source) => source.url));
     for (const source of auditedSources) {
