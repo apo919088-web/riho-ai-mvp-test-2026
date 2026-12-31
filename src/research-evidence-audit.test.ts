@@ -49,3 +49,21 @@ describe("research evidence audit — adversarial numeric and locator cases", ()
     expect(extractEvidenceLocatorExcerpt(document, "Yürürlük Tarihi")).toBeNull();
   });
 });
+
+import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
+
+describe("PDF evidence trust boundary", () => {
+  it("never promotes complete browser-supplied PDF text to verified extraction", () => {
+    expect(clientSuppliedPdfTrustStatus(false)).toEqual({
+      extraction_status: "attempted_failed",
+      extraction_error: "client_supplied_pdf_text_not_server_verified",
+    });
+  });
+
+  it("keeps partial browser-supplied PDF text explicitly unverified", () => {
+    expect(clientSuppliedPdfTrustStatus(true)).toEqual({
+      extraction_status: "attempted_failed",
+      extraction_error: "client_supplied_pdf_text_not_server_verified_and_partial",
+    });
+  });
+});
