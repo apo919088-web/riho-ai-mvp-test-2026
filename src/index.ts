@@ -541,13 +541,13 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 export function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|güneş\\s+enerjisi|gunes\\s+enerjisi|güneş\\s+panel|gunes\\s+panel|fotovoltaik|solar|rüzgâr|ruzgar|ges\\b|res\\b|hes\\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
+  if (!/(yenilenebilir enerji|güneş\s+enerjisi|gunes\s+enerjisi|güneş\s+panel|gunes\s+panel|fotovoltaik|solar|rüzgâr|ruzgar|ges\b|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
   const year = normalized.match(/\b20\d{2}\b/u)?.[0] || String(new Date().getUTCFullYear());
   const nextYear = String(Number(year) + 1);
   const yearRange = year + " " + nextYear;
   const technologies = [
-    { pattern: /güneş\\s+enerjisi|gunes\\s+enerjisi|güneş\\s+panel|gunes\\s+panel|\\bges\\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
+    { pattern: /güneş\s+enerjisi|gunes\s+enerjisi|güneş\s+panel|gunes\s+panel|\bges\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
     { pattern: /rüzgâr|ruzgar|\bres\b|wind/u, label: "rüzgâr enerjisi RES" },
     { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|\bhes\b/u, label: "hidroelektrik enerji HES" },
     { pattern: /biyokütle|biyokutle|biomass/u, label: "biyokütle enerji yatırımı" },
@@ -586,7 +586,7 @@ export function buildDeterministicCoverageQueries(query: string): string[] {
   // A broad GES support request must not collapse into a single YEKA result
   // search. Discover the separate legal/financial routes that can apply to
   // utility-scale, commercial rooftop and self-consumption projects.
-  if (/(güneş\\s+(?:enerjisi|panel)|gunes\\s+(?:enerjisi|panel)|\\bges\\b|fotovoltaik|solar)/u.test(normalized) &&
+  if (/(güneş\s+(?:enerjisi|panel)|gunes\s+(?:enerjisi|panel)|\bges\b|fotovoltaik|solar)/u.test(normalized) &&
       !/(rüzgâr|ruzgar|\bres\b|hidroelektrik|hidrolik|\bhes\b|biyokütle|biyokutle|biyogaz)/u.test(normalized) &&
       /(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru|şart|sart|koşul|kosul)/u.test(normalized)) {
     queries.push(
