@@ -27,7 +27,7 @@ function isIpLiteral(hostname: string): boolean {
 export function canonicalizeResearchSourceUrl(rawUrl: string): string | null {
   try {
     const url = new URL(rawUrl);
-    if (url.protocol !== "https:" || url.username || url.password) return null;
+    if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) return null;
     url.hash = "";
     url.searchParams.sort();
     return url.toString();
