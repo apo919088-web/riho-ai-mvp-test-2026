@@ -50,10 +50,16 @@ export function initialSourceExtractionState(
   url: string,
   title = "",
 ): SourceExtractionState {
-  if (/\.pdf(?:$|[?#])/i.test(url) || /\bpdf\b/i.test(title)) {
-    return "pdf_page_reader_required";
+  const canonical = canonicalizeResearchSourceUrl(url);
+  if (!canonical) return "blocked_unsupported";
+  const host = new URL(canonical).hostname.toLowerCase();
+  const isPdf = /\.pdf(?:$|[?#])/i.test(url) || /\bpdf\b/i.test(title);
+  if (isPdf) {
+    const officialPdfHost = host === "resmigazete.gov.tr" ||
+      host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+    return officialPdfHost ? "pdf_page_reader_required" : "blocked_unsupported";
   }
-  return isSafeResearchExtractionUrl(url) ? "pending" : "blocked_unsupported";
+  return isSafeResearchExtractionUrl(canonical) ? "pending" : "blocked_unsupported";
 }
 
 /** Select every eligible selected source, regardless of official/secondary type. */
