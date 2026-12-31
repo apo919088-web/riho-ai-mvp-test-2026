@@ -1,0 +1,131 @@
+const required = ["GITHUB_TOKEN", "GITHUB_REPOSITORY", "GITHUB_PR_NUMBER", "PREVIEW_COMMIT"];
+for (const key of required) {
+  if (!process.env[key]) throw new Error("Missing required environment variable: " + key);
+}
+
+const { GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_PR_NUMBER, PREVIEW_COMMIT } = process.env;
+const shortSha = PREVIEW_COMMIT.slice(0, 7);
+const commentsUrl = `https://api.github.com/repos/${GITHUB_REPOSITORY}/issues/${GITHUB_PR_NUMBER}/comments?per_page=100`;
+
+async function findPreviewUrl() {
+  for (let attempt = 1; attempt <= 60; attempt += 1) {
+    const response = await fetch(commentsUrl, {
+      headers: {
+        accept: "application/vnd.github+json",
+        authorization: "Bearer " + GITHUB_TOKEN,
+        "x-github-api-version": "2022-11-28",
+      },
+    });
+    if (!response.ok) {
+      throw new Error("GitHub PR comment lookup failed: HTTP " + response.status);
+    }
+    const comments = await response.json();
+    const botComments = comments.filter((comment) =>
+      typeof comment.body === "string" &&
+      comment.body.includes("[cloudflare-bot-data]") &&
+      comment.body.includes("<td>" + shortSha + "</td>")
+    );
+    for (const comment of botComments.reverse()) {
+      const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
+      if (match && comment.body.includes("<td>Preview</td>")) return match[0];
+    }
+    console.log("Waiting for Cloudflare Preview for " + shortSha + " (" + attempt + "/60)");
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+  }
+  throw new Error("Cloudflare did not publish a Preview URL for commit " + shortSha + " within 10 minutes");
+}
+
+function publisherKey(rawUrl) {
+  const host = new URL(rawUrl).hostname.toLowerCase().replace(/^www\./u, "");
+  const labels = host.split(".").filter(Boolean);
+  if (labels.length < 2) return host;
+  const compoundSuffixes = new Set([
+    "com.tr", "gov.tr", "org.tr", "net.tr", "edu.tr",
+    "co.uk", "com.au", "co.nz", "com.br", "co.jp", "co.in", "com.mx",
+  ]);
+  const suffix = labels.slice(-2).join(".");
+  return labels.slice(-(compoundSuffixes.has(suffix) ? 3 : 2)).join(".");
+}
+
+const previewUrl = await findPreviewUrl();
+console.log("Preview commit: " + shortSha);
+console.log("Preview URL: " + previewUrl);
+
+const query = "Fotosentez: yeşil bitkiler güneş ışığını kullanarak su ve karbondioksitten nasıl şeker üretir ve oksijen açığa çıkarır?";
+const payload = {
+  query,
+  messages: [{
+    role: "user",
+    content: query + " Lütfen yalnızca getirilen kaynaklara dayan; hangi sayfaların tam metninin okunduğunu ve hangi noktaların doğrulanamadığını açıkça belirt.",
+  }],
+  assistant_mode: "personal",
+  response_style: "balanced",
+  preferred_language: "tr",
+};
+
+const response = await fetch(previewUrl + "/api/research", {
+  method: "POST",
+  headers: { "content-type": "application/json", accept: "application/json" },
+  body: JSON.stringify(payload),
+  signal: AbortSignal.timeout(240_000),
+});
+const raw = await response.text();
+if (!response.ok) {
+  throw new Error("Live Preview research request failed: HTTP " + response.status + "; body=" + raw.slice(0, 1200));
+}
+
+let result;
+try {
+  result = JSON.parse(raw);
+} catch {
+  throw new Error("Preview returned non-JSON research output: " + raw.slice(0, 500));
+}
+
+const sources = Array.isArray(result.sources) ? result.sources : [];
+const extracted = sources.filter((source) =>
+  source.extraction_status === "extracted" &&
+  typeof source.extracted_content === "string" &&
+  source.extracted_content.trim().length >= 250
+);
+const extractedSecondary = extracted.filter((source) => source.source_type === "secondary");
+const publishers = new Set(extracted.map((source) => publisherKey(source.url)));
+const quality = result.research_quality || {};
+const summary = {
+  http_status: response.status,
+  research_status: result.research_status,
+  completion_status: result.completion_status,
+  search_queries: Array.isArray(result.search_coverage) ? result.search_coverage.length : 0,
+  selected_sources: sources.length,
+  extracted_full_text_sources: extracted.length,
+  extracted_secondary_sources: extractedSecondary.length,
+  distinct_publishers_with_full_text: publishers.size,
+  research_quality: {
+    required: quality.required,
+    verified: quality.verified,
+    complete: quality.complete,
+  },
+  extraction: result.source_extraction || null,
+  source_outcomes: sources.map((source) => ({
+    host: (() => { try { return new URL(source.url).hostname; } catch { return "invalid-url"; } })(),
+    source_type: source.source_type,
+    extraction_status: source.extraction_status,
+    extracted_chars: typeof source.extracted_content === "string" ? source.extracted_content.length : 0,
+  })),
+};
+console.log(JSON.stringify(summary, null, 2));
+
+if (!sources.length) throw new Error("Live research returned no sources");
+if (!result.source_extraction || result.source_extraction.html_pages_selected < 1) {
+  throw new Error("Live research did not attempt HTML full-text extraction");
+}
+if (extractedSecondary.length < 1) {
+  throw new Error("No secondary source produced at least 250 characters of extracted full text");
+}
+if (publishers.size < 2) {
+  throw new Error("Fewer than two distinct publishers supplied extracted full text");
+}
+if (quality.complete !== true || quality.verified < 1) {
+  throw new Error("The generic research full-text source-coverage gate did not pass");
+}
+
+console.log("PASS: live Preview search, extraction, secondary-source reading, and distinct-publisher coverage.");
