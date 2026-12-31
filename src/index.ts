@@ -6,6 +6,8 @@ export { RihoAgentState } from "./agent-state";
 import { Env, ChatMessage } from "./types";
 import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
 import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
+import { resolveChatProvider } from "./integrations/provider-policy";
+import type { RihoProviderId } from "./integrations/contracts";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -148,7 +150,7 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       return jsonResponse({ error: "Invalid request body" }, 400);
     }
-    const body = parsed as { messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown };
+    const body = parsed as { messages?: unknown; assistant_mode?: unknown; response_style?: unknown; preferred_language?: unknown; provider?: unknown };
     if (!Array.isArray(body.messages)) {
       return jsonResponse({ error: "messages must be an array" }, 400);
     }
@@ -171,6 +173,16 @@ async function handleChatRequest(request: Request, env: Env): Promise<Response> 
     if (!messages.length || messages[messages.length - 1].role !== "user") {
       return jsonResponse({ error: "A user message is required" }, 400);
     }
+
+    // Provider choice is server-validated. Browser JSON cannot manufacture trusted identity, consent, or budget context.
+    let selectedProvider: RihoProviderId;
+    try {
+      selectedProvider = resolveChatProvider(body.provider === undefined ? undefined : body.provider as RihoProviderId);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "PROVIDER_SELECTION_FAILED";
+      return jsonResponse({ error: code === "UNSUPPORTED_PROVIDER" ? "Unsupported AI provider" : "External providers require RIHO authentication, explicit consent and server-side budget controls.", code }, code === "UNSUPPORTED_PROVIDER" ? 400 : 403);
+    }
+    if (selectedProvider !== "cloudflare-workers-ai") return jsonResponse({ error: "Selected provider is not currently available", code: "PROVIDER_NOT_READY" }, 503);
 
     // The system prompt is always created by the server. Client-supplied system
     // messages are rejected above and can never replace these instructions.
@@ -859,6 +871,31 @@ export async function mapWithConcurrency<T, R>(
   return results;
 }
 
+/** Temporary semantic index for extracted official evidence; namespace is task-isolated. */
+async function rankResearchSourcesWithVectorMemory(query: string, sources: Array<{ title: string; url: string; extracted_content: string | null; extraction_status: string }>, env: Env, taskId: string): Promise<void> {
+  const namespace = "research_" + taskId;
+  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("research-task:" + taskId));
+  const eligible = sources.filter((source) => source.extraction_status === "extracted" && typeof source.extracted_content === "string" && source.extracted_content.trim().length >= 80).slice(0, 8);
+  if (!eligible.length) return;
+  try {
+    await mapWithConcurrency(eligible, 3, async (source) => {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source.url));
+      const hash = [...new Uint8Array(digest)].map((v) => v.toString(16).padStart(2, "0")).join("");
+      const stored = await stub.upsertTextVector("vec_" + hash, (source.title + "\n" + source.extracted_content).slice(0, 4_000), { namespace, source_type: "research_source", source_id: hash, language: "tr" });
+      if (!stored.stored) throw new Error(stored.error || "VECTOR_STORE_FAILED");
+    });
+    const hits = await stub.searchTextVectors(query, namespace, eligible.length);
+    const ranks = new Map(hits.map((hit, index) => [hit.metadata.source_id, index]));
+    const rankByUrl = new Map<string, number>();
+    for (const source of eligible) {
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source.url));
+      const hash = [...new Uint8Array(digest)].map((v) => v.toString(16).padStart(2, "0")).join("");
+      rankByUrl.set(source.url, ranks.get(hash) ?? Number.MAX_SAFE_INTEGER);
+    }
+    sources.sort((a, b) => (rankByUrl.get(a.url) ?? Number.MAX_SAFE_INTEGER) - (rankByUrl.get(b.url) ?? Number.MAX_SAFE_INTEGER));
+  } catch (error) { console.error("Research vector ranking unavailable:", error); }
+  finally { try { await stub.deleteVectorNamespace(namespace); } catch (error) { console.error("Research vector namespace cleanup failed:", error); } }
+}
 export async function fetchOfficialHtmlFallback(
   rawUrl: string,
   fetcher: typeof fetch = fetch,
@@ -917,7 +954,35 @@ export function suppressFalseFutureDateReport(answer: string, currentDate = new 
     "Resmî kaynakların içerikleri ayrıca okunup doğrulanmadan yayımlanma durumu hakkında sonuç çıkarılmayacaktır.";
 }
 
+/** Create a private lifecycle record around each configured research execution. */
 async function handleResearchRequest(request: Request, env: Env): Promise<Response> {
+  const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
+  if (!tavilyApiKey) return handleResearchRequestCore(request, env);
+  let query = "";
+  try { const body = await request.clone().json() as { query?: unknown }; if (typeof body?.query === "string") query = body.query.trim(); }
+  catch { return handleResearchRequestCore(request, env); }
+  if (!query || query.length > MAX_RESEARCH_QUERY_CHARS) return handleResearchRequestCore(request, env);
+  const taskId = "task_" + crypto.randomUUID().replace(/-/g, "");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(query));
+  const inputHash = [...new Uint8Array(digest)].map((v) => v.toString(16).padStart(2, "0")).join("");
+  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("research-task:" + taskId));
+  try {
+    const created = await stub.createTask(taskId, "research_quality", inputHash);
+    if (!created.created) return jsonResponse({ error: "Research task capacity is temporarily unavailable", code: created.error || "AGENT_TASK_CREATE_FAILED" }, 503);
+    if (!await stub.updateTaskStatus(taskId, "running")) { await stub.updateTaskStatus(taskId, "failed"); return jsonResponse({ error: "Research task could not start", code: "AGENT_TASK_START_FAILED" }, 503); }
+    const headers = new Headers(request.headers); headers.set("x-riho-internal-task-id", taskId);
+    const response = await handleResearchRequestCore(new Request(request, { headers }), env);
+    const payload = await response.clone().json().catch(() => null) as { completion_status?: unknown } | null;
+    await stub.updateTaskStatus(taskId, response.ok && payload?.completion_status === "complete" ? "completed" : "failed");
+    return response;
+  } catch (error) {
+    try { await stub.updateTaskStatus(taskId, "failed"); } catch { /* best-effort terminal state */ }
+    console.error("Research agent task failed:", error);
+    return jsonResponse({ error: "Research task failed", code: "AGENT_TASK_FAILED" }, 500);
+  }
+}
+
+async function handleResearchRequestCore(request: Request, env: Env): Promise<Response> {
   // Preview can use its own uniquely named secret; Production keeps using TAVILY_API_KEY.
   const tavilyApiKey = env.TAVILY_API_KEY_PREVIEW || env.TAVILY_API_KEY;
   if (!tavilyApiKey) {
@@ -1472,6 +1537,9 @@ async function handleResearchRequest(request: Request, env: Env): Promise<Respon
       }
       return source;
     });
+
+    const internalTaskId = request.headers.get("x-riho-internal-task-id");
+    if (internalTaskId) await rankResearchSourcesWithVectorMemory(query, auditedSources, env, internalTaskId);
 
     const requiredSearchQueries = buildDeterministicCoverageQueries(query);
     const missingRequiredSearchQueries = requiredSearchQueries.filter((requiredQuery) => {
