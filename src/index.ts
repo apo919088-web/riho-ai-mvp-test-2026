@@ -2003,7 +2003,7 @@ export function isResearchAnswerComplete(
     /^\s*\|[^\n]*(?:başlık|konu|alan)[^\n]*\|[^\n]*(?:kanıt|durum)[^\n]*\|/i.test(line)
   );
   const hasEvidenceStatusTable = headerIndex >= 0 &&
-    /^\s*\|(?:\s*:?-{3,}:?\|)+\s*$/.test(tableLines[headerIndex + 1] || "") &&
+    /^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/.test(tableLines[headerIndex + 1] || "") &&
     /^\s*\|[^\n]+\|\s*$/.test(tableLines[headerIndex + 2] || "");
   if (!hasEvidenceStatusTable) return fail("missing_evidence_status_table");
   const evidenceTableRows: string[] = [];
