@@ -1408,10 +1408,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       }, 502);
     }
 
-    // Retrieve the actual text of a bounded set of official HTML pages.
-    // Search snippets alone are discovery evidence; direct extraction gives
-    // the model the source document's own text. PDFs remain on the page-aware
-    // PDF.js path so citations can retain their real PDF page numbers.
+    // Retrieve actual text from selected public HTML pages, including
+    // secondary sources. Search snippets remain discovery metadata only.
+    // PDFs stay on the page-aware PDF.js path to preserve real page numbers.
     const auditedSources = sources.map((source) => ({
       ...source,
       extracted_content: null as string | null,
@@ -1423,15 +1422,14 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         try {
           const sourceUrl = new URL(source.url);
           const documentUrl = new URL(document.url);
-          return sourceUrl.origin === documentUrl.origin && sourceUrl.pathname === documentUrl.pathname &&
-            sourceUrl.searchParams.toString() === documentUrl.searchParams.toString();
+          return researchSourceUrlsMatch(sourceUrl.toString(), documentUrl.toString());
         } catch { return false; }
       });
       if (attached) {
         source.extracted_content = attached.pages
           .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
           .join("\n\n");
-        source.extraction_status = attached.partial ? "failed" : "extracted";
+        source.extraction_status = attached.partial ? "attempted_failed" : "extracted";
         source.extraction_error = attached.partial ? "pdf_partial_read" : null;
       }
     }
@@ -1440,8 +1438,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         try {
           const sourceUrl = new URL(source.url);
           const documentUrl = new URL(attached.url);
-          return sourceUrl.origin === documentUrl.origin && sourceUrl.pathname === documentUrl.pathname &&
-            sourceUrl.searchParams.toString() === documentUrl.searchParams.toString();
+          return researchSourceUrlsMatch(sourceUrl.toString(), documentUrl.toString());
         } catch { return false; }
       });
       if (!alreadyIncluded) {
@@ -1458,7 +1455,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           extracted_content: attached.pages
             .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
             .join("\n\n"),
-          extraction_status: attached.partial ? "failed" : "extracted",
+          extraction_status: attached.partial ? "attempted_failed" : "extracted",
           extraction_error: attached.partial ? "pdf_partial_read" : null,
         });
       }
@@ -1477,7 +1474,6 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         source.extraction_error = "per_run_extraction_limit";
       }
     }
-    let extractionFailureCount = 0;
     if (extractionTargets.length) {
       try {
         const extractionResponse = await fetch("https://api.tavily.com/extract", {
@@ -1499,7 +1495,6 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           signal: AbortSignal.timeout(25_000),
         });
         if (!extractionResponse.ok) {
-          extractionFailureCount = extractionTargets.length;
           for (const source of extractionTargets) {
             source.extraction_status = "attempted_failed";
             source.extraction_error = "tavily_extract_http_" + extractionResponse.status;
@@ -1525,12 +1520,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
             } else {
               source.extraction_status = "attempted_failed";
               source.extraction_error = "tavily_returned_no_readable_content";
-              extractionFailureCount++;
             }
           }
         }
       } catch (error) {
-        extractionFailureCount = extractionTargets.length;
         for (const source of extractionTargets) {
           source.extraction_status = "attempted_failed";
           source.extraction_error = error instanceof Error && error.name === "TimeoutError" ? "tavily_extract_timeout" : "tavily_extract_network_error";
