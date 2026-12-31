@@ -175,5 +175,18 @@ if (result.source_extraction?.pdf_pages_require_page_reader > 0 && result.comple
 if (quality.complete !== true || quality.verified < 1) {
   throw new Error("The generic research full-text source-coverage gate did not pass");
 }
+// A source-coverage pass is not the same as a complete, validated answer.
+// The live acceptance test must fail on any incomplete report, and surface
+// deterministic diagnostics so the failing gate can be fixed rather than hidden.
+if (result.completion_status !== "complete") {
+  const diagnostics = Array.isArray(result.completion_diagnostics)
+    ? result.completion_diagnostics.join(", ")
+    : "no_completion_diagnostics";
+  throw new Error(
+    "Live research report is not complete: " +
+    String(result.completion_status || "missing_completion_status") +
+    " (" + diagnostics + ")",
+  );
+}
 
-console.log("PASS: live Preview search, HTML extraction, secondary-source reading, server-controlled PDF page extraction, and distinct-publisher coverage.");
+console.log("PASS: live Preview search, HTML extraction, secondary-source reading, server-controlled PDF page extraction, distinct-publisher coverage, and complete report validation.");
