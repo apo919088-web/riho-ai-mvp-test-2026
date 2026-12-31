@@ -9,7 +9,7 @@ Audit scope: the staging branch `feature/riho-unified-runtime-integration`. This
 | Request JSON body | 64,000 bytes | Checked from declared length and actual UTF-8 body size. |
 | Research query | 5,000 characters | Rejected before provider work when exceeded. |
 | Chat messages | 40 messages; 12,000 characters each | Only user/assistant roles are accepted from the browser. |
-| Research planning | Up to 16 search queries | Tavily search currently uses up to 10 results per query; searches run concurrently. |
+| Research planning | Up to 16 search queries | Tavily search currently uses up to 10 results per query and at most 4 concurrent provider requests. |
 | Tavily extraction | Up to 20 selected URLs per run | Basic extraction, up to 5 chunks/source, 20-second provider timeout, 25-second client timeout; extracted text is truncated to 6,000 characters/source. |
 | Model output | 8,192 max tokens per research answer | This is an output cap, not a measured token charge. |
 | Official PDFs | Up to 2 per run, sequentially | Each PDF proxy is capped at 12 MiB; page reader accepts at most 40 pages and 36,000 characters per PDF. |
@@ -35,7 +35,7 @@ Remaining cost-control work before a paid/public launch:
 1. Add authenticated account-level daily/monthly quotas in addition to approximate per-IP limits.
 2. Capture provider-reported token/usage metadata where available and persist per-request cost telemetry.
 3. Add a server-side hard budget circuit breaker for Tavily, Workers AI and Browser Run.
-4. Bound concurrent Tavily search fan-out (currently up to 16 parallel search requests) and test overload behavior.
+4. Add overload/backpressure tests for the four-request Tavily concurrency bound.
 5. Alert on repeated 429/5xx, extraction timeouts, PDF limit hits and abnormal per-IP spend patterns.
 
 ## Integration compatibility
