@@ -2162,11 +2162,25 @@ export function isResearchAnswerComplete(
     const lineEnd = findingText.indexOf("\n", match.index);
     const fullCitationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd);
     const citationLine = fullCitationLine.toLocaleLowerCase("tr-TR");
-    const claimText = fullCitationLine.slice(0, Math.max(0, (match.index ?? lineStart) - lineStart));
-    const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationLine);
-    const locatorMatch = citationLine.match(/(?:bölüm|başlık)\s*:\s*([^.;|)]+)|pdf\s*s\.?\s*(\d+)/i);
-    const hasConcreteLocation = Boolean(locatorMatch);
-    const claimTextWithoutLocationNote = citationLine
+    const citationOffset = Math.max(0, (match.index ?? lineStart) - lineStart);
+    const claimText = fullCitationLine.slice(0, citationOffset);
+    // Resolve the locator attached to this exact citation, not the first
+    // locator on the whole line. Models often cite multiple sources in one
+    // sentence, each with a different section heading.
+    const citationSuffixStart = citationOffset + match[0].length;
+    const followingCitation = fullCitationLine.slice(citationSuffixStart).search(/\[\d+\]\(https?:\/\//);
+    const citationSuffix = fullCitationLine.slice(
+      citationSuffixStart,
+      followingCitation < 0 ? undefined : citationSuffixStart + followingCitation,
+    );
+    const citationSuffixLower = citationSuffix.toLocaleLowerCase("tr-TR");
+    const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationSuffixLower);
+    const pdfPageMatch = citationSuffix.match(/pdf\s*s\.?\s*(\d+)/i);
+    const headingMatch = citationSuffix.match(/\(\s*(?:bölüm|başlık)\s*:\s*([^.;|)]+)\s*\)|\(\s*([^()]+?)\s*\)/i);
+    const heading = headingMatch?.[1]?.trim() || headingMatch?.[2]?.trim();
+    const citedPdfPage = pdfPageMatch?.[1];
+    const hasConcreteLocation = Boolean(heading || citedPdfPage);
+    const claimTextWithoutLocationNote = (claimText + " " + citationSuffixLower)
       .replace(/konum doğrulanmadı|konum tespit edilmedi/g, "");
     const claimExplicitlyUnverified = /doğrulanmadı|doğrulanamadı|teyit edilemedi|kanıtlanmadı|not verified|not yet extracted/.test(claimTextWithoutLocationNote);
 
@@ -2178,8 +2192,6 @@ export function isResearchAnswerComplete(
         if (!locationUnverified || !claimExplicitlyUnverified) return fail("unread_source_cited_as_verified");
       } else {
         if (!hasConcreteLocation || locationUnverified) return fail("missing_concrete_citation_location");
-        const heading = locatorMatch?.[1]?.trim();
-        const citedPdfPage = locatorMatch?.[2];
         let citedEvidenceExcerpt = actualSource.extracted_content || "";
         if (heading) {
           const excerpt = extractEvidenceLocatorExcerpt(citedEvidenceExcerpt, heading);
