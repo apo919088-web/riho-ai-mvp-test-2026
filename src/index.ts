@@ -874,7 +874,7 @@ export async function mapWithConcurrency<T, R>(
 /** Temporary semantic index for extracted official evidence; namespace is task-isolated. */
 async function rankResearchSourcesWithVectorMemory(query: string, sources: Array<{ title: string; url: string; extracted_content: string | null; extraction_status: string }>, env: Env, taskId: string): Promise<void> {
   const namespace = "research_" + taskId;
-  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("research-task:" + taskId));
+  const stub = env.RIHO_AGENT_STATE.get(env.RIHO_AGENT_STATE.idFromName("riho-research-agent"));
   const eligible = sources.filter((source) => source.extraction_status === "extracted" && typeof source.extracted_content === "string" && source.extracted_content.trim().length >= 80).slice(0, 8);
   if (!eligible.length) return;
   try {
