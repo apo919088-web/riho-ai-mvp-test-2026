@@ -54,3 +54,15 @@ The initial adapter is a server-only module with a fixed official API endpoint a
 3. Review Ruflo and Flash-MoE against actual runtime/hardware constraints.
 4. Keep RuView isolated until hardware and data protection feasibility is proven.
 5. Add end-to-end staging tests for the integrated agent, embedding and vector-memory flow.
+
+## Integrated runtime path (staging)
+
+- Chat requests pass the requested provider through `resolveChatProvider`. Omitted provider and explicit Workers AI stay on the existing streaming Workers AI route. Browser JSON cannot manufacture trusted identity, consent, or budget context; OpenAI fails closed until those server-side systems exist.
+- Each configured web-research execution creates a private SQLite agent task, transitions queued to running to completed/failed, and retains only a SHA-256 query fingerprint plus bounded lifecycle metadata.
+- Extracted official-source text is embedded transiently with BGE-M3 and ranked in a task-isolated RuVector namespace. Raw text is not persisted. The namespace is deleted after ranking; the task-expiry lifecycle job clears orphaned vectors if execution terminates unexpectedly.
+- Vector memory is currently a per-research-run semantic evidence index, not cross-session personal memory. Persistent user memory must wait for authenticated tenant identity, explicit opt-in, retention/deletion policy, and user-facing controls.
+- Tavily search, source extraction, PDF page reading, evidence checks, and answer generation remain one research pipeline. Research is marked complete only when deterministic coverage/evidence checks pass.
+
+## Release gates still intentionally closed
+
+OpenAI is not user-callable until RIHO has a verified identity/session source, stored provider consent, per-user budget reservation/settlement, abuse controls, and the server secret. Ruflo, RuView, and Flash-MoE remain candidates pending independent runtime, license, hardware, and security validation.
