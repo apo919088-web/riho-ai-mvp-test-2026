@@ -8,6 +8,7 @@ import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from ".
 import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
+import { initialSourceExtractionState, researchSourceUrlsMatch, selectResearchExtractionTargets } from "./research-source-extraction";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1414,11 +1415,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const auditedSources = sources.map((source) => ({
       ...source,
       extracted_content: null as string | null,
-      extraction_status: (source.source_type !== "government_domain"
-        ? "not_attempted"
-        : (/\.pdf(?:$|[?#])/i.test(source.url) || /pdf/i.test(source.title))
-          ? "pdf_page_reader_required"
-          : "pending") as "not_attempted" | "pdf_page_reader_required" | "pending" | "extracted" | "failed",
+      extraction_status: initialSourceExtractionState(source.url, source.title),
       extraction_error: null as string | null,
     }));
     for (const source of auditedSources) {
@@ -1466,10 +1463,20 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         });
       }
     }
-    const extractionTargets = auditedSources
-      .filter((source) => source.source_type === "government_domain" && source.extraction_status === "pending")
-      .sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url)))
-      .slice(0, 16);
+    // Extract all selected public web pages, not just .gov.tr pages. Official
+    // status remains a separate evidence-quality rule; it is not an extraction
+    // eligibility rule. PDFs stay on the page-aware PDF.js path.
+    const extractionTargets = selectResearchExtractionTargets(
+      auditedSources.sort((a, b) => Number(pinnedOfficialUrls.has(b.url)) - Number(pinnedOfficialUrls.has(a.url))),
+      16,
+    );
+    const extractionTargetUrls = new Set(extractionTargets.map((source) => source.url));
+    for (const source of auditedSources) {
+      if (source.extraction_status === "pending" && !extractionTargetUrls.has(source.url)) {
+        source.extraction_status = "not_attempted";
+        source.extraction_error = "per_run_extraction_limit";
+      }
+    }
     let extractionFailureCount = 0;
     if (extractionTargets.length) {
       try {
@@ -1489,10 +1496,14 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
             chunks_per_source: 5,
             timeout: 20,
           }),
+          signal: AbortSignal.timeout(25_000),
         });
         if (!extractionResponse.ok) {
           extractionFailureCount = extractionTargets.length;
-          for (const source of extractionTargets) source.extraction_status = "failed";
+          for (const source of extractionTargets) {
+            source.extraction_status = "attempted_failed";
+            source.extraction_error = "tavily_extract_http_" + extractionResponse.status;
+          }
           console.error("Tavily source extraction failed:", extractionResponse.status);
         } else {
           const extractionData = await extractionResponse.json() as {
@@ -1505,23 +1516,25 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
               try {
                 const resultUrl = new URL(item.url);
                 const sourceUrl = new URL(source.url);
-                return resultUrl.origin === sourceUrl.origin &&
-                  resultUrl.pathname === sourceUrl.pathname &&
-                  resultUrl.searchParams.toString() === sourceUrl.searchParams.toString();
+                return researchSourceUrlsMatch(resultUrl.toString(), sourceUrl.toString());
               } catch { return false; }
             });
             if (typeof extracted?.raw_content === "string" && extracted.raw_content.trim()) {
               source.extracted_content = extracted.raw_content.trim().slice(0, 6_000);
               source.extraction_status = "extracted";
             } else {
-              source.extraction_status = "failed";
+              source.extraction_status = "attempted_failed";
+              source.extraction_error = "tavily_returned_no_readable_content";
               extractionFailureCount++;
             }
           }
         }
       } catch (error) {
         extractionFailureCount = extractionTargets.length;
-        for (const source of extractionTargets) source.extraction_status = "failed";
+        for (const source of extractionTargets) {
+          source.extraction_status = "attempted_failed";
+          source.extraction_error = error instanceof Error && error.name === "TimeoutError" ? "tavily_extract_timeout" : "tavily_extract_network_error";
+        }
         console.error("Tavily source extraction request failed:", error);
       }
     }
@@ -1530,7 +1543,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // page-aware PDF.js path and are never treated as HTML.
     const directFallbackTargets = auditedSources
       .filter((source) => source.source_type === "government_domain" &&
-        source.extraction_status === "failed" &&
+        source.extraction_status === "attempted_failed" &&
         !/\.pdf(?:$|[?#])/i.test(source.url) && !/pdf/i.test(source.title))
       .slice(0, 8);
     await mapWithConcurrency(directFallbackTargets, 3, async (source) => {
@@ -1540,6 +1553,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         source.extraction_status = "extracted";
         source.extraction_error = null;
       } else {
+        source.extraction_status = "attempted_failed";
         source.extraction_error = fallbackResult.error || "direct_fallback_failed";
       }
       return source;
@@ -1566,6 +1580,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const unverifiedOfficialSourceCount = auditedSources.filter((source) =>
       source.source_type === "government_domain" && source.extraction_status !== "extracted"
     ).length;
+    const attemptedFailedSourceCount = auditedSources.filter((source) => source.extraction_status === "attempted_failed").length;
+    const notAttemptedSourceCount = auditedSources.filter((source) => source.extraction_status === "not_attempted").length;
+    const blockedUnsupportedSourceCount = auditedSources.filter((source) => source.extraction_status === "blocked_unsupported").length;
+    const pdfReaderRequiredCount = auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length;
     // Judge completeness from the final post-fallback evidence state. A source
     // recovered by direct HTML reading must not keep the run partial merely
     // because the earlier Tavily extraction attempt failed.
@@ -1579,7 +1597,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // The integrated acceptance plan is a single critical gate for broad GES
     // support research. Search snippets and unread PDFs never satisfy it.
     const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
-      unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
+      unverifiedOfficialSourceCount > 0 || attemptedFailedSourceCount > 0 ||
+      notAttemptedSourceCount > 0 || blockedUnsupportedSourceCount > 0 ||
+      pdfReaderRequiredCount > 0 || !researchQuality.complete;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
@@ -1618,7 +1638,11 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           (missingRequiredSearchQueries.length > 0 ? missingRequiredSearchQueries.length + " zorunlu alt konu araması ilgili kaynak bulamadı. " : "") +
           (unverifiedOfficialSourceCount > 0
             ? unverifiedOfficialSourceCount + " resmî kaynak tam metin olarak okunamadı veya PDF sayfa okuyucusu bekliyor. "
-            : extractionFailureCount > 0 ? "Bazı resmî sayfaların tam metni çıkarılamadı. " : "") +
+            : "") +
+          (attemptedFailedSourceCount > 0 ? attemptedFailedSourceCount + " kaynakta tam metin çıkarımı denendi ancak başarısız oldu. " : "") +
+          (notAttemptedSourceCount > 0 ? notAttemptedSourceCount + " kaynak çalışma sınırı nedeniyle okunamadı. " : "") +
+          (blockedUnsupportedSourceCount > 0 ? blockedUnsupportedSourceCount + " kaynak güvenlik veya biçim nedeniyle işlenmedi. " : "") +
+          (pdfReaderRequiredCount > 0 ? pdfReaderRequiredCount + " PDF kaynak sayfa bazlı okuyucu bekliyor. " : "") +
           (researchQuality.incomplete.length > 0
             ? "Kritik kanıt kontrolleri eksik: " + researchQuality.incomplete.map((item) => item.label).join(", ") + ". "
             : "")
@@ -1660,10 +1684,15 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         };
       }),
       source_extraction: {
-        official_html_pages_selected: extractionTargets.length,
+        html_pages_selected: extractionTargets.length,
+        official_html_pages_selected: extractionTargets.filter((source) => source.source_type === "government_domain").length,
+        secondary_html_pages_selected: extractionTargets.filter((source) => source.source_type === "secondary").length,
         extracted_successfully: auditedSources.filter((source) => source.extraction_status === "extracted").length,
-        failed: extractionFailureCount,
-        pdf_pages_require_page_reader: auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length,
+        attempted_failed: attemptedFailedSourceCount,
+        not_attempted: notAttemptedSourceCount,
+        blocked_unsupported: blockedUnsupportedSourceCount,
+        failed: attemptedFailedSourceCount,
+        pdf_pages_require_page_reader: pdfReaderRequiredCount,
       },
       research_quality: researchQuality,
       sources: auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })),
