@@ -830,11 +830,18 @@ async function readPdfSource(source, query, button, options = {}) {
 
     const pagesRead = Array.isArray(result.document?.pages_read) ? result.document.pages_read.length : pages.length;
     const pagesUnread = Array.isArray(result.document?.pages_unread) ? result.document.pages_unread : unreadPages;
-    const note = "ÖNEMLİ — DOĞRULANMAMIŞ BELGE METNİ: " +
-      pagesRead + " / " + pdf.numPages + " sayfanın metni tarayıcıda çıkarıldı. Sunucu bu metni resmî PDF dosyasıyla karşılaştırmadı; bu nedenle bağımsız olarak doğrulanmış kanıt değildir. " +
-      (result.document?.partial
-        ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
-        : "Sayfa numaraları PDF görüntüleyici sırasıdır; taranmış sayfalar OCR olmadan okunamaz.");
+    const serverVerifiedPdf = result.document_status === "server_extracted_verified" ||
+      result.document_status === "server_extracted_partial";
+    const note = serverVerifiedPdf
+      ? "PDF, RIHO sunucusunun resmî dosyadan aldığı içerikle Cloudflare Browser Run üzerinde sayfa sayfa okundu. " +
+        (result.document?.partial
+          ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
+          : "Sayfa numaraları PDF görüntüleyici sırasına göre korundu.")
+      : "ÖNEMLİ — DOĞRULANMAMIŞ BELGE METNİ: " +
+        pagesRead + " / " + pdf.numPages + " sayfanın metni tarayıcıda çıkarıldı. Sunucu bu metni resmî PDF dosyasıyla karşılaştırmadı; bu nedenle bağımsız olarak doğrulanmış kanıt değildir. " +
+        (result.document?.partial
+          ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
+          : "Sayfa numaraları PDF görüntüleyici sırasıdır; taranmış sayfalar OCR olmadan okunamaz.");
     addMessageToChat("assistant", note);
 
     if (autoInclude) {
