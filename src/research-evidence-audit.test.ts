@@ -112,6 +112,49 @@ describe("strict research answer completeness — Markdown evidence table", () =
     expect(isResearchAnswerComplete(normalizedAnswer, true, sourceEvidence)).toBe(true);
   });
 
+  it("resolves report-local source numbers by canonical URL even when the model reorders sources", () => {
+    const reorderedAnswer = [
+      "Fotosentez pigmenti ışığı soğurur [7](https://example.gov.tr/b) (Bölüm: Özet).",
+      "Klorofil pigmenti yeşildir [3](https://example.gov.tr/a) (Bölüm: Özet).",
+      "",
+      "| Konu/Alan | Kanıt durumu |",
+      "| :--- | :--- |",
+      "| Fotosentez | Kaynaklarla desteklendi |",
+      "",
+      "### Doğrulanamayanlar ve Araştırma Sınırları",
+      "Bazı ayrıntılar kaynaklarda bulunmamaktadır.",
+      "",
+      "### Kaynak Kaydı",
+      "[7](https://example.gov.tr/b) — Fotosentez pigmentleri. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
+      "[3](https://example.gov.tr/a) — Klorofil. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
+    ].join("\\n");
+    const sources = [
+      {
+        url: "https://example.gov.tr/a",
+        source_type: "government_domain",
+        extraction_status: "extracted",
+        extracted_content: "# Özet\\nKlorofil pigmenti yeşildir.",
+      },
+      {
+        url: "https://example.gov.tr/b",
+        source_type: "government_domain",
+        extraction_status: "extracted",
+        extracted_content: "# Özet\\nFotosentez pigmenti ışığı soğurur.",
+      },
+    ];
+    expect(isResearchAnswerComplete(reorderedAnswer, true, sources)).toBe(true);
+  });
+
+  it("still rejects a source-register URL that does not match any server-selected source", () => {
+    const sources = [{
+      url: "https://example.gov.tr/different",
+      source_type: "government_domain",
+      extraction_status: "extracted",
+      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+    }];
+    expect(isResearchAnswerComplete(answerWithSpacedSeparator, true, sources)).toBe(false);
+  });
+
   it("allows bare source-number mentions inside the limitations section", () => {
     const limitsMention = answerWithSpacedSeparator.replace(
       "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
