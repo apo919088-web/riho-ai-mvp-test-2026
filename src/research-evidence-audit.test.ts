@@ -97,6 +97,20 @@ describe("strict research answer completeness — Markdown evidence table", () =
     expect(isResearchAnswerComplete(bare, true)).toBe(false);
   });
 
+  it("matches source register URLs after safe query-order and fragment normalization", () => {
+    const normalizedAnswer = answerWithSpacedSeparator.replaceAll(
+      "https://example.gov.tr/fotosentez",
+      "https://example.gov.tr/fotosentez?a=1&b=2",
+    );
+    const sourceEvidence = [{
+      url: "https://example.gov.tr/fotosentez?b=2&a=1#intro",
+      source_type: "government_domain",
+      extraction_status: "extracted",
+      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+    }];
+    expect(isResearchAnswerComplete(normalizedAnswer, true, sourceEvidence)).toBe(true);
+  });
+
   it("allows bare source-number mentions inside the limitations section", () => {
     const limitsMention = answerWithSpacedSeparator.replace(
       "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
