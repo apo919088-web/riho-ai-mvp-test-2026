@@ -9,7 +9,7 @@ import { buildResearchQualityPlan, evaluateResearchQuality, hasGenericTopicMatch
 import { hasLexicalEvidenceAnchor } from "./claim-evidence";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
-import { extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
+import { canonicalizeResearchSourceUrl, extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
 import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
 import { extractOfficialPdfWithBrowserRun } from "./pdf-browser-extraction";
 import { postTavilySearch } from "./tavily-search";
