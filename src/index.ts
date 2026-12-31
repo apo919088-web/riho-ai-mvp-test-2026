@@ -1529,10 +1529,12 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     );
     // The integrated acceptance plan is a single critical gate for broad GES
     // support research. Search snippets and unread PDFs never satisfy it.
+    // A failed secondary extraction is disclosed in the source register, but
+    // does not by itself invalidate a run when the topic-specific evidence gate
+    // is satisfied. Official-source gaps and missing search coverage remain hard
+    // blockers; generic research must meet its distinct full-text source gate.
     const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
-      unverifiedOfficialSourceCount > 0 || attemptedFailedSourceCount > 0 ||
-      notAttemptedSourceCount > 0 || blockedUnsupportedSourceCount > 0 ||
-      pdfReaderRequiredCount > 0 || !researchQuality.complete;
+      unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
     const searchQueryIndexMap = searchQueries
       .map((searchQuery, queryIndex) => "[" + queryIndex + "] " + searchQuery)
       .join("\n");
