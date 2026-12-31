@@ -14,6 +14,8 @@ export type ResearchQualityRequirement = {
   critical: boolean;
   reason: string;
   matches: (source: ResearchQualitySource) => boolean;
+  /** Minimum number of distinct publisher domains required by this check. */
+  minimumDistinctPublishers?: number;
 };
 
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
@@ -47,7 +49,22 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
   const hasGes = /\bges\b|gunes enerjisi|fotovoltaik|solar/u.test(q);
   const asksSupport = /destek|tesvik|hibe|finansman|kredi|yatirim|basvuru|sart|kosul/u.test(q);
   const asksIpard = /ipard|tkdk|302[- ]?7/u.test(q);
-  if ((!hasGes || !asksSupport) && !asksIpard) return [];
+  if ((!hasGes || !asksSupport) && !asksIpard) {
+    const stopWords = new Set(["icin", "için", "olan", "olarak", "nedir", "hakkinda", "hakkında", "with", "from", "that", "this", "what", "when", "where", "which", "about", "the", "and", "for"]);
+    const topicTerms = q.split(/[^\\p{L}\\p{N}]+/u).filter((term) => term.length >= 4 && !stopWords.has(term));
+    return [{
+      id: "general_full_text_source_coverage",
+      label: "Genel konu için farklı yayıncılardan okunmuş tam metin kaynaklar",
+      critical: true,
+      reason: "Genel araştırmanın asgari kaynak kapsamı için, konuya ilişkin tam metni okunmuş en az iki farklı yayıncı alan adı gerekir. Bu koşul tek başına bağımsız doğrulama veya iddia-kaynak uyumu kanıtı değildir.",
+      minimumDistinctPublishers: 2,
+      matches: (source) => {
+        const content = extractedTextOf(source);
+        return source.extraction_status === "extracted" && content.length >= 250 &&
+          (topicTerms.length === 0 || topicTerms.some((term) => content.includes(term)));
+      },
+    }];
+  }
 
   const requirements: ResearchQualityRequirement[] = hasGes && asksSupport ? [
     {
@@ -132,14 +149,29 @@ export function evaluateResearchQuality(
   requirements: ResearchQualityRequirement[],
   sources: ResearchQualitySource[],
 ): ResearchQualityResult {
+  const publisherKey = (source: ResearchQualitySource): string => {
+    const host = hostOf(source).replace(/^www\\./u, "");
+    const labels = host.split(".").filter(Boolean);
+    if (labels.length < 2) return host;
+    const multiLabelSuffixes = new Set(["com.tr", "gov.tr", "org.tr", "net.tr", "edu.tr", "co.uk", "com.au", "co.nz", "com.br", "co.jp", "co.in", "com.mx"]);
+    const suffix = labels.slice(-2).join(".");
+    return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
+  };
+  const requirementSatisfied = (item: ResearchQualityRequirement): boolean => {
+    const matched = sources.filter(item.matches);
+    if (item.minimumDistinctPublishers) {
+      return new Set(matched.map(publisherKey).filter(Boolean)).size >= item.minimumDistinctPublishers;
+    }
+    return matched.length > 0;
+  };
   const checks = requirements.map((item) => ({
     id: item.id,
     label: item.label,
     critical: item.critical,
-    status: sources.some(item.matches) ? "verified" as const : "not_verified" as const,
+    status: requirementSatisfied(item) ? "verified" as const : "not_verified" as const,
   }));
   const incomplete = requirements
-    .filter((item) => item.critical && !sources.some(item.matches))
+    .filter((item) => item.critical && !requirementSatisfied(item))
     .map(({ id, label, reason }) => ({ id, label, reason }));
   const verified = checks.filter((item) => item.status === "verified").length;
   return {
