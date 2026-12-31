@@ -5,7 +5,7 @@ export { RihoAgentState } from "./agent-state";
  */
 import { Env, ChatMessage } from "./types";
 import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
-import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
+import { buildResearchQualityPlan, evaluateResearchQuality, hasGenericTopicMatch } from "./research-quality";
 import { hasLexicalEvidenceAnchor } from "./claim-evidence";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
@@ -539,7 +539,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  * briefs. The model planner remains useful, but must not be the only mechanism
  * deciding whether an explicitly requested technology gets searched.
  */
-function buildDeterministicCoverageQueries(query: string): string[] {
+export function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
   if (!/(yenilenebilir enerji|güneş|gunes|fotovoltaik|solar|rüzgâr|ruzgar|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
@@ -547,7 +547,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   const nextYear = String(Number(year) + 1);
   const yearRange = year + " " + nextYear;
   const technologies = [
-    { pattern: /güneş|gunes|\bges\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
+    { pattern: /güneş\\s+enerjisi|gunes\\s+enerjisi|güneş\\s+panel|gunes\\s+panel|\\bges\\b|fotovoltaik|solar/u, label: "güneş enerjisi GES" },
     { pattern: /rüzgâr|ruzgar|\bres\b|wind/u, label: "rüzgâr enerjisi RES" },
     { pattern: /hidroelektrik|hidrolik|hidro enerji|baraj|\bhes\b/u, label: "hidroelektrik enerji HES" },
     { pattern: /biyokütle|biyokutle|biomass/u, label: "biyokütle enerji yatırımı" },
@@ -586,7 +586,7 @@ function buildDeterministicCoverageQueries(query: string): string[] {
   // A broad GES support request must not collapse into a single YEKA result
   // search. Discover the separate legal/financial routes that can apply to
   // utility-scale, commercial rooftop and self-consumption projects.
-  if (/(güneş|gunes|\bges\b|fotovoltaik|solar)/u.test(normalized) &&
+  if (/(güneş\\s+(?:enerjisi|panel)|gunes\\s+(?:enerjisi|panel)|\\bges\\b|fotovoltaik|solar)/u.test(normalized) &&
       !/(rüzgâr|ruzgar|\bres\b|hidroelektrik|hidrolik|\bhes\b|biyokütle|biyokutle|biyogaz)/u.test(normalized) &&
       /(destek|teşvik|tesvik|hibe|finansman|kredi|yatırım|yatirim|başvuru|basvuru|şart|sart|koşul|kosul)/u.test(normalized)) {
     queries.push(
@@ -730,6 +730,13 @@ export function isSourceRelevantToSearchQuery(
     const supportSignal = /hibe|destek|tesvik|finansman|kredi|yarism|kapasite tahsis|yekdem|yeka|alım|alim|fiyat|odeme|grant|subsidy|support|funding|loan|call for/u;
     if (!supportSignal.test(source)) return false;
   }
+
+  // For ordinary topics, require a meaningful overlap with the requested
+  // subject. Generic words such as "sunlight" or "energy" alone must not
+  // admit unrelated solar-panel or energy-company pages.
+  if (requestedTechnologies.length === 0 && !supportFocused &&
+      !hasGenericTopicMatch(searchQuery, title + " " + snippet)) return false;
+
   return true;
 }
 
