@@ -88,6 +88,10 @@ const extracted = sources.filter((source) =>
   source.extracted_content.trim().length >= 250
 );
 const extractedSecondary = extracted.filter((source) => source.source_type === "secondary");
+const verifiedPdfSources = sources.filter((source) =>
+  source.extraction_status === "extracted" &&
+  /\\.pdf(?:$|[;?#])/iu.test(String(source.url || "")) + /pdf/iu.test(String(source.title || ""))
+);
 const socialDomains = [
   "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
   "twitter.com", "youtube.com", "youtu.be", "threads.net", "pinterest.com", "snapchat.com",
@@ -108,6 +112,7 @@ const summary = {
   selected_sources: sources.length,
   extracted_full_text_sources: extracted.length,
   extracted_secondary_sources: extractedSecondary.length,
+  server_verified_pdf_sources: verifiedPdfSources.length,
   social_platform_sources: socialSources.length,
   distinct_publishers_with_full_text: publishers.size,
   research_quality: {
@@ -133,6 +138,9 @@ if (!result.source_extraction || result.source_extraction.html_pages_selected < 
 if (extractedSecondary.length < 1) {
   throw new Error("No secondary source produced at least 250 characters of extracted full text");
 }
+if (result.source_extraction?.pdf_pages_extracted < 1 || verifiedPdfSources.length < 1) {
+  throw new Error("The live Preview did not server-extract the selected official PDF with page-aware evidence");
+}
 if (publishers.size < 2) {
   throw new Error("Fewer than two distinct publishers supplied extracted full text");
 }
@@ -146,4 +154,4 @@ if (quality.complete !== true || quality.verified < 1) {
   throw new Error("The generic research full-text source-coverage gate did not pass");
 }
 
-console.log("PASS: live Preview search, extraction, secondary-source reading, and distinct-publisher coverage.");
+console.log("PASS: live Preview search, HTML extraction, secondary-source reading, server-controlled PDF page extraction, and distinct-publisher coverage.");
