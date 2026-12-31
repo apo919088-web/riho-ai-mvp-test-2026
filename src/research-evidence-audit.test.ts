@@ -88,4 +88,12 @@ describe("strict research answer completeness — Markdown evidence table", () =
   it("accepts valid Markdown separator rows with spaces around the pipes", () => {
     expect(isResearchAnswerComplete(answerWithSpacedSeparator, true)).toBe(true);
   });
+
+  it("rejects bare and grouped numeric citation shorthand", () => {
+    const bare = answerWithSpacedSeparator.replace(
+      "[1](https://example.gov.tr/fotosentez)",
+      "[1, 2]",
+    );
+    expect(isResearchAnswerComplete(bare, true)).toBe(false);
+  });
 });
