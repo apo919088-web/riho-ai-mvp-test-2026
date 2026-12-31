@@ -77,3 +77,94 @@ export function researchSourceUrlsMatch(left: string, right: string): boolean {
   const b = canonicalizeResearchSourceUrl(right);
   return Boolean(a && b && a === b);
 }
+
+
+export interface MutableResearchSource extends ExtractableSource {
+  extracted_content: string | null;
+  extraction_error: string | null;
+}
+
+/**
+ * Execute the real Tavily extraction request for every selected eligible HTML
+ * source. Per-URL failures are represented independently even when HTTP 200
+ * is returned for the batch.
+ */
+export async function extractSelectedResearchSources<T extends MutableResearchSource>(
+  sources: T[],
+  query: string,
+  apiKey: string,
+  fetcher: typeof fetch = fetch,
+  limit = 20,
+): Promise<{ targets: T[] }> {
+  const targets = selectResearchExtractionTargets(sources, limit);
+  const targetUrls = new Set(targets.map((source) => source.url));
+  for (const source of sources) {
+    if (source.extraction_status === "pending" && !targetUrls.has(source.url)) {
+      source.extraction_status = "not_attempted";
+      source.extraction_error = "per_run_extraction_limit";
+    }
+  }
+  if (!targets.length) return { targets };
+
+  try {
+    const response = await fetcher("https://api.tavily.com/extract", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        authorization: "Bearer " + apiKey,
+      },
+      body: JSON.stringify({
+        urls: targets.map((source) => source.url),
+        extract_depth: "basic",
+        format: "markdown",
+        include_published_date: true,
+        query: query.slice(0, 500),
+        chunks_per_source: 5,
+        timeout: 20,
+      }),
+      signal: AbortSignal.timeout(25_000),
+    });
+
+    if (!response.ok) {
+      for (const source of targets) {
+        source.extraction_status = "attempted_failed";
+        source.extraction_error = "tavily_extract_http_" + response.status;
+      }
+      return { targets };
+    }
+
+    const payload = await response.json() as {
+      results?: Array<{ url?: string; raw_content?: string }>;
+      failed_results?: Array<{ url?: string; error?: string }>;
+    };
+    const results = Array.isArray(payload.results) ? payload.results : [];
+    const failures = Array.isArray(payload.failed_results) ? payload.failed_results : [];
+
+    for (const source of targets) {
+      const extracted = results.find((item) =>
+        typeof item.url === "string" && researchSourceUrlsMatch(item.url, source.url)
+      );
+      if (typeof extracted?.raw_content === "string" && extracted.raw_content.trim()) {
+        source.extracted_content = extracted.raw_content.trim().slice(0, 6_000);
+        source.extraction_status = "extracted";
+        source.extraction_error = null;
+      } else {
+        const failed = failures.find((item) =>
+          typeof item.url === "string" && researchSourceUrlsMatch(item.url, source.url)
+        );
+        source.extraction_status = "attempted_failed";
+        source.extraction_error = failed ? "tavily_failed_result" : "tavily_returned_no_readable_content";
+      }
+    }
+  } catch (error) {
+    for (const source of targets) {
+      source.extraction_status = "attempted_failed";
+      source.extraction_error = error instanceof Error && error.name === "TimeoutError"
+        ? "tavily_extract_timeout"
+        : "tavily_extract_network_error";
+    }
+  }
+
+  return { targets };
+}
