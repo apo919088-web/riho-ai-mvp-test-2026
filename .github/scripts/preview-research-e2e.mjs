@@ -131,6 +131,7 @@ const summary = {
   },
   extraction: result.source_extraction || null,
   source_outcomes: sources.map((source) => ({
+    url: source.url,
     host: (() => { try { return new URL(source.url).hostname; } catch { return "invalid-url"; } })(),
     title: source.title,
     source_type: source.source_type,
@@ -141,6 +142,18 @@ const summary = {
 console.log(JSON.stringify(summary, null, 2));
 
 if (!sources.length) throw new Error("Live research returned no sources");
+const unsafeSources = sources.filter((source) => {
+  try {
+    const url = new URL(source.url);
+    const host = url.hostname.toLowerCase();
+    const ipLiteral = host.includes(":") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/u.test(host);
+    return url.protocol !== "https:" || Boolean(url.username || url.password || url.port) ||
+      !host.includes(".") || ipLiteral || /(^|\\.)(localhost|local|internal|test|onion)$/u.test(host);
+  } catch { return true; }
+});
+if (unsafeSources.length) {
+  throw new Error("Live research selected unsafe source URLs: " + unsafeSources.map((source) => String(source.url)).join(", "));
+}
 if (!result.source_extraction || result.source_extraction.html_pages_selected < 1) {
   throw new Error("Live research did not attempt HTML full-text extraction");
 }
