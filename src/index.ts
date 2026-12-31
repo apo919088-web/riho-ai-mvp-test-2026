@@ -2076,7 +2076,7 @@ export function isResearchAnswerComplete(
   const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
   // must not mask other bare citation numbers in the report.
-  if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return fail("bare_numeric_citation");
+  if (/\[\d+\](?!\(https?:\/\/)|\[\d+(?:\s*,\s*\d+)+\]/.test(trimmed)) return fail("bare_numeric_citation");
 
   // A URL alone is not an auditable source-register entry. Keep each
   // source's URL and read status together so citations cannot borrow evidence
