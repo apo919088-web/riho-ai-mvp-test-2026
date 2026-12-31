@@ -126,6 +126,14 @@ describe("RIHO agent task state — Agents Lifecycle and real SQLite runtime", (
     const stub = newStub();
     const id = taskId();
     await stub.createTask(id, "research_quality", hash);
+    const vector = new Float32Array(1024);
+    vector[0] = 1;
+    await stub.upsertVector("vec_" + crypto.randomUUID().replace(/-/g, ""), vector, {
+      namespace: "research_" + id,
+      source_type: "research_source",
+      source_id: "source_" + crypto.randomUUID().replace(/-/g, ""),
+      language: "tr",
+    });
 
     const remainingJobs = await runInDurableObject(stub, async (instance, state) => {
       state.storage.sql.exec(
@@ -137,6 +145,7 @@ describe("RIHO agent task state — Agents Lifecycle and real SQLite runtime", (
     });
 
     expect(await stub.getTask(id)).toBeNull();
+    expect(await stub.searchVectors(vector, "research_" + id, 5)).toHaveLength(0);
     expect(remainingJobs).toHaveLength(0);
   });
 
