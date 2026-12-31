@@ -49,17 +49,18 @@ The initial adapter is a server-only module with a fixed official API endpoint a
 
 ## Next integration steps
 
-1. Validate the OpenAI adapter contract with mocked tests and type checks.
-2. Add authenticated provider routing and user-level budgets only after RIHO authentication exists.
-3. Review Ruflo and Flash-MoE against actual runtime/hardware constraints.
-4. Keep RuView isolated until hardware and data protection feasibility is proven.
+1. Complete the end-to-end source extraction regression suite and verify ordinary secondary-source research in Cloudflare Preview.
+2. Validate the OpenAI adapter contract with mocked tests and type checks; add authenticated provider routing and user-level budgets only after RIHO authentication exists.
+3. Review Ruflo and Flash-MoE against actual runtime, model/license and hosting constraints before adding runtime dependencies.
+4. Keep RuView isolated until compatible hardware and data-protection feasibility are proven.
 5. Add end-to-end staging tests for the integrated agent, embedding and vector-memory flow.
 
 ## Integrated runtime path (staging)
 
 - Chat requests pass the requested provider through `resolveChatProvider`. Omitted provider and explicit Workers AI stay on the existing streaming Workers AI route. Browser JSON cannot manufacture trusted identity, consent, or budget context; OpenAI fails closed until those server-side systems exist.
 - Each configured web-research execution creates a private SQLite agent task, transitions queued to running to completed/failed, and retains only a SHA-256 query fingerprint plus bounded lifecycle metadata.
-- Extracted official-source text is embedded transiently with BGE-M3 and ranked in a task-isolated RuVector namespace. Raw text is not persisted. The namespace is deleted after ranking; the task-expiry lifecycle job clears orphaned vectors if execution terminates unexpectedly.
+- Extracted public-source text (official and secondary) is embedded transiently with BGE-M3 and ranked in a task-isolated RuVector namespace. Extraction eligibility does not confer official status: critical policy claims still require extracted text from a competent primary source. Raw text is not persisted. The namespace is deleted after ranking; the task-expiry lifecycle job clears orphaned vectors if execution terminates unexpectedly.
+- Tavily extraction is attempted for selected safe public HTTPS HTML sources across both official and secondary source types. PDFs remain on the page-aware PDF.js path. Runtime states distinguish `not_attempted`, `attempted_failed`, `extracted`, `blocked_unsupported`, and `pdf_page_reader_required`; URL matching ignores fragments and sorts query parameters.
 - Vector memory is currently a per-research-run semantic evidence index, not cross-session personal memory. Persistent user memory must wait for authenticated tenant identity, explicit opt-in, retention/deletion policy, and user-facing controls.
 - Tavily search, source extraction, PDF page reading, evidence checks, and answer generation remain one research pipeline. Research is marked complete only when deterministic coverage/evidence checks pass.
 
