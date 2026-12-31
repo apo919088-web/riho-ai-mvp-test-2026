@@ -2099,7 +2099,7 @@ export function isResearchAnswerComplete(
     const actualSource = sourceEvidence?.[sourceIndex];
     if (sourceEvidence) {
       // The model cannot invent source order, URLs, or extraction status.
-      if (!actualSource || actualSource.url !== link[2].replace(/&amp;/g, "&")) return fail("source_register_url_mismatch");
+      if (!actualSource || !researchSourceUrlsMatch(actualSource.url, link[2].replace(/&amp;/g, "&"))) return fail("source_register_url_mismatch");
       if (readStatus !== actualSource.extraction_status) return fail("source_register_read_status_mismatch");
       if (actualSource.extraction_status !== "extracted" &&
           !/konum doğrulanmadı|konum tespit edilmedi/.test(location)) return fail("unverified_source_location_not_disclosed");
@@ -2119,7 +2119,7 @@ export function isResearchAnswerComplete(
   const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
   for (const match of citationLinks) {
     const registered = registerEntries.get(match[1]);
-    if (!registered || registered.url !== match[2].replace(/&amp;/g, "&")) return fail("citation_missing_from_register");
+    if (!registered || !researchSourceUrlsMatch(registered.url, match[2].replace(/&amp;/g, "&"))) return fail("citation_missing_from_register");
     const lineStart = findingText.lastIndexOf("\n", match.index) + 1;
     const lineEnd = findingText.indexOf("\n", match.index);
     const fullCitationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd);
