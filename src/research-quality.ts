@@ -21,6 +21,33 @@ export type ResearchQualityRequirement = {
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
   .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
 
+const genericTopicStopWords = new Set([
+  "icin", "olan", "olarak", "nedir", "hakkinda", "with", "from", "that", "this",
+  "what", "when", "where", "which", "about", "the", "and", "for", "how", "does",
+  "are", "is", "of", "to", "in", "on", "by", "ve", "bir", "gibi", "nasil",
+  "kullanarak", "araciligiyla", "aciga", "yesil", "turkiye", "guncel", "resmi",
+]);
+
+/**
+ * Conservative topical overlap for general research. Broad words such as
+ * "sun", "light", and "energy" cannot alone make a solar-panel page relevant
+ * to a photosynthesis question. This is a retrieval filter, not entailment.
+ */
+export function hasGenericTopicMatch(query: string, content: string): boolean {
+  const topicTerms = normalize(query).split(/[^\p{L}\p{N}]+/u)
+    .filter((term) => term.length >= 4 && !genericTopicStopWords.has(term))
+    .filter((term) => !/^(?:gunes|isik|enerji|solar|sunlight|light|energy)/u.test(term));
+  if (!topicTerms.length) return true;
+
+  const sourceTerms = normalize(content).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const matched = topicTerms.filter((term) => {
+    const prefix = term.slice(0, Math.min(5, term.length));
+    return sourceTerms.some((sourceTerm) => sourceTerm.startsWith(prefix));
+  }).length;
+  const requiredMatches = topicTerms.length >= 5 ? 2 : 1;
+  return matched >= requiredMatches;
+}
+
 function hostOf(source: ResearchQualitySource): string {
   try { return new URL(source.url).hostname.toLowerCase(); } catch { return ""; }
 }
@@ -50,8 +77,6 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
   const asksSupport = /destek|tesvik|hibe|finansman|kredi|yatirim|basvuru|sart|kosul/u.test(q);
   const asksIpard = /ipard|tkdk|302[- ]?7/u.test(q);
   if ((!hasGes || !asksSupport) && !asksIpard) {
-    const stopWords = new Set(["icin", "için", "olan", "olarak", "nedir", "hakkinda", "hakkında", "with", "from", "that", "this", "what", "when", "where", "which", "about", "the", "and", "for"]);
-    const topicTerms = q.split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 4 && !stopWords.has(term));
     return [{
       id: "general_full_text_source_coverage",
       label: "Genel konu için farklı yayıncılardan okunmuş tam metin kaynaklar",
@@ -61,7 +86,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
       matches: (source) => {
         const content = extractedTextOf(source);
         return source.extraction_status === "extracted" && content.length >= 250 &&
-          (topicTerms.length === 0 || topicTerms.some((term) => content.includes(term)));
+          hasGenericTopicMatch(query, source.extracted_content || "");
       },
     }];
   }
