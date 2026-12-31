@@ -17,7 +17,7 @@ Every source must retain its direct URL, title, originating query, publication/u
 
 The extraction stage applies to every selected public HTTPS HTML source, including secondary/reference sources, not only government domains. Official-source status is a separate evidence-quality rule: extracting a secondary source makes its text readable, but never turns it into official or competent-authority evidence. Search snippets alone never satisfy a full-text evidence requirement.
 
-Before provider extraction, RIHO rejects non-HTTPS URLs, embedded credentials, IP-literal hosts, and local/internal/test hostnames. PDF documents remain on the page-aware PDF reader path. Each attempted source receives an explicit result state; sources beyond the bounded per-run extraction limit remain `not_attempted`. URL matching ignores fragments and sorts query parameters without dropping meaningful query values.
+Before provider extraction, RIHO rejects non-HTTPS URLs, embedded credentials, IP-literal hosts, and local/internal/test hostnames. Only official HTTPS `.gov.tr` / Resmî Gazete PDFs currently enter the page-aware PDF reader path; other PDF hosts are marked `blocked_unsupported` until a safe supported reader is implemented. Each attempted source receives an explicit result state; sources beyond the bounded per-run extraction limit remain `not_attempted`. URL matching ignores fragments and sorts query parameters without dropping meaningful query values.
 
 A search snippet, title, domain suffix, or source-register entry is never equivalent to extracted evidence.
 
