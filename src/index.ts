@@ -541,7 +541,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
  */
 export function buildDeterministicCoverageQueries(query: string): string[] {
   const normalized = query.toLocaleLowerCase("tr-TR");
-  if (!/(yenilenebilir enerji|güneş|gunes|fotovoltaik|solar|rüzgâr|ruzgar|ges|res\b|hes\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
+  if (!/(yenilenebilir enerji|güneş\\s+enerjisi|gunes\\s+enerjisi|güneş\\s+panel|gunes\\s+panel|fotovoltaik|solar|rüzgâr|ruzgar|ges\\b|res\\b|hes\\b|hidroelektrik|hidrolik enerji|biyokütle|biyokutle|biyogaz)/u.test(normalized)) return [];
 
   const year = normalized.match(/\b20\d{2}\b/u)?.[0] || String(new Date().getUTCFullYear());
   const nextYear = String(Number(year) + 1);
