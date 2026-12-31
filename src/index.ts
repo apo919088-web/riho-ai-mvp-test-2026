@@ -11,6 +11,7 @@ import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
 import { extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
 import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
+import { extractOfficialPdfWithBrowserRun } from "./pdf-browser-extraction";
 import { postTavilySearch } from "./tavily-search";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
@@ -96,6 +97,13 @@ export default {
       const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
       if (limited) return limited;
       return handlePdfProxy(request);
+    }
+
+    if (url.pathname === "/api/pdf-reader") {
+      if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET" });
+      const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
+      if (limited) return limited;
+      return handlePdfReaderPage(request);
     }
 
     if (url.pathname === "/api/document") {
@@ -409,6 +417,104 @@ async function handlePdfProxy(request: Request): Promise<Response> {
  * Receives page-separated text extracted in the browser and asks RIHO AI to
  * answer from that document. Page numbers are supplied by PDF.js, not guessed.
  */
+/**
+ * HTML execution surface for the managed Browser Run session. The PDF is
+ * fetched through RIHO's same-origin allowlisted proxy and parsed by pinned
+ * PDF.js; no user-submitted page text is trusted on this path.
+ */
+function handlePdfReaderPage(request: Request): Response {
+  const raw = new URL(request.url).searchParams.get("url");
+  if (!raw || raw.length > 2048) return jsonResponse({ error: "A valid official PDF URL is required" }, 400);
+  let target: URL;
+  try { target = new URL(raw); } catch { return jsonResponse({ error: "Invalid PDF URL" }, 400); }
+  const host = target.hostname.toLowerCase();
+  const officialHost = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
+  if (target.protocol !== "https:" || !officialHost || target.username || target.password || (target.port && target.port !== "443")) {
+    return jsonResponse({ error: "Only official HTTPS .gov.tr PDF sources are supported" }, 403);
+  }
+
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RIHO PDF extraction</title></head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+window.__rihoPdfResult = { done: false };
+(async () => {
+  try {
+    if (!window.pdfjsLib) throw new Error("PDFJS_LOAD_FAILED");
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+      "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    const sourceUrl = new URL(location.href).searchParams.get("url");
+    if (!sourceUrl) throw new Error("PDF_URL_MISSING");
+    const pdfUrl = "/api/pdf?url=" + encodeURIComponent(sourceUrl);
+    const pdf = await window.pdfjsLib.getDocument({
+      url: pdfUrl,
+      disableRange: true,
+      disableStream: false,
+      disableAutoFetch: false
+    }).promise;
+    if (!Number.isInteger(pdf.numPages) || pdf.numPages < 1 || pdf.numPages > 500) {
+      throw new Error("PDF_PAGE_COUNT_UNSUPPORTED");
+    }
+    const pages = [];
+    const unreadPages = [];
+    let totalChars = 0;
+    const maxPages = Math.min(pdf.numPages, 40);
+    for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
+      if (totalChars >= 36000) {
+        for (let remaining = pageNumber; remaining <= maxPages; remaining++) unreadPages.push(remaining);
+        break;
+      }
+      const page = await pdf.getPage(pageNumber);
+      const content = await page.getTextContent();
+      const text = content.items
+        .map((item) => item && typeof item.str === "string" ? item.str : "")
+        .filter(Boolean)
+        .join(" ")
+        .replace(/\\s+/g, " ")
+        .trim();
+      if (!text) {
+        unreadPages.push(pageNumber);
+        continue;
+      }
+      const remaining = 36000 - totalChars;
+      const clipped = text.slice(0, Math.min(4000, remaining));
+      pages.push({ pageNumber, text: clipped });
+      totalChars += clipped.length;
+      if (clipped.length < text.length) unreadPages.push(pageNumber);
+    }
+    if (pdf.numPages > maxPages) {
+      for (let remaining = maxPages + 1; remaining <= pdf.numPages; remaining++) unreadPages.push(remaining);
+    }
+    if (!pages.length) throw new Error("PDF_TEXT_NOT_FOUND_OCR_REQUIRED");
+    window.__rihoPdfResult = {
+      done: true,
+      totalPages: pdf.numPages,
+      pages,
+      unreadPages: [...new Set(unreadPages)].sort((a, b) => a - b)
+    };
+  } catch (error) {
+    window.__rihoPdfResult = {
+      done: true,
+      error: error instanceof Error ? error.message : "PDF_BROWSER_PARSE_FAILED"
+    };
+  }
+})();
+</script>
+</body>
+</html>`;
+  return new Response(html, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
+
 async function handleDocumentRequest(request: Request, env: Env): Promise<Response> {
   try {
     const parsed = await readJsonBody(request);
@@ -1511,6 +1617,28 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       return source;
     });
 
+    // Parse selected official PDFs in a Cloudflare-managed Browser Run session.
+    // The session loads RIHO's own reader page and fetches bytes through /api/pdf;
+    // client-supplied PDF text is never upgraded to verified evidence.
+    const officialPdfTargets = auditedSources
+      .filter((source) => source.extraction_status === "pdf_page_reader_required")
+      .slice(0, 2);
+    await mapWithConcurrency(officialPdfTargets, 1, async (source) => {
+      try {
+        const readerUrl = new URL("/api/pdf-reader", request.url);
+        readerUrl.searchParams.set("url", source.url);
+        const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
+        source.extracted_content = pdf.pages
+          .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
+          .join("\\n\\n");
+        source.extraction_status = pdf.partial ? "extracted_partial" : "extracted";
+        source.extraction_error = pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
+      } catch (error) {
+        source.extraction_error = error instanceof Error ? error.message : "browser_run_pdf_extraction_failed";
+      }
+      return source;
+    });
+
     const internalTaskId = request.headers.get("x-riho-internal-task-id");
     if (internalTaskId) await rankResearchSourcesWithVectorMemory(query, auditedSources, env, internalTaskId);
 
@@ -1536,6 +1664,8 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const notAttemptedSourceCount = auditedSources.filter((source) => source.extraction_status === "not_attempted").length;
     const blockedUnsupportedSourceCount = auditedSources.filter((source) => source.extraction_status === "blocked_unsupported").length;
     const pdfReaderRequiredCount = auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length;
+    const pdfPartialCount = auditedSources.filter((source) => source.extraction_status === "extracted_partial").length;
+    const extractedPdfCount = auditedSources.filter((source) => source.extraction_status === "extracted" && /\\.pdf(?:$|[?#])/i.test(source.url)).length;
     // Judge completeness from the final post-fallback evidence state. A source
     // recovered by direct HTML reading must not keep the run partial merely
     // because the earlier Tavily extraction attempt failed.
@@ -1646,6 +1776,8 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         not_attempted: notAttemptedSourceCount,
         blocked_unsupported: blockedUnsupportedSourceCount,
         failed: attemptedFailedSourceCount,
+        pdf_pages_extracted: extractedPdfCount,
+        pdf_pages_partial: pdfPartialCount,
         pdf_pages_require_page_reader: pdfReaderRequiredCount,
       },
       research_quality: researchQuality,
