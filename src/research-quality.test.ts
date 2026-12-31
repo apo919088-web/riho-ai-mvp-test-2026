@@ -104,3 +104,35 @@ describe("IPARD current-call evidence firewall", () => {
     expect(plan.some((item) => item.id.startsWith("ipard_"))).toBe(false);
   });
 });
+
+describe("general research source coverage", () => {
+  const query = "Mitoloji";
+  it("does not count search snippets or two pages from the same publisher as broad source coverage", () => {
+    const plan = buildResearchQualityPlan(query);
+    expect(plan.map((item) => item.id)).toEqual(["general_full_text_source_coverage"]);
+    const samePublisher = [
+      source("https://www.example.com/mythology", "Mitoloji", "Mitoloji hakkında okunmuş kaynak metni. ".repeat(12)),
+      source("https://blog.example.com/greek-myths", "Mitoloji", "Yunan mitolojisi hakkında ikinci uzun kaynak metni. ".repeat(12)),
+      { url: "https://another.example.org/myth", title: "Mitoloji", snippet: "Mitoloji hakkında kısa arama özeti.", extraction_status: "not_attempted" },
+    ];
+    const result = evaluateResearchQuality(plan, samePublisher);
+    expect(result.complete).toBe(false);
+    expect(result.incomplete.map((item) => item.id)).toContain("general_full_text_source_coverage");
+  });
+
+  it("requires readable topical full text from two distinct publisher domains", () => {
+    const plan = buildResearchQualityPlan(query);
+    const sources = [
+      source("https://www.britannica.com/topic/mythology", "Mythology", "Mythology is a collection of stories and traditions. ".repeat(8)),
+      source("https://www.worldhistory.org/mythology/", "Mythology", "Mythology describes traditional stories and cultural beliefs. ".repeat(8)),
+    ];
+    const result = evaluateResearchQuality(plan, sources);
+    expect(result.complete).toBe(true);
+    expect(result.verified).toBe(1);
+  });
+
+  it("does not impose the general rule on dedicated GES or IPARD evidence plans", () => {
+    expect(buildResearchQualityPlan("Türkiye GES yatırımı için güncel devlet destekleri").some((item) => item.id === "general_full_text_source_coverage")).toBe(false);
+    expect(buildResearchQualityPlan("IPARD III 13. çağrı 302-7 rehberi").some((item) => item.id === "general_full_text_source_coverage")).toBe(false);
+  });
+});
