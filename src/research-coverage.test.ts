@@ -785,6 +785,14 @@ describe("official HTML recovery and date integrity", () => {
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects the exact stale-year and unannounced-2026 wording seen in the live research test", () => {
+    const observed = "Şu anki tarih itibarıyla (2024 yılı), 2026 yılına ait spesifik teşvik paketleri, bütçe kalemleri veya başvuru tarihleri henüz resmi olarak ilan edilmemiştir.";
+    expect(containsHistoricalDateDeflection(observed, new Date("2026-12-30T01:00:00+03:00"))).toBe(true);
+    const rejected = suppressFalseFutureDateReport(observed, new Date("2026-12-30T01:00:00+03:00"));
+    expect(rejected).toContain("ARAŞTIRMA GÜVENİLİRLİK KONTROLÜNDE REDDEDİLDİ");
+    expect(rejected).not.toContain("(2024 yılı)");
+  });
+
   it("rejects broad false future-date claims while allowing genuine retrieval failures", () => {
     expect(containsHistoricalDateDeflection("Gerçek dünyada henüz 2026 yılına girilmedi.")).toBe(true);
     expect(containsHistoricalDateDeflection("Aralık 2026 tarihi henüz gelmediği için bu tarife yayımlanmış olamaz.")).toBe(true);
@@ -829,5 +837,50 @@ describe("evidence section line-ending normalization", () => {
     expect(excerpt).not.toBeNull();
     expect(excerpt).toContain("%40");
     expect(excerpt).not.toContain("%50");
+  });
+});
+
+
+describe("year-specific YEKA GES evidence requirements", () => {
+  it("searches the year-specific YEKA GES announcement and final results separately", () => {
+    const query = "Türkiye'de 2026 yılında güneş enerjisi yatırımları için güncel devlet destekleri nelerdir? Resmî kaynakları, başvuru şartlarını ve tarihlerini belirt.";
+    const planned = buildResearchSearchQueries(query, [], query, 16);
+    expect(planned.some((item) => item.includes("site:enerji.gov.tr") && item.includes("Yarışmalarına İlişkin Duyuru") && item.includes("YEKA GES-2026"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:enerji.gov.tr") && item.includes("yarışma sonuçları"))).toBe(true);
+    expect(planned.some((item) => item.includes("site:resmigazete.gov.tr") && item.includes("YEKA GES-2026 YARIŞMA İLANI"))).toBe(true);
+  });
+
+  it("requires extracted year-specific YEKA GES notice and result evidence for dated GES support questions", () => {
+    const query = "Türkiye'de 2026 yılında güneş enerjisi yatırımları için güncel devlet destekleri nelerdir? Resmî kaynakları, başvuru şartlarını ve tarihlerini belirt.";
+    expect(buildRequiredResearchSections(query)).toContain("YEKA GES 2026 duyurusu");
+    expect(buildRequiredResearchSections(query)).toContain("YEKA GES 2026 sonuçları");
+  });
+
+  it("classifies YEKA announcement and final result records as different evidence stages", () => {
+    expect(classifyResearchEvidence(
+      "Duyuru - T.C. Enerji ve Tabii Kaynaklar Bakanlığı",
+      "YEKA GES-2026 Yarışmalarına İlişkin Duyuru; başvurular 13/10/2026 tarihinde alınacaktır.",
+      "https://enerji.gov.tr/duyuru-detay?id=30627"
+    )).toBe("yeka_competition_schedule");
+    expect(classifyResearchEvidence(
+      "Ülkemize Toplamda 1,9 Milyar Dolarlık Yeni Yatırım Kazandıracağız",
+      "YEKA GES-2026 yarışmaları yapıldı; 11 sahada kapasite tahsis edildi.",
+      "https://www.enerji.gov.tr/haber-detay?id=31961"
+    )).toBe("yeka_competition_results");
+  });
+});
+
+describe("broad GES support research coverage", () => {
+  it("plans separate official searches for investment incentives, rooftop rules, IPARD, YEKA and YEKDEM", () => {
+    const query = "Türkiye'de 2026 yılında güneş enerjisi yatırımları için güncel devlet destekleri nelerdir? Resmî kaynakları, başvuru şartlarını ve tarihlerini belirt.";
+    const planned = buildResearchSearchQueries(query, [], query, 16);
+    expect(planned.some((item) => item.includes("yatirimadestek.gov.tr") && /yatırım teşvik/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("sanayi.gov.tr") && /vergi destekleri/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("epdk.gov.tr") && /çatı GES öz tüketim/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("mevzuat.gov.tr") && /Lisanssız Elektrik Üretim Yönetmeliği/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("tkdk.gov.tr") && /IPARD III 302-7/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("enerji.gov.tr") && /YEKA GES/i.test(item))).toBe(true);
+    expect(planned.some((item) => item.includes("epdk.gov.tr") && /YEKDEM güneş/i.test(item))).toBe(true);
+    expect(planned).toContain(query);
   });
 });

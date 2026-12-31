@@ -1,0 +1,36 @@
+name: RuVector WASM compatibility
+
+on:
+  pull_request:
+    branches:
+      - feature/riho-external-ai-integration
+  push:
+    branches:
+      - feature/ruvector-wasm-compatibility
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wasm-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out pinned RuVector source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ruvnet/RuVector
+          ref: c0efb6dbd819c356f750f6578c7955f241946b70
+          path: vendor/ruvector
+      - name: Install Rust stable and WASM target
+        uses: dtolnay/rust-toolchain@4cda84d5c5c54efe2404f9d843567869ab1699d4
+        with:
+          target: wasm32-unknown-unknown
+      - name: Cache RuVector Rust dependencies
+        uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32
+        with:
+          workspaces: vendor/ruvector -> vendor/ruvector/target
+      - name: Compile RuVector WASM crate for Workers-compatible target
+        working-directory: vendor/ruvector
+        run: cargo check --manifest-path crates/ruvector-wasm/Cargo.toml --target wasm32-unknown-unknown --no-default-features

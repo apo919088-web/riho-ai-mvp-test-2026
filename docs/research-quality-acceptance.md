@@ -1,0 +1,68 @@
+# RIHO AI — Integrated Research Quality Acceptance Standard
+
+This document defines one shared acceptance boundary for web research. It is a test contract, not a claim that any live source has already been verified.
+
+## 1. Evidence states
+
+Every source must retain its direct URL, title, originating query, publication/update date when available, source type, evidence stage, and extraction state.
+
+- `extracted`: readable source text was actually obtained.
+- `pdf_page_reader_required`: PDF identified, but page-separated text has not been supplied.
+- `failed`: retrieval or extraction failed.
+- `not_attempted`: source was not opened.
+
+A search snippet, title, domain suffix, or source-register entry is never equivalent to extracted evidence.
+
+## 2. Critical checks for broad GES support questions
+
+| Check | Required evidence | Cannot substitute |
+|---|---|---|
+| Investment incentives | Current official investment-incentive/tax document from the competent authority | General brochure, old incentive regime, unrelated municipal page |
+| Unlicensed generation | Current EPDK or legislation text for rooftop/self-consumption and application rules | Generic ministry explainer without the operative rule |
+| YEKA annual notice | Annual official notice/specification and its dates | Final results announcement |
+| YEKA final results | Official results with final awards after cancellations | Original planned site/capacity count |
+| YEKDEM | Applicable EPDK/legal list or tariff record, with exact period and unit | YEKA contract, application notice, or a tariff with a mismatched unit |
+
+IPARD is added when the question asks about IPARD/TKDK/302-7. It requires two distinct records: the current call notice and the current call's measure-specific 302-7 guide. A previous call's guide cannot establish the current call's rate, eligibility, eligible costs, caps, or technical conditions.
+
+## 3. IPARD call/version firewall
+
+The system must capture call number, publication date, guide title/version, measure code, and stated validity period. The notice may establish announcement and submission dates; only the applicable guide/decision can establish beneficiaries, project eligibility, eligible expenditure, support rate, ceilings, and technical criteria. If the current guide is missing or unread, those fields remain unverified.
+
+## 4. PDF and table reading
+
+- Keep PDF viewer page numbers attached to extracted text.
+- Do not infer page locations from printed page labels or search snippets.
+- Record which pages were actually read and the total page count.
+- Detect empty/scanned pages and report OCR limitations.
+- Preserve table headers, row labels, units, footnotes, and all categories. A partial table extraction must be labelled partial.
+- An unread PDF is a document lead, not evidence for a rate, date, eligibility rule, or numeric result.
+
+## 5. Claim-to-source audit
+
+Material claims (rates, amounts, dates, deadlines, capacities, eligibility, legal conditions, prices, units, and named winners) must link to the exact source and extracted heading or PDF page. The cited passage must support the full wording and scope of the claim. Split compound claims when different sources support different parts. Conflicts remain visible and unresolved until the governing current source resolves them.
+
+## 6. Freshness and applicability
+
+Track publication date separately from effective date, call period, event date, and access date. Check for amendments, replacement documents, expired calls, and future application windows. A recent page that reproduces an old guide is still historical evidence. Never infer non-publication from an unsuccessful search.
+
+## 7. Completion rule
+
+A report may be structurally well-written and still be incomplete. The server must keep it partial when any critical required search, official full-text extraction, current-call guide, or material claim locator is missing. The report must name the missing checks and may still provide clearly labelled partial findings. No model-generated completion percentage is permitted.
+
+## 8. Runtime acceptance scenarios
+
+1. Broad 2026 GES support question: all five GES checks are independently represented.
+2. YEKA: annual notice and final results are separate; initial planned capacity is not reported as final awards.
+3. IPARD 13th call: current notice dates may be reported, but a 7th-call guide cannot supply 13th-call rates or eligibility.
+4. IPARD unread PDF: a matching title with `pdf_page_reader_required` does not pass.
+5. Unlicensed rooftop GES: current EPDK/legal full text is required for conditions and documents.
+6. YEKDEM: application notice, final list, and monthly producer tariff remain separate; exact unit and every extracted table category are preserved.
+7. Investment incentives: current tax/incentive instruments and eligibility must be source-backed; no generic list of benefits is presented as confirmed applicability.
+8. Numeric claim mismatch: a rate/date/amount absent from the cited extracted passage is rejected.
+9. Stale source: a prior call/year is historical only and cannot fill a current-period field.
+10. Retrieval failure: report the failure; do not turn it into a claim that a programme or document does not exist.
+
+## 9. Release boundary
+
+This package is staging-only. Automated checks and a Cloudflare Preview must pass before the runtime scenarios are tested. Production RIHO is not changed, and no PR is merged without explicit user approval.

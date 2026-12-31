@@ -1,0 +1,92 @@
+name: RuVector live embedding smoke test
+
+on:
+  push:
+    branches:
+      - feature/ruvector-wasm-compatibility
+    paths:
+      - ".github/workflows/ruvector-live-smoke.yml"
+      - "src/ruvector-live-smoke-worker.ts"
+      - "src/riho-embeddings.ts"
+      - "src/ruvector-wasm.ts"
+      - "wrangler.ruvector-live-smoke.jsonc"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out isolated test branch
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: feature/ruvector-wasm-compatibility
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 22.19.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate required deployment secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          missing=0
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Deploy isolated smoke-test Worker
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -o pipefail
+          npx wrangler deploy --config wrangler.ruvector-live-smoke.jsonc 2>&1 | tee /tmp/riho-smoke-deploy.log
+          URL="$(grep -Eo 'https://[^[:space:]]+\.workers\.dev' /tmp/riho-smoke-deploy.log | tail -n 1)"
+          test -n "$URL"
+          echo "worker_url=$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Generate one-time test authorization token
+        run: |
+          TOKEN="$(openssl rand -hex 32)"
+          echo "::add-mask::$TOKEN"
+          echo "RIHO_PREVIEW_TEST_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+
+      - name: Install one-time test authorization secret
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          printf '%s' "$RIHO_PREVIEW_TEST_TOKEN" | npx wrangler secret put RIHO_PREVIEW_TEST_TOKEN --config wrangler.ruvector-live-smoke.jsonc
+
+      - name: Run real BGE-M3 and RuVector test
+        env:
+          WORKER_URL: ${{ steps.deploy.outputs.worker_url }}
+        run: |
+          curl --fail-with-body --silent --show-error \
+            --max-time 90 \
+            -X POST "$WORKER_URL" \
+            -H "Authorization: Bearer $RIHO_PREVIEW_TEST_TOKEN" \
+            -H "Content-Length: 0"
+
+      - name: Delete isolated smoke-test Worker
+        if: always()
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx wrangler delete --name riho-ai-ruvector-live-smoke --config wrangler.ruvector-live-smoke.jsonc --force || true
