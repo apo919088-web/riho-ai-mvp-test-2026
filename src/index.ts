@@ -2177,8 +2177,8 @@ export function isResearchAnswerComplete(
     const locationUnverified = /konum doğrulanmadı|konum tespit edilmedi/.test(citationSuffixLower);
     const pdfPageMatch = citationSuffix.match(/pdf\s*s\.?\s*(\d+)/i);
     const headingMatch = citationSuffix.match(/\(\s*(?:bölüm|başlık)\s*:\s*([^.;|)]+)\s*\)|\(\s*([^()]+?)\s*\)/i);
-    const heading = headingMatch?.[1]?.trim() || headingMatch?.[2]?.trim();
     const citedPdfPage = pdfPageMatch?.[1];
+    const heading = citedPdfPage ? undefined : headingMatch?.[1]?.trim() || headingMatch?.[2]?.trim();
     const hasConcreteLocation = Boolean(heading || citedPdfPage);
     const claimTextWithoutLocationNote = (claimText + " " + citationSuffixLower)
       .replace(/konum doğrulanmadı|konum tespit edilmedi/g, "");
