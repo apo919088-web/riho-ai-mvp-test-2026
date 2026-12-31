@@ -96,4 +96,12 @@ describe("strict research answer completeness — Markdown evidence table", () =
     );
     expect(isResearchAnswerComplete(bare, true)).toBe(false);
   });
+
+  it("allows bare source-number mentions inside the limitations section", () => {
+    const limitsMention = answerWithSpacedSeparator.replace(
+      "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
+      "Kaynak [1] ve [2] bu sayısal hızı ayrıntılandırmamaktadır.",
+    );
+    expect(isResearchAnswerComplete(limitsMention, true)).toBe(true);
+  });
 });
