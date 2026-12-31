@@ -552,7 +552,8 @@ async function researchWeb() {
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
       const extractionLabels = {
-        extracted: "Tam metin okundu",
+        extracted: "Tam metin okundu (sunucu tarafından çıkarıldı)",
+        extracted_partial: "PDF'nin bazı sayfaları sunucu tarafından okundu; belge kısmi",
         attempted_failed: "Okuma denendi ancak başarısız oldu",
         not_attempted: "Henüz okunmadı",
         blocked_unsupported: "Güvenlik veya biçim nedeniyle işlenmedi",
