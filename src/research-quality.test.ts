@@ -123,8 +123,8 @@ describe("general research source coverage", () => {
   it("requires readable topical full text from two distinct publisher domains", () => {
     const plan = buildResearchQualityPlan(query);
     const sources = [
-      source("https://www.britannica.com/topic/mythology", "Mythology", "Mythology is a collection of stories and traditions. ".repeat(8)),
-      source("https://www.worldhistory.org/mythology/", "Mythology", "Mythology describes traditional stories and cultural beliefs. ".repeat(8)),
+      source("https://www.britannica.com/topic/mythology", "Mitoloji", "Mitoloji, toplumların geleneksel hikâyelerini ve kültürel inançlarını anlatır. ".repeat(8)),
+      source("https://www.worldhistory.org/mythology/", "Mitoloji", "Mitoloji, farklı kültürlerin geleneksel anlatılarını ve inançlarını inceler. ".repeat(8)),
     ];
     const result = evaluateResearchQuality(plan, sources);
     expect(result.complete).toBe(true);
