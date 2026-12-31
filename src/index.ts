@@ -1604,7 +1604,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         // Browser-extracted PDF text is client-controlled. Keep it as context,
         // but never promote it to server-verified evidence based on URL alone.
         const pdfTrust = clientSuppliedPdfTrustStatus(attached.partial);
-        source.extraction_status = pdfTrust.extraction_status;
+        // Keep client text untrusted while leaving the source eligible for the
+        // server-controlled Browser Run extraction pass below.
+        source.extraction_status = "pdf_page_reader_required";
         source.extraction_error = pdfTrust.extraction_error;
       }
     }
@@ -1630,7 +1632,8 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           extracted_content: attached.pages
             .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
             .join("\n\n"),
-          ...clientSuppliedPdfTrustStatus(attached.partial),
+          extraction_status: "pdf_page_reader_required",
+          extraction_error: clientSuppliedPdfTrustStatus(attached.partial).extraction_error,
         });
       }
     }
