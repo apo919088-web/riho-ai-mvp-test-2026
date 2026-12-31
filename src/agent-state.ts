@@ -120,6 +120,10 @@ export class RihoAgentState extends DurableObject<Env> {
       "DELETE FROM agent_tasks WHERE expires_at <= ?",
       Date.now(),
     );
+    // One task owns this Durable Object. Clear abandoned vectors when its
+    // 24-hour lifecycle expires after an interrupted research request.
+    this.ctx.storage.sql.exec("DELETE FROM agent_vectors");
+    this.vectorIndexPromise = undefined;
     await this.scheduleNextExpiry();
   }
 
@@ -379,6 +383,21 @@ export class RihoAgentState extends DurableObject<Env> {
     return true;
   }
 
+  /** Delete every vector in one isolated research-run namespace. */
+  async deleteVectorNamespace(namespace: string): Promise<number> {
+    await this.lifecycle.start();
+    if (!VECTOR_NAMESPACE_PATTERN.test(namespace)) return 0;
+    const ids = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM agent_vectors WHERE namespace = ?", namespace)
+      .toArray().map((row) => row.id);
+    if (!ids.length) return 0;
+    let index: VectorDB | undefined;
+    try { index = await this.getVectorIndex(); }
+    catch { this.vectorIndexPromise = undefined; }
+    if (index) for (const id of ids) index.delete(id);
+    const result = this.ctx.storage.sql.exec("DELETE FROM agent_vectors WHERE namespace = ?", namespace);
+    return result.rowsWritten;
+  }
   private async getVectorIndex(): Promise<VectorDB> {
     if (!this.vectorIndexPromise) {
       this.vectorIndexPromise = (async () => {
