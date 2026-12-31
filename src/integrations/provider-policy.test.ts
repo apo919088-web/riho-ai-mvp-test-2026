@@ -14,6 +14,10 @@ describe("RIHO provider selection policy", () => {
     expect(resolveChatProvider("cloudflare-workers-ai")).toBe("cloudflare-workers-ai");
   });
 
+  it("rejects a browser-supplied OpenAI preference without trusted server context", () => {
+    expect(() => resolveChatProvider("openai", undefined)).toThrow("PROVIDER_AUTHENTICATION_REQUIRED");
+  });
+
   it("fails closed for OpenAI when no verified access context exists", () => {
     expect(() => resolveChatProvider("openai")).toThrow("PROVIDER_AUTHENTICATION_REQUIRED");
   });
