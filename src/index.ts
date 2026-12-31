@@ -1776,16 +1776,54 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       stream: false,
     });
 
-    const generatedResearchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
-    const researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
-    const answerValidationDiagnostics: string[] = [];
-    const answerComplete = isResearchAnswerComplete(
+    let generatedResearchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
+    const validationSources = auditedSources.map((source) => ({
+      ...source,
+      evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url),
+    }));
+    let researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
+    let answerValidationDiagnostics: string[] = [];
+    let answerComplete = isResearchAnswerComplete(
       researchAnswer,
       true,
-      auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })),
+      validationSources,
       requiredResearchSections,
       answerValidationDiagnostics,
     );
+
+    // Retry once if the model truncated or mutated a supplied source URL. The
+    // retry receives an exact server-authored URL map; strict validation remains
+    // unchanged, so a second malformed answer still fails closed.
+    if (!answerComplete && answerValidationDiagnostics.some((item) => item.startsWith("source_register_url_mismatch_source_"))) {
+      const exactSourceMap = auditedSources.map((source, index) =>
+        "[" + (index + 1) + "] " + source.title + "\\nEXACT URL (copy byte-for-byte): " + source.url
+      ).join("\\n\\n");
+      const repairResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
+        messages: [
+          ...aiMessages,
+          { role: "assistant", content: generatedResearchAnswer },
+          {
+            role: "user",
+            content: "The previous report failed strict source URL validation. Repair ONLY the source URLs in factual citations and the source register. Do not invent, shorten, normalize, decode, or reconstruct any URL. Copy the exact URL strings below byte-for-byte for the matching source numbers. Preserve findings, limitations, section headings, and citation locations; do not add claims. Return the complete corrected report only.\\n\\n" + exactSourceMap,
+          },
+        ],
+        max_tokens: 8192,
+        stream: false,
+      });
+      const repairedAnswer = repairResult.choices?.[0]?.message?.content;
+      if (typeof repairedAnswer === "string" && repairedAnswer.trim()) {
+        generatedResearchAnswer = repairedAnswer;
+        researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
+        answerValidationDiagnostics = [];
+        answerComplete = isResearchAnswerComplete(
+          researchAnswer,
+          true,
+          validationSources,
+          requiredResearchSections,
+          answerValidationDiagnostics,
+        );
+      }
+    }
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
