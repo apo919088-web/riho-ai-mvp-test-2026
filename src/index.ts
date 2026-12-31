@@ -1714,7 +1714,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const blockedUnsupportedSourceCount = auditedSources.filter((source) => source.extraction_status === "blocked_unsupported").length;
     const pdfReaderRequiredCount = auditedSources.filter((source) => source.extraction_status === "pdf_page_reader_required").length;
     const pdfPartialCount = auditedSources.filter((source) => source.extraction_status === "extracted_partial").length;
-    const extractedPdfCount = auditedSources.filter((source) => source.extraction_status === "extracted" && /\\.pdf(?:$|[?#])/i.test(source.url)).length;
+    const extractedPdfCount = auditedSources.filter((source) =>
+      source.extraction_status === "extracted" &&
+      (/\\.pdf(?:$|[;?#])/i.test(source.url) || /\\bpdf\\b/i.test(source.title))
+    ).length;
     // Judge completeness from the final post-fallback evidence state. A source
     // recovered by direct HTML reading must not keep the run partial merely
     // because the earlier Tavily extraction attempt failed.
