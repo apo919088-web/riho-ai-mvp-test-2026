@@ -8,6 +8,7 @@ export type SourceExtractionState =
   | "not_attempted"
   | "attempted_failed"
   | "extracted"
+  | "extracted_partial"
   | "blocked_unsupported"
   | "pdf_page_reader_required";
 
