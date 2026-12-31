@@ -22,7 +22,8 @@ describe("RIHO source extraction eligibility", () => {
 
   it("keeps PDFs on the page-aware reader path", () => {
     expect(initialSourceExtractionState("https://example.com/report.pdf", "Report")).toBe("pdf_page_reader_required");
-    expect(initialSourceExtractionState("https://example.com/document", "Annual PDF report")).toBe("pdf_page_reader_required");
+    expect(initialSourceExtractionState("https://www.example.gov.tr/document", "Annual PDF report")).toBe("pdf_page_reader_required");
+    expect(initialSourceExtractionState("https://example.com/document", "Annual PDF report")).toBe("blocked_unsupported");
   });
 
   it("blocks unsafe, local, non-HTTPS and IP-literal targets", () => {
