@@ -7,9 +7,17 @@ This document defines one shared acceptance boundary for web research. It is a t
 Every source must retain its direct URL, title, originating query, publication/update date when available, source type, evidence stage, and extraction state.
 
 - `extracted`: readable source text was actually obtained.
-- `pdf_page_reader_required`: PDF identified, but page-separated text has not been supplied.
-- `failed`: retrieval or extraction failed.
-- `not_attempted`: source was not opened.
+- `pdf_page_reader_required`: PDF identified; page-separated text must come from the page-aware reader.
+- `attempted_failed`: retrieval/extraction was attempted but did not produce readable text.
+- `blocked_unsupported`: source was rejected by URL safety or unsupported-format policy before retrieval.
+- `not_attempted`: source was selected but not opened, for example because the per-run extraction limit was reached.
+- Legacy `failed` values may still appear in older saved/test fixtures; new runtime output uses `attempted_failed`.
+
+## 1.1 Source extraction behavior
+
+The extraction stage applies to every selected public HTTPS HTML source, including secondary/reference sources, not only government domains. Official-source status is a separate evidence-quality rule: extracting a secondary source makes its text readable, but never turns it into official or competent-authority evidence. Search snippets alone never satisfy a full-text evidence requirement.
+
+Before provider extraction, RIHO rejects non-HTTPS URLs, embedded credentials, IP-literal hosts, and local/internal/test hostnames. PDF documents remain on the page-aware PDF reader path. Each attempted source receives an explicit result state; sources beyond the bounded per-run extraction limit remain `not_attempted`. URL matching ignores fragments and sorts query parameters without dropping meaningful query values.
 
 A search snippet, title, domain suffix, or source-register entry is never equivalent to extracted evidence.
 
