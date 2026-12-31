@@ -67,6 +67,17 @@ describe("RIHO vector memory — RuVector HNSW with SQLite persistence", () => {
     expect(await stub.searchVectors(unitVector(1), "project", 10)).toHaveLength(1);
   });
 
+  it("deletes all vectors in a short-lived research namespace", async () => {
+    const stub = newStub();
+    const namespace = "research_task_test";
+    const first = vectorId();
+    const second = vectorId();
+    await stub.upsertVector(first, unitVector(0), metadata(namespace));
+    await stub.upsertVector(second, unitVector(1), metadata(namespace));
+    expect(await stub.deleteVectorNamespace(namespace)).toBe(2);
+    expect(await stub.searchVectors(unitVector(0), namespace, 10)).toHaveLength(0);
+    expect(await stub.deleteVectorNamespace(namespace)).toBe(0);
+  });
   it("rebuilds the in-memory HNSW index from persisted SQLite rows", async () => {
     const stub = newStub();
     const id = vectorId();
