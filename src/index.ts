@@ -1351,7 +1351,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const plannerQueries = searchQueries.filter((item) => item !== subjectAnchor);
     searchQueries = buildResearchSearchQueries(query, plannerQueries, subjectAnchor, 16);
 
-    const searchAttempts = await Promise.all(searchQueries.map(async (searchQuery, queryIndex) => {
+    // Bound provider fan-out to four concurrent searches to reduce burst
+    // spend and avoid overwhelming the upstream search service.
+    const searchAttempts = await mapWithConcurrency(searchQueries, 4, async (searchQuery, queryIndex) => {
       try {
         const response = await postTavilySearch({
           query: searchQuery,
@@ -1372,7 +1374,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         console.error("Tavily network request failed:", error);
         return { response: null, networkError: true, queryIndex };
       }
-    }));
+    });
 
     const successfulAttempts = searchAttempts.filter((attempt) => attempt.response?.ok);
     const failedAttempts = searchAttempts.filter((attempt) => !attempt.response?.ok);
