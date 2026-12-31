@@ -394,7 +394,7 @@ async function handlePdfProxy(request: Request): Promise<Response> {
       // limit against the complete object size from Content-Range as well, or
       // a large PDF could bypass the cap through many small range requests.
       const contentRange = upstream.headers.get("content-range") || "";
-      const totalMatch = contentRange.match(/^bytes\\s+\\d+-\\d+\\/(\\d+)$/i);
+      const totalMatch = contentRange.match(/^bytes\s+\d+-\d+\/(\d+)$/i);
       if (!totalMatch) {
         return jsonResponse({ error: "Official PDF source returned an invalid byte-range size" }, 502);
       }
