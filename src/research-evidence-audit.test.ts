@@ -127,19 +127,19 @@ describe("strict research answer completeness — Markdown evidence table", () =
       "### Kaynak Kaydı",
       "[7](https://example.gov.tr/b) — Fotosentez pigmentleri. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
       "[3](https://example.gov.tr/a) — Klorofil. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
-    ].join("\\n");
+    ].join("\n");
     const sources = [
       {
         url: "https://example.gov.tr/a",
         source_type: "government_domain",
         extraction_status: "extracted",
-        extracted_content: "# Özet\\nKlorofil pigmenti yeşildir.",
+        extracted_content: "# Özet\nKlorofil pigmenti yeşildir.",
       },
       {
         url: "https://example.gov.tr/b",
         source_type: "government_domain",
         extraction_status: "extracted",
-        extracted_content: "# Özet\\nFotosentez pigmenti ışığı soğurur.",
+        extracted_content: "# Özet\nFotosentez pigmenti ışığı soğurur.",
       },
     ];
     expect(isResearchAnswerComplete(reorderedAnswer, true, sources)).toBe(true);
@@ -150,7 +150,7 @@ describe("strict research answer completeness — Markdown evidence table", () =
       url: "https://example.gov.tr/different",
       source_type: "government_domain",
       extraction_status: "extracted",
-      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+      extracted_content: "# Özet\nFotosentez süreci ışık enerjisini kullanır.",
     }];
     expect(isResearchAnswerComplete(answerWithSpacedSeparator, true, sources)).toBe(false);
   });
