@@ -521,7 +521,7 @@ async function researchWeb() {
         item.appendChild(origin);
       }
 
-      if (isPdfSource(source)) {
+      if (isPdfSource(source) && source.extraction_status === "pdf_page_reader_required") {
         const readButton = document.createElement("button");
         readButton.type = "button";
         readButton.className = "pdf-read-button";
