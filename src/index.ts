@@ -787,6 +787,10 @@ export function buildResearchDomainHints(query: string): string[] {
   if (/(hibe|destek|tesvik|finansman|kredi|yatirim|basvuru)/u.test(normalized)) {
     for (const domain of ["kosgeb.gov.tr", "tubitak.gov.tr", "tkdk.gov.tr", "ipard.tarimorman.gov.tr", "tarimorman.gov.tr", "ticaret.gov.tr"]) domains.add(domain);
   }
+  // Route wage, employment and labour-law research toward the competent public authorities.
+  if (/(asgari ucret|ucret|maas|istihdam|calisma hayati|is kanunu|iscilik|sgk|emeklilik|kidem tazminati)/u.test(normalized)) {
+    for (const domain of ["csgb.gov.tr", "sgk.gov.tr", "resmigazete.gov.tr", "mevzuat.gov.tr"]) domains.add(domain);
+  }
   return [...domains];
 }
 
@@ -823,6 +827,9 @@ export function isLikelyCompetentAuthorityDomain(sourceUrl: string, searchQuery:
   if (/(hes|hidroelektrik|hidrolik)/u.test(normalized)) authorities.add("dsi.gov.tr");
   if (/(hibe|destek|tesvik|finansman|kredi|yatirim|basvuru)/u.test(normalized)) {
     for (const domain of ["tkdk.gov.tr", "ipard.tarimorman.gov.tr", "tarimorman.gov.tr", "yatirimadestek.gov.tr", "kosgeb.gov.tr", "tubitak.gov.tr", "sanayi.gov.tr", "ticaret.gov.tr"]) authorities.add(domain);
+  }
+  if (/(asgari ucret|ucret|maas|istihdam|calisma hayati|is kanunu|iscilik|sgk|emeklilik|kidem tazminati)/u.test(normalized)) {
+    for (const domain of ["csgb.gov.tr", "sgk.gov.tr", "resmigazete.gov.tr", "mevzuat.gov.tr"]) authorities.add(domain);
   }
   return [...authorities].some(matches);
 }
