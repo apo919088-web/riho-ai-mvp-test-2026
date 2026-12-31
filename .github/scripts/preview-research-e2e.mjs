@@ -146,9 +146,9 @@ const unsafeSources = sources.filter((source) => {
   try {
     const url = new URL(source.url);
     const host = url.hostname.toLowerCase();
-    const ipLiteral = host.includes(":") || /^\\d{1,3}(?:\\.\\d{1,3}){3}$/u.test(host);
+    const ipLiteral = host.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/u.test(host);
     return url.protocol !== "https:" || Boolean(url.username || url.password || url.port) ||
-      !host.includes(".") || ipLiteral || /(^|\\.)(localhost|local|internal|test|onion)$/u.test(host);
+      !host.includes(".") || ipLiteral || /(^|\.)(localhost|local|internal|test|onion)$/u.test(host);
   } catch { return true; }
 });
 if (unsafeSources.length) {
