@@ -187,6 +187,20 @@ describe("strict research answer completeness — Markdown evidence table", () =
     expect(isResearchAnswerComplete(answerWithSpacedSeparator, true, sources)).toBe(false);
   });
 
+  it("rejects a same-host source URL that is merely a truncated path prefix", () => {
+    const truncated = answerWithSpacedSeparator.replaceAll(
+      "https://example.gov.tr/fotosentez",
+      "https://example.gov.tr/fotosen",
+    );
+    const sources = [{
+      url: "https://example.gov.tr/fotosentez",
+      source_type: "government_domain",
+      extraction_status: "extracted",
+      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+    }];
+    expect(isResearchAnswerComplete(truncated, true, sources)).toBe(false);
+  });
+
   it("allows bare source-number mentions inside the limitations section", () => {
     const limitsMention = answerWithSpacedSeparator.replace(
       "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
