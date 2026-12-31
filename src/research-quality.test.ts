@@ -105,6 +105,29 @@ describe("IPARD current-call evidence firewall", () => {
   });
 });
 
+describe("untrusted browser PDF evidence boundary", () => {
+  it("does not let client-supplied PDF text satisfy official-source or full-text evidence gates", () => {
+    const query = "Mitoloji";
+    const plan = buildResearchQualityPlan(query);
+    const untrustedPdfText: ResearchQualitySource = {
+      url: "https://www.example.gov.tr/mitoloji.pdf",
+      title: "Mitoloji resmî PDF",
+      snippet: "Mitoloji",
+      extracted_content: "Mitoloji hakkında tam metin içerik. ".repeat(20),
+      extraction_status: "attempted_failed",
+      evidence_stage: "general_official_or_research_source",
+    };
+    const secondUntrustedPdf: ResearchQualitySource = {
+      ...untrustedPdfText,
+      url: "https://another.example.gov.tr/mitoloji.pdf",
+    };
+    const result = evaluateResearchQuality(plan, [untrustedPdfText, secondUntrustedPdf]);
+    expect(result.complete).toBe(false);
+    expect(result.verified).toBe(0);
+    expect(result.incomplete.map((item) => item.id)).toContain("general_full_text_source_coverage");
+  });
+});
+
 describe("general research source coverage", () => {
   const query = "Mitoloji";
   it("does not count search snippets or two pages from the same publisher as broad source coverage", () => {
