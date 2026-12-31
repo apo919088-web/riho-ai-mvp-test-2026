@@ -90,7 +90,7 @@ const extracted = sources.filter((source) =>
 const extractedSecondary = extracted.filter((source) => source.source_type === "secondary");
 const verifiedPdfSources = sources.filter((source) =>
   source.extraction_status === "extracted" &&
-  /\\.pdf(?:$|[;?#])/iu.test(String(source.url || "")) + /pdf/iu.test(String(source.title || ""))
+  (/\\.pdf(?:$|[;?#])/iu.test(String(source.url || "")) || /pdf/iu.test(String(source.title || "")))
 );
 const socialDomains = [
   "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
