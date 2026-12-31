@@ -116,14 +116,16 @@ export class RihoAgentState extends DurableObject<Env> {
   /** Lifecycle-owned durable job; do not define alarm() on this class. */
   async onJob({ job }: LifecycleJobContext): Promise<LifecycleJobOutcome> {
     if (job.fn !== "expireAgentTasks") return;
-    this.ctx.storage.sql.exec(
-      "DELETE FROM agent_tasks WHERE expires_at <= ?",
-      Date.now(),
-    );
-    // One task owns this Durable Object. Clear abandoned vectors when its
-    // 24-hour lifecycle expires after an interrupted research request.
-    this.ctx.storage.sql.exec("DELETE FROM agent_vectors");
-    this.vectorIndexPromise = undefined;
+    const now = Date.now();
+    const expiredTasks = this.ctx.storage.sql
+      .exec<{ id: string }>("SELECT id FROM agent_tasks WHERE expires_at <= ?", now)
+      .toArray();
+    for (const task of expiredTasks) {
+      this.ctx.storage.sql.exec("DELETE FROM agent_vectors WHERE namespace = ?", "research_" + task.id);
+    }
+    this.ctx.storage.sql.exec("DELETE FROM agent_tasks WHERE expires_at <= ?", now);
+    // Rebuild HNSW from the surviving SQLite rows after removing expired namespaces.
+    if (expiredTasks.length) this.vectorIndexPromise = undefined;
     await this.scheduleNextExpiry();
   }
 
