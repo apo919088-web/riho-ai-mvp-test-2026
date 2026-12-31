@@ -60,6 +60,11 @@ export function initialSourceExtractionState(
       host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
     return officialPdfHost ? "pdf_page_reader_required" : "blocked_unsupported";
   }
+  // EPUB is not parsed by the current HTML/PDF readers. Fail closed instead
+  // of sending an archive URL through generic HTML extraction and implying it
+  // was read as a document.
+  const isEpub = /\.epub(?:$|[?#])/i.test(url) || /\bepub\b/i.test(title);
+  if (isEpub) return "blocked_unsupported";
   return isSafeResearchExtractionUrl(canonical) ? "pending" : "blocked_unsupported";
 }
 
