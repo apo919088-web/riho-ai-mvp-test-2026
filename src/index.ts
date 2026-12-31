@@ -6,6 +6,7 @@ export { RihoAgentState } from "./agent-state";
 import { Env, ChatMessage } from "./types";
 import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from "./research-units";
 import { buildResearchQualityPlan, evaluateResearchQuality } from "./research-quality";
+import { hasLexicalEvidenceAnchor } from "./claim-evidence";
 import { resolveChatProvider } from "./integrations/provider-policy";
 import type { RihoProviderId } from "./integrations/contracts";
 import { extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
@@ -1938,6 +1939,9 @@ export function isResearchAnswerComplete(
           citedEvidenceExcerpt = citedEvidenceExcerpt.slice(pageStart, nextPage < 0 ? undefined : nextPage);
         }
         if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return false;
+        // A citation must share at least one substantive topic term with its exact excerpt.
+        // This lexical gate is a conservative filter, not semantic entailment or independent corroboration.
+        if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) return false;
       }
     } else {
       if (!locationUnverified && !hasConcreteLocation) return false;
