@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import {
+  extractEvidenceLocatorExcerpt,
+  hasUnsupportedNumericEvidenceAnchor,
+} from "./index";
+
+describe("research evidence audit — adversarial numeric and locator cases", () => {
+  const document = [
+    "# Üretici Tarifesi",
+    "2027 dönemi için üretici fiyatı 12,50 TL/kWh olarak açıklanmıştır.",
+    "Destek süresi 10 yıl olarak belirtilmiştir.",
+    "",
+    "## Başvuru Koşulları",
+    "Başvurular 15.03.2027 tarihine kadar kabul edilir.",
+    "Uygunluk için lisans şartı aranır.",
+  ].join("\n");
+
+  it("extracts only the requested heading section, not matching values elsewhere in the document", () => {
+    const excerpt = extractEvidenceLocatorExcerpt(document, "Başvuru Koşulları");
+    expect(excerpt).not.toBeNull();
+    expect(excerpt).toContain("15.03.2027");
+    expect(excerpt).not.toContain("12,50 TL/kWh");
+    expect(excerpt).not.toContain("10 yıl");
+  });
+
+  it("rejects a numeric claim when the exact cited section does not contain its amount or unit", () => {
+    const excerpt = extractEvidenceLocatorExcerpt(document, "Başvuru Koşulları") || "";
+    expect(hasUnsupportedNumericEvidenceAnchor(
+      "Üretici fiyatı 12,50 TL/kWh olarak belirlenmiştir.",
+      excerpt,
+    )).toBe(true);
+  });
+
+  it("rejects a conflicting rate even when the cited excerpt discusses the same topic", () => {
+    expect(hasUnsupportedNumericEvidenceAnchor(
+      "Üretici fiyatı 15,00 TL/kWh olarak belirlenmiştir.",
+      "Üretici tarifesi 12,50 TL/kWh olarak açıklanmıştır.",
+    )).toBe(true);
+  });
+
+  it("accepts an exact amount, unit, and date present in the cited excerpt", () => {
+    expect(hasUnsupportedNumericEvidenceAnchor(
+      "Üretici fiyatı 12,50 TL/kWh olup başvuru tarihi 15.03.2027'dir.",
+      document,
+    )).toBe(false);
+  });
+
+  it("does not treat a document-wide match as proof when the requested heading is absent", () => {
+    expect(extractEvidenceLocatorExcerpt(document, "Yürürlük Tarihi")).toBeNull();
+  });
+});
