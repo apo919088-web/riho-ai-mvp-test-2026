@@ -823,16 +823,17 @@ async function readPdfSource(source, query, button, options = {}) {
       pages,
       partial: result.document?.partial === true,
       unread_pages: result.document?.pages_unread || unreadPages,
+      trust_level: "client_supplied_unverified",
     });
     researchDocumentEvidence = researchDocumentEvidence.slice(-4);
 
     const pagesRead = Array.isArray(result.document?.pages_read) ? result.document.pages_read.length : pages.length;
     const pagesUnread = Array.isArray(result.document?.pages_unread) ? result.document.pages_unread : unreadPages;
-    const note = result.document?.partial
-      ? "Not: " + pagesRead + " / " + pdf.numPages + " sayfanın metni okundu. Okunamayan veya kesilen sayfalar: " +
-        (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") +
-        ". Bu sayfalar OCR veya ek inceleme gerektiriyor; belge tam okunmuş sayılmaz."
-      : "Not: PDF'nin " + pagesRead + " sayfası işlendi ve sayfa numaraları korundu.";
+    const note = "ÖNEMLİ — DOĞRULANMAMIŞ BELGE METNİ: " +
+      pagesRead + " / " + pdf.numPages + " sayfanın metni tarayıcıda çıkarıldı. Sunucu bu metni resmî PDF dosyasıyla karşılaştırmadı; bu nedenle bağımsız olarak doğrulanmış kanıt değildir. " +
+      (result.document?.partial
+        ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
+        : "Sayfa numaraları PDF görüntüleyici sırasıdır; taranmış sayfalar OCR olmadan okunamaz.");
     addMessageToChat("assistant", note);
 
     if (autoInclude) {
