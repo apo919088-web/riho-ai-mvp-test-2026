@@ -27,7 +27,7 @@ async function findPreviewUrl() {
     );
     for (const comment of botComments.reverse()) {
       const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
-      if (match && comment.body.includes("<td>Preview</td>")) return match[0];
+      if (match && comment.body.includes(">Preview</a>")) return match[0];
     }
     console.log("Waiting for Cloudflare Preview for " + shortSha + " (" + attempt + "/60)");
     await new Promise((resolve) => setTimeout(resolve, 10_000));
