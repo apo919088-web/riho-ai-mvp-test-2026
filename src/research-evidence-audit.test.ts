@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   extractEvidenceLocatorExcerpt,
   hasUnsupportedNumericEvidenceAnchor,
+  isResearchAnswerComplete,
 } from "./index";
 
 describe("research evidence audit — adversarial numeric and locator cases", () => {
@@ -65,5 +66,26 @@ describe("PDF evidence trust boundary", () => {
       extraction_status: "attempted_failed",
       extraction_error: "client_supplied_pdf_text_not_server_verified_and_partial",
     });
+  });
+});
+
+
+describe("strict research answer completeness — Markdown evidence table", () => {
+  const answerWithSpacedSeparator = [
+    "Fotosentez süreci ışık enerjisini kullanır [1](https://example.gov.tr/fotosentez) (Bölüm: Özet).",
+    "",
+    "| Konu/Alan | Kanıt durumu |",
+    "| :--- | :--- |",
+    "| Fotosentez | Kaynakta açıklanmıştır |",
+    "",
+    "### Doğrulanamayanlar ve Araştırma Sınırları",
+    "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
+    "",
+    "### Kaynak Kaydı",
+    "[1](https://example.gov.tr/fotosentez) — Fotosentez. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
+  ].join("\n");
+
+  it("accepts valid Markdown separator rows with spaces around the pipes", () => {
+    expect(isResearchAnswerComplete(answerWithSpacedSeparator, true)).toBe(true);
   });
 });
