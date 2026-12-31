@@ -23,7 +23,7 @@ export type ProviderPreference = RihoProviderId | undefined;
  * server code once those systems exist.
  */
 export function resolveChatProvider(
-  preference: ProviderPreference,
+  preference: ProviderPreference = undefined,
   access?: ProviderAccessContext,
 ): RihoProviderId {
   if (preference === undefined || preference === "cloudflare-workers-ai") {
