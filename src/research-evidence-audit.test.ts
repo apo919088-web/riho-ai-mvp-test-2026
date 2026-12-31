@@ -80,6 +80,7 @@ describe("strict research answer completeness — Markdown evidence table", () =
     "",
     "### Doğrulanamayanlar ve Araştırma Sınırları",
     "Kaynaklarda ayrıntılı sayısal hız verisi bulunmamaktadır.",
+    "* **Tam Metin Okuma Durumu:** [1], [2], [3] numaralı kaynakların tam metni okunmuştur.",
     "",
     "### Kaynak Kaydı",
     "[1](https://example.gov.tr/fotosentez) — Fotosentez. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Özet.",
