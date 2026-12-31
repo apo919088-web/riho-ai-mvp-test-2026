@@ -551,11 +551,20 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
+      const extractionLabels = {
+        extracted: "Tam metin okundu",
+        attempted_failed: "Okuma denendi ancak başarısız oldu",
+        not_attempted: "Henüz okunmadı",
+        blocked_unsupported: "Güvenlik veya biçim nedeniyle işlenmedi",
+        pdf_page_reader_required: "PDF sayfa okuyucusu bekliyor",
+        pending: "Okuma sırası bekliyor",
+      };
+      const extractionStatus = extractionLabels[source.extraction_status] || source.extraction_status || "bilinmiyor";
       sourceDate.textContent = (source.source_type === "government_domain"
         ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
         : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + (source.extraction_status || "bilinmiyor") + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
+        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + extractionStatus + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
