@@ -1759,7 +1759,14 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
 
     const generatedResearchAnswer = typeof aiResult.choices?.[0]?.message?.content === "string" ? aiResult.choices[0].message.content : "";
     const researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
-    const answerComplete = isResearchAnswerComplete(researchAnswer, true, auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })), requiredResearchSections);
+    const answerValidationDiagnostics: string[] = [];
+    const answerComplete = isResearchAnswerComplete(
+      researchAnswer,
+      true,
+      auditedSources.map((source) => ({ ...source, evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url) })),
+      requiredResearchSections,
+      answerValidationDiagnostics,
+    );
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
@@ -1770,6 +1777,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       official_only: officialOnlyRequested,
       response: researchAnswer,
       completion_status: researchRunComplete ? "complete" : "incomplete",
+      completion_diagnostics: answerComplete ? [] : answerValidationDiagnostics.slice(-3),
       message: !researchRunComplete
         ? "Rapor tamamlanmadı: zorunlu konu kapsamı, kanıt denetimi veya kaynak erişimi eksik. Eksik bölümler ve okunmamış kaynaklara dayalı iddialar doğrulanmış sonuç olarak kullanılmamalıdır. " +
           (failedAttempts.length > 0 ? "Bazı arama sorguları başarısız oldu. " : "") +
@@ -1966,23 +1974,28 @@ export function isResearchAnswerComplete(
   strictResearch = false,
   sourceEvidence?: ResearchEvidenceForValidation[],
   requiredSections: string[] = [],
+  diagnostics?: string[],
 ): boolean {
+  const fail = (reason: string) => {
+    diagnostics?.push(reason);
+    return false;
+  };
   const trimmed = answer.trim();
-  if (!trimmed) return false;
+  if (!trimmed) return fail("empty_answer");
   // A report ending on a heading colon, dangling separator, or open list item
   // is visibly truncated. A Markdown table row may legitimately end in "|".
-  if (/(?:[:;,—–-]|\*\*|#+)$/.test(trimmed)) return false;
-  if (!/[.!?…|)\]]$/.test(trimmed)) return false;
+  if (/(?:[:;,—–-]|\*\*|#+)$/.test(trimmed)) return fail("unfinished_ending");
+  if (!/[.!?…|)\]]$/.test(trimmed)) return fail("missing_terminal_punctuation");
   // Capability disclaimers are not research findings and cannot pass as a report.
   const lower = trimmed.toLocaleLowerCase("tr-TR");
-  if (/bir yapay zek[aâ] modeli olarak|mevcut çalışma ortamımda|teknik ve mantıksal kısıtlamalarım|canlı web bağlantısı üzerinden.*sınırlı|doğrudan bir internet tarayıcı motoru.*gerektirir/u.test(lower)) return false;
-  if (containsHistoricalDateDeflection(trimmed)) return false;
+  if (/bir yapay zek[aâ] modeli olarak|mevcut çalışma ortamımda|teknik ve mantıksal kısıtlamalarım|canlı web bağlantısı üzerinden.*sınırlı|doğrudan bir internet tarayıcı motoru.*gerektirir/u.test(lower)) return fail("capability_disclaimer");
+  if (containsHistoricalDateDeflection(trimmed)) return fail("historical_date_deflection");
   if (!strictResearch) return true;
-  if (containsUnsupportedResearchCompletionPercentage(trimmed)) return false;
-  if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return false;
-  if (!/kaynak kaydı/.test(lower)) return false;
+  if (containsUnsupportedResearchCompletionPercentage(trimmed)) return fail("unsupported_completion_percentage");
+  if (!/doğrulanamayanlar ve araştırma sınırları/.test(lower)) return fail("missing_limits_section");
+  if (!/kaynak kaydı/.test(lower)) return fail("missing_source_register_heading");
   const registerMatch = trimmed.match(/kaynak kaydı[\s\S]*$/i);
-  if (!registerMatch) return false;
+  if (!registerMatch) return fail("source_register_not_found");
   const auditStart = lower.lastIndexOf("doğrulanamayanlar ve araştırma sınırları");
   const preAudit = trimmed.slice(0, auditStart);
   const tableLines = preAudit.split(/\r?\n/);
@@ -1992,7 +2005,7 @@ export function isResearchAnswerComplete(
   const hasEvidenceStatusTable = headerIndex >= 0 &&
     /^\s*\|(?:\s*:?-{3,}:?\|)+\s*$/.test(tableLines[headerIndex + 1] || "") &&
     /^\s*\|[^\n]+\|\s*$/.test(tableLines[headerIndex + 2] || "");
-  if (!hasEvidenceStatusTable) return false;
+  if (!hasEvidenceStatusTable) return fail("missing_evidence_status_table");
   const evidenceTableRows: string[] = [];
   for (let index = headerIndex + 2; index < tableLines.length && /^\s*\|/.test(tableLines[index]); index++) {
     evidenceTableRows.push(tableLines[index]);
@@ -2001,7 +2014,7 @@ export function isResearchAnswerComplete(
   const normalizedReport = normalizeEvidenceLocator(preAudit);
   for (const section of requiredSections) {
     const normalizedSection = normalizeEvidenceLocator(section);
-    if (!normalizedReport.includes(normalizedSection) || !normalizedTable.includes(normalizedSection)) return false;
+    if (!normalizedReport.includes(normalizedSection) || !normalizedTable.includes(normalizedSection)) return fail("required_section_missing");
   }
   if (sourceEvidence) {
     const extractedTopicExists = (topicPattern: RegExp) => sourceEvidence.some((source) => {
@@ -2017,7 +2030,7 @@ export function isResearchAnswerComplete(
       { label: "Biyogaz", pattern: /biyogaz|biogas/u },
     ];
     for (const technology of requestedTechnologyEvidence) {
-      if (requiredSections.includes(technology.label) && !extractedTopicExists(technology.pattern)) return false;
+      if (requiredSections.includes(technology.label) && !extractedTopicExists(technology.pattern)) return fail("missing_official_topic_evidence");
     }
     const extractedStageExists = (stage: string, topicPattern: RegExp) => sourceEvidence.some((source) => {
       const titleAndText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
@@ -2036,15 +2049,15 @@ export function isResearchAnswerComplete(
           stages.includes(actualStage) && titleAndText.includes(requiredYekaGesYear) &&
           /\byeka\b/u.test(titleAndText) && /\bges\b|gunes enerjisi/u.test(titleAndText);
       });
-      if (!hasYearSpecificYekaEvidence(["yeka_competition_schedule", "yeka_competition_notice_or_documents"])) return false;
-      if (!hasYearSpecificYekaEvidence(["yeka_competition_results"])) return false;
+      if (!hasYearSpecificYekaEvidence(["yeka_competition_schedule", "yeka_competition_notice_or_documents"])) return fail("missing_year_specific_yeka_notice");
+      if (!hasYearSpecificYekaEvidence(["yeka_competition_results"])) return fail("missing_year_specific_yeka_results");
     }
     if (requiredSections.includes("302-7")) {
       const currentCallGuideExists = sourceEvidence.some((source) => {
         const evidenceText = normalizeEvidenceLocator((source.title || "") + " " + (source.snippet || "") + " " + (source.extracted_content || ""));
         const actualStage = classifyResearchEvidence(source.title || "", (source.snippet || "") + " " + (source.extracted_content || ""), source.url);
         let host = "";
-        try { host = new URL(source.url).hostname.toLowerCase(); } catch { return false; }
+        try { host = new URL(source.url).hostname.toLowerCase(); } catch { return fail("source_url_invalid"); }
         const officialGuideHost = host === "tkdk.gov.tr" || host.endsWith(".tkdk.gov.tr") ||
           host === "ipard.tarimorman.gov.tr" || host.endsWith(".ipard.tarimorman.gov.tr");
         // A year alone is not proof that a guide belongs to the current call.
@@ -2054,22 +2067,22 @@ export function isResearchAnswerComplete(
           officialGuideHost && actualStage === "ipard_application_guide" &&
           /302[- ]?7/u.test(evidenceText) && currentCallMarker;
       });
-      if (!currentCallGuideExists) return false;
+      if (!currentCallGuideExists) return fail("missing_current_ipard_guide");
     }
-    if (requiredSections.includes("YEKA GES sonuçları") && !extractedStageExists("yeka_competition_results", /ges/u)) return false;
-    if (requiredSections.includes("YEKA RES sonuçları") && !extractedStageExists("yeka_competition_results", /res/u)) return false;
-    if (requiredSections.includes("YEKDEM 2027 nihai liste") && !extractedStageExists("yekdem_final_list", /2027/u)) return false;
+    if (requiredSections.includes("YEKA GES sonuçları") && !extractedStageExists("yeka_competition_results", /ges/u)) return fail("missing_yeka_ges_results");
+    if (requiredSections.includes("YEKA RES sonuçları") && !extractedStageExists("yeka_competition_results", /res/u)) return fail("missing_yeka_res_results");
+    if (requiredSections.includes("YEKDEM 2027 nihai liste") && !extractedStageExists("yekdem_final_list", /2027/u)) return fail("missing_yekdem_final_list");
   }
   const sourceRegister = registerMatch[0];
   // Every numbered citation must itself be a clickable link; one linked source
   // must not mask other bare citation numbers in the report.
-  if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return false;
+  if (/\[\d+\](?!\(https?:\/\/)/.test(trimmed)) return fail("bare_numeric_citation");
 
   // A URL alone is not an auditable source-register entry. Keep each
   // source's URL and read status together so citations cannot borrow evidence
   // metadata from another source.
   const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
-  if (registerLines.length === 0) return false;
+  if (registerLines.length === 0) return fail("empty_source_register");
   const registerEntries = new Map<string, { url: string; readStatus: string; location: string }>();
   for (const line of registerLines) {
     const link = line.match(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/);
@@ -2080,16 +2093,16 @@ export function isResearchAnswerComplete(
         !/kanıt aşaması:/.test(metadata) ||
         !readStatus ||
         !location ||
-        registerEntries.has(link[1])) return false;
+        registerEntries.has(link[1])) return fail("invalid_source_register_metadata");
 
     const sourceIndex = Number(link[1]) - 1;
     const actualSource = sourceEvidence?.[sourceIndex];
     if (sourceEvidence) {
       // The model cannot invent source order, URLs, or extraction status.
-      if (!actualSource || actualSource.url !== link[2].replace(/&amp;/g, "&")) return false;
-      if (readStatus !== actualSource.extraction_status) return false;
+      if (!actualSource || actualSource.url !== link[2].replace(/&amp;/g, "&")) return fail("source_register_url_mismatch");
+      if (readStatus !== actualSource.extraction_status) return fail("source_register_read_status_mismatch");
       if (actualSource.extraction_status !== "extracted" &&
-          !/konum doğrulanmadı|konum tespit edilmedi/.test(location)) return false;
+          !/konum doğrulanmadı|konum tespit edilmedi/.test(location)) return fail("unverified_source_location_not_disclosed");
     }
     registerEntries.set(link[1], {
       url: link[2].replace(/&amp;/g, "&"),
@@ -2106,7 +2119,7 @@ export function isResearchAnswerComplete(
   const citationLinks = [...findingText.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/g)];
   for (const match of citationLinks) {
     const registered = registerEntries.get(match[1]);
-    if (!registered || registered.url !== match[2].replace(/&amp;/g, "&")) return false;
+    if (!registered || registered.url !== match[2].replace(/&amp;/g, "&")) return fail("citation_missing_from_register");
     const lineStart = findingText.lastIndexOf("\n", match.index) + 1;
     const lineEnd = findingText.indexOf("\n", match.index);
     const fullCitationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd);
@@ -2121,46 +2134,46 @@ export function isResearchAnswerComplete(
 
     if (sourceEvidence) {
       const actualSource = sourceEvidence[Number(match[1]) - 1];
-      if (!actualSource) return false;
+      if (!actualSource) return fail("citation_source_missing");
       if (actualSource.extraction_status !== "extracted") {
         // Unread official sources may be listed only as explicitly unverified leads.
-        if (!locationUnverified || !claimExplicitlyUnverified) return false;
+        if (!locationUnverified || !claimExplicitlyUnverified) return fail("unread_source_cited_as_verified");
       } else {
-        if (!hasConcreteLocation || locationUnverified) return false;
+        if (!hasConcreteLocation || locationUnverified) return fail("missing_concrete_citation_location");
         const heading = locatorMatch?.[1]?.trim();
         const citedPdfPage = locatorMatch?.[2];
         let citedEvidenceExcerpt = actualSource.extracted_content || "";
         if (heading) {
           const excerpt = extractEvidenceLocatorExcerpt(citedEvidenceExcerpt, heading);
-          if (!excerpt) return false;
+          if (!excerpt) return fail("citation_heading_not_found");
           citedEvidenceExcerpt = excerpt;
         }
         if (citedPdfPage) {
           const pageMarker = "[PDF SAYFA " + citedPdfPage + "]";
           const pageStart = citedEvidenceExcerpt.indexOf(pageMarker);
-          if (pageStart < 0) return false;
+          if (pageStart < 0) return fail("citation_pdf_page_not_found");
           const nextPage = citedEvidenceExcerpt.indexOf("[PDF SAYFA ", pageStart + pageMarker.length);
           citedEvidenceExcerpt = citedEvidenceExcerpt.slice(pageStart, nextPage < 0 ? undefined : nextPage);
         }
-        if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return false;
+        if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return fail("unsupported_numeric_claim");
         // A citation must share at least one substantive topic term with its exact excerpt.
         // This lexical gate is a conservative filter, not semantic entailment or independent corroboration.
-        if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) return false;
+        if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) return fail("citation_excerpt_no_lexical_anchor");
       }
     } else {
-      if (!locationUnverified && !hasConcreteLocation) return false;
-      if (!/extracted/.test(registered.readStatus) && !claimExplicitlyUnverified) return false;
+      if (!locationUnverified && !hasConcreteLocation) return fail("citation_location_missing");
+      if (!/extracted/.test(registered.readStatus) && !claimExplicitlyUnverified) return fail("citation_read_status_invalid");
     }
   }
 
   // Historical biomass rates must never appear as current support findings.
   for (const line of trimmed.split(/\r?\n/)) {
     if (/biyokütle|biyogaz/i.test(line) && /\b(?:50|55)\s?%/.test(line) &&
-        !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return false;
+        !/geçmiş|önceki dönem|tarihsel|eski çağrı|2020|2021|2022|2023|2024|2025/i.test(line)) return fail("unsupported_historical_biomass_rate");
   }
   // Guard against confusing kuruş/kWh producer tariffs with TL/kWh.
-  if (hasYekdemPriceUnitMismatch(trimmed)) return false;
-  if (sourceEvidence && hasIncompleteYekdemTariffCoverage(trimmed, sourceEvidence)) return false;
+  if (hasYekdemPriceUnitMismatch(trimmed)) return fail("yekdem_price_unit_mismatch");
+  if (sourceEvidence && hasIncompleteYekdemTariffCoverage(trimmed, sourceEvidence)) return fail("incomplete_yekdem_tariff_coverage");
   return true;
 }
 
