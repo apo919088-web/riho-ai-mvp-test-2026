@@ -109,6 +109,7 @@ const summary = {
   research_status: result.research_status,
   completion_status: result.completion_status,
   completion_message: result.message,
+  completion_diagnostics: result.completion_diagnostics || [],
   answer_chars: typeof result.response === "string" ? result.response.length : 0,
   answer_preview: typeof result.response === "string" ? result.response.slice(0, 9000) : null,
   answer_has_evidence_status_table: typeof result.response === "string" && result.response.includes("Konu/Alan") && result.response.includes("Kanıt durumu"),
