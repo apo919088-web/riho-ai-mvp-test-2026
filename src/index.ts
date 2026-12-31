@@ -2084,7 +2084,13 @@ export function isResearchAnswerComplete(
   // metadata from another source.
   const registerLines = sourceRegister.split(/\r?\n/).filter((line) => /\[\d+\]\(https?:\/\//.test(line));
   if (registerLines.length === 0) return fail("empty_source_register");
-  const registerEntries = new Map<string, { url: string; readStatus: string; location: string }>();
+  const registerEntries = new Map<string, {
+    url: string;
+    readStatus: string;
+    location: string;
+    source?: ResearchEvidenceForValidation;
+  }>();
+  const registeredCanonicalUrls = new Set<string>();
   for (const line of registerLines) {
     const link = line.match(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/);
     const metadata = line.toLocaleLowerCase("tr-TR");
@@ -2096,19 +2102,31 @@ export function isResearchAnswerComplete(
         !location ||
         registerEntries.has(link[1])) return fail("invalid_source_register_metadata");
 
-    const sourceIndex = Number(link[1]) - 1;
-    const actualSource = sourceEvidence?.[sourceIndex];
+    const registeredUrl = link[2].replace(/&amp;/g, "&");
+    let actualSource: ResearchEvidenceForValidation | undefined;
     if (sourceEvidence) {
-      // The model cannot invent source order, URLs, or extraction status.
-      if (!actualSource || !researchSourceUrlsMatch(actualSource.url, link[2].replace(/&amp;/g, "&"))) return fail("source_register_url_mismatch");
+      // Source numbers are report-local labels, not array offsets. Resolve each
+      // label against the exact canonical URL supplied by the server so a
+      // harmless model reordering cannot bind a citation to another source.
+      const matches = sourceEvidence.filter((source) => researchSourceUrlsMatch(source.url, registeredUrl));
+      if (matches.length !== 1) {
+        return fail(matches.length === 0
+          ? "source_register_url_mismatch_source_" + link[1]
+          : "source_register_url_ambiguous_source_" + link[1]);
+      }
+      actualSource = matches[0];
+      const canonicalUrl = canonicalizeResearchSourceUrl(registeredUrl);
+      if (!canonicalUrl || registeredCanonicalUrls.has(canonicalUrl)) return fail("duplicate_source_register_url");
+      registeredCanonicalUrls.add(canonicalUrl);
       if (readStatus !== actualSource.extraction_status) return fail("source_register_read_status_mismatch");
       if (actualSource.extraction_status !== "extracted" &&
           !/konum doğrulanmadı|konum tespit edilmedi/.test(location)) return fail("unverified_source_location_not_disclosed");
     }
     registerEntries.set(link[1], {
-      url: link[2].replace(/&amp;/g, "&"),
+      url: registeredUrl,
       readStatus,
       location,
+      source: actualSource,
     });
   }
 
@@ -2134,7 +2152,7 @@ export function isResearchAnswerComplete(
     const claimExplicitlyUnverified = /doğrulanmadı|doğrulanamadı|teyit edilemedi|kanıtlanmadı|not verified|not yet extracted/.test(claimTextWithoutLocationNote);
 
     if (sourceEvidence) {
-      const actualSource = sourceEvidence[Number(match[1]) - 1];
+      const actualSource = registered.source;
       if (!actualSource) return fail("citation_source_missing");
       if (actualSource.extraction_status !== "extracted") {
         // Unread official sources may be listed only as explicitly unverified leads.
