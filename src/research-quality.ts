@@ -51,7 +51,7 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
   const asksIpard = /ipard|tkdk|302[- ]?7/u.test(q);
   if ((!hasGes || !asksSupport) && !asksIpard) {
     const stopWords = new Set(["icin", "için", "olan", "olarak", "nedir", "hakkinda", "hakkında", "with", "from", "that", "this", "what", "when", "where", "which", "about", "the", "and", "for"]);
-    const topicTerms = q.split(/[^\\p{L}\\p{N}]+/u).filter((term) => term.length >= 4 && !stopWords.has(term));
+    const topicTerms = q.split(/[^\p{L}\p{N}]+/u).filter((term) => term.length >= 4 && !stopWords.has(term));
     return [{
       id: "general_full_text_source_coverage",
       label: "Genel konu için farklı yayıncılardan okunmuş tam metin kaynaklar",
@@ -150,7 +150,7 @@ export function evaluateResearchQuality(
   sources: ResearchQualitySource[],
 ): ResearchQualityResult {
   const publisherKey = (source: ResearchQualitySource): string => {
-    const host = hostOf(source).replace(/^www\\./u, "");
+    const host = hostOf(source).replace(/^www\./u, "");
     const labels = host.split(".").filter(Boolean);
     if (labels.length < 2) return host;
     const multiLabelSuffixes = new Set(["com.tr", "gov.tr", "org.tr", "net.tr", "edu.tr", "co.uk", "com.au", "co.nz", "com.br", "co.jp", "co.in", "com.mx"]);
