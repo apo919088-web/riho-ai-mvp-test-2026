@@ -1816,7 +1816,16 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         stream: false,
       });
       const continuationText = continuationResult.choices?.[0]?.message?.content;
-      if (typeof continuationText !== "string" || !continuationText.trim()) break;
+      if (typeof continuationText !== "string" || !continuationText.trim()) {
+        console.warn("Research answer continuation returned no text", {
+          attempt: answerContinuationAttempts,
+          finish_reason: (continuationResult as unknown as { choices?: Array<{ finish_reason?: unknown }> }).choices?.[0]?.finish_reason ?? "unknown",
+          content_type: typeof continuationText,
+          current_answer_chars: researchAnswer.length,
+          diagnostics: answerValidationDiagnostics,
+        });
+        break;
+      }
 
       researchAnswer = appendResearchContinuation(researchAnswer, continuationText);
       generatedResearchAnswer = researchAnswer;
