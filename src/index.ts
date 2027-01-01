@@ -512,8 +512,9 @@ window.__rihoPdfResult = { done: false };
         .join(" ")
         .replace(/\s+/g, " ")
         .trim();
-      if (!text) {
-        // Render at a bounded scale. Only the first eight image-only pages are
+      if (text.length < 120) {
+        // Render at a bounded scale. Pages with no or only sparse text-layer
+        // content are candidates for OCR. Only the first eight such pages are
         // sent to the Worker for OCR; images never come from the user browser.
         if (ocrImages.length < 8) {
           const baseViewport = page.getViewport({ scale: 1.35 });
