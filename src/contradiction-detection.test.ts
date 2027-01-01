@@ -10,7 +10,10 @@ describe("claim contradiction detection",()=>{
   expect(detectClaimContradictions([claim("a"),claim("b",{period:"2026",value:650})])).toHaveLength(0);
   expect(detectClaimContradictions([claim("a"),claim("b",{unit:"kW",value:650})])).toHaveLength(0);
  });
- it("does not flag numerically equal values with different numeric formatting",()=>{\n  expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:500.0})])).toHaveLength(0);\n });\n it("does not compare different entities or predicates",()=>{
+ it("does not flag numerically equal values with different numeric formatting",()=>{
+  expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:500.0})])).toHaveLength(0);
+ });
+ it("does not compare different entities or predicates",()=>{
   expect(detectClaimContradictions([claim("a"),claim("b",{entity:"YEKA RES"})])).toHaveLength(0);
  });
 });
