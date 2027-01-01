@@ -1788,6 +1788,22 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
             .join("\n\n"),
           extraction_status: "pdf_page_reader_required",
           extraction_error: clientSuppliedPdfTrustStatus(attached.partial).extraction_error,
+          source_version_status: "not_checked",
+          source_first_seen_at: null,
+          source_last_checked_at: null,
+          source_last_changed_at: null,
+          source_version_error: null,
+          pdf_ocr_page_confidence: {},
+          pdf_ocr_pages_attempted: 0,
+          pdf_ocr_pages_succeeded: 0,
+          pdf_ocr_pages_low_confidence: 0,
+          pdf_ocr_failure: null,
+          freshness_status: "not_assessed",
+          freshness_age_days: null,
+          freshness_revalidate: true,
+          freshness_checked_at: null,
+          freshness_policy_max_age_days: 0,
+          source_competence: "unknown",
         });
       }
     }
