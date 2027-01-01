@@ -21,7 +21,7 @@ export function detectClaimContradictions(claims: NormalizedClaim[]): ClaimConfl
     if (a.polarity !== b.polarity) conflicts.push({leftClaimId:a.id,rightClaimId:b.id,kind:"opposite_polarity",passageIds:[a.passageId,b.passageId]});
     else if (a.value !== null && a.value !== undefined && b.value !== null && b.value !== undefined && (() => {
       const numeric = (value: string | number) => typeof value === "number" ? value :
-        /^-?\\d+(?:[.,]\\d+)?$/u.test(value.trim()) ? Number(value.replace(",", ".")) : null;
+        /^-?\d+(?:[.,]\d+)?$/u.test(value.trim()) ? Number(value.replace(",", ".")) : null;
       const av = numeric(a.value), bv = numeric(b.value);
       return av !== null && bv !== null ? av !== bv : norm(String(a.value)) !== norm(String(b.value));
     })()) {
