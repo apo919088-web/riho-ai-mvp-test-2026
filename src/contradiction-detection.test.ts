@@ -16,6 +16,10 @@ describe("claim contradiction detection",()=>{
  it("treats numeric strings and numbers with equivalent formatting as the same value",()=>{
   expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:"500.0"})])).toHaveLength(0);
  });
+ it("converts compatible power units before comparing values",()=>{
+  expect(detectClaimContradictions([claim("a",{value:500,unit:"MW"}),claim("b",{value:500000,unit:"kW"})])).toHaveLength(0);
+  expect(detectClaimContradictions([claim("a",{value:500,unit:"MW"}),claim("b",{value:650000,unit:"kW"})])[0].kind).toBe("different_value");
+ });
  it("does not call neutral and positive polarity a contradiction",()=>{
   expect(detectClaimContradictions([claim("a",{polarity:"neutral"}),claim("b",{polarity:"positive"})])).toHaveLength(0);
  });
