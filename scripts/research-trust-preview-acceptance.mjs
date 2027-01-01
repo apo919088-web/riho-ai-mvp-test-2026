@@ -6,7 +6,7 @@ if (!/^https:\/\//u.test(base)) throw new Error("PREVIEW_URL must be an HTTPS Pr
 const query = process.env.RESEARCH_QUERY || "Fotosentez: yeşil bitkiler güneş ışığını kullanarak su ve karbondioksitten nasıl şeker üretir ve oksijen açığa çıkarır?";
 const response = await fetch(base + "/api/research", {
   method: "POST",
-  headers: { "content-type": "application/json", accept: "application/json" },
+  headers: { "content-type": "application/json", accept: "application/json", "x-riho-debug": "1" },
   body: JSON.stringify({
     query,
     messages: [{ role: "user", content: query + " Lütfen yalnızca getirilen kaynaklara dayan; hangi sayfaların tam metninin okunduğunu ve hangi noktaların doğrulanamadığını açıkça belirt." }],
