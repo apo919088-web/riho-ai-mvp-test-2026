@@ -660,7 +660,7 @@ let unreadPages = [];
           if (clipped.length < ocrText.length) unreadPages.push(pageNumber);
         } catch (ocrError) {
           unreadPages.push(pageNumber);
-          ocrFailure = ocrError instanceof Error ? ocrError.message : "OCR_FAILED";
+          ocrFailure = (ocrError instanceof Error ? ocrError.name + ": " + ocrError.message : typeof ocrError === "string" ? ocrError : JSON.stringify(ocrError) || String(ocrError)).slice(0,500);
           ocrDisabled = true;
         }
         continue;
