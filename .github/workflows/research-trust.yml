@@ -10,6 +10,7 @@ on:
       - "package-lock.json"
       - "wrangler.jsonc"
       - ".github/workflows/research-trust.yml"
+      - "scripts/research-trust-preview-acceptance.mjs"
   workflow_dispatch:
     inputs:
       preview_url:
@@ -28,6 +29,8 @@ on:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 jobs:
   unit-and-build:
@@ -43,6 +46,64 @@ jobs:
       - run: npm run check
 
   exact-preview-acceptance:
+    if: github.event_name == 'pull_request'
+    needs: unit-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Wait for the exact-head Cloudflare Preview deployment
+        id: preview
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const headSha = context.payload.pull_request.head.sha;
+            const marker = "[cloudflare-bot-data]: #";
+            for (let attempt = 0; attempt < 20; attempt++) {
+              const response = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                per_page: 100
+              });
+              for (const comment of response.data) {
+                const body = comment.body || "";
+                const start = body.indexOf(marker);
+                if (start < 0) continue;
+                const encoded = body.slice(start + marker.length).split("\n")[0].trim();
+                let data;
+                try { data = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")); }
+                catch { continue; }
+                const row = (data.rows || []).find((item) =>
+                  item.commit_hash === headSha || String(item.commit_hash || "").startsWith(headSha.slice(0, 7))
+                );
+                if (!row) continue;
+                const state = String(row.status || row.deployment_state || "").toLowerCase();
+                if (state.includes("fail")) {
+                  throw new Error("Cloudflare Preview build failed for exact head " + headSha + ". Logs: " + (row.logs_link || "not supplied"));
+                }
+                const previewUrl = (row.deployment_urls || []).find((url) => /^https:\/\//i.test(url)) || row.preview_link;
+                if (previewUrl && /^https:\/\//i.test(previewUrl)) {
+                  core.setOutput("preview_url", previewUrl);
+                  core.info("Exact-head Preview: " + previewUrl);
+                  return;
+                }
+              }
+              core.info("Waiting for Cloudflare Preview for " + headSha + " (" + (attempt + 1) + "/20)");
+              await new Promise((resolve) => setTimeout(resolve, 30000));
+            }
+            throw new Error("No successful Cloudflare Preview URL was published for exact head " + headSha);
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run exact Preview research and optional PDF OCR acceptance
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          PDF_URL: ${{ secrets.RIHO_OCR_ACCEPTANCE_PDF_URL }}
+          REQUIRE_OCR: ${{ vars.RIHO_REQUIRE_OCR_ACCEPTANCE }}
+        run: node scripts/research-trust-preview-acceptance.mjs
+
+  manual-preview-acceptance:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -50,7 +111,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run exact Preview acceptance
+      - name: Run manually supplied Preview acceptance
         env:
           PREVIEW_URL: ${{ inputs.preview_url }}
           PDF_URL: ${{ inputs.pdf_url }}
