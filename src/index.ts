@@ -1140,6 +1140,47 @@ export async function mapWithConcurrency<T, R>(
   return results;
 }
 
+/** Replace invalid model-proposed locators only with exact source lines that overlap the claim. */
+function repairCitationLocators(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>): string {
+  const normalizedContentLines = (content: string) => content
+    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
+    .map(line => line.trim().replace(/^\s*#{1,6}\s*/u, ""))
+    .filter(line => line.length >= 20 && line.length <= 180 && !/^https?:\/\//iu.test(line));
+  const bestLocator = (claim: string, content: string): string | null => {
+    const stop = new Set(["about","after","also","and","are","from","into","that","the","this","with","what","when","where","which","while","yani","icin","olan","olarak","gore","daha","kadar","bir","ile","ve","veya","icin","nasıl","nedir"]);
+    const claimTokens = new Set(normalizeEvidenceLocator(claim).match(/[a-z0-9]{3,}/gu)?.filter(token => !stop.has(token)) || []);
+    if (!claimTokens.size) return null;
+    let best: { line: string; score: number } | null = null;
+    for (const line of normalizedContentLines(content)) {
+      const lineTokens = new Set(normalizeEvidenceLocator(line).match(/[a-z0-9]{3,}/gu) || []);
+      const overlap = [...claimTokens].filter(token => lineTokens.has(token));
+      const score = overlap.length;
+      if (score >= 2 || overlap.some(token => token.length >= 9)) {
+        if (!best || score > best.score) best = { line, score };
+      }
+    }
+    return best?.line.replace(/[()]/gu, "").trim() || null;
+  };
+  return answer.split(/\r?\n/u).map(line => {
+    const firstCitation = line.search(/\[\d+\]\(https?:\/\//u);
+    if (firstCitation < 0) return line;
+    const claimText = line.slice(0, firstCitation).replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/u, "").trim();
+    if (claimText.length < 12) return line;
+    return line.replace(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)(\s*\(([^()]*)\))?/gu, (whole, _number: string, rawUrl: string, _locatorBlock: string, locator: string | undefined) => {
+      const source = sources.find(item => {
+        try { return new URL(item.url).toString() === new URL(rawUrl.replace(/&amp;/gu, "&")).toString(); } catch { return false; }
+      });
+      if (!source || source.extraction_status !== "extracted" || !source.extracted_content) return whole;
+      if (locator && /pdf\s*s\.?\s*\d+/iu.test(locator)) return whole;
+      if (locator && extractEvidenceLocatorExcerpt(source.extracted_content, locator)) return whole;
+      const replacement = bestLocator(claimText, source.extracted_content);
+      return replacement ? "[" + _number + "](" + rawUrl + ") (" + replacement + ")" : whole;
+    });
+  }).join("\n");
+}
+
 /** Review every cited material claim against its exact extracted source passage. */
 async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>, env: Env): Promise<{
   status: "passed" | "insufficient" | "conflicted" | "unavailable" | "no_cited_passages";
@@ -2178,6 +2219,15 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     }
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
+    // Resolve invalid model locators only from exact source lines, then re-run strict validation.
+    const locatorRepairedAnswer = repairCitationLocators(researchAnswer, validationSources);
+    if (locatorRepairedAnswer !== researchAnswer) {
+      researchAnswer = locatorRepairedAnswer;
+      answerValidationDiagnostics = [];
+      answerComplete = isResearchAnswerComplete(
+        researchAnswer, true, validationSources, requiredResearchSections, answerValidationDiagnostics,
+      );
+    }
     // Re-audit the exact final text after any continuation or repair attempt.
     semanticEvidenceReview = await runSemanticEvidenceReview(researchAnswer, validationSources, env);
     if (!semanticEvidenceReview.complete) {
@@ -2335,7 +2385,17 @@ export function extractEvidenceLocatorExcerpt(extractedContent: string, locator:
     return lines.slice(headingIndex, end).join("\n");
   }
 
-  return lines.slice(headingIndex).join("\n");
+  let end = headingIndex + 1;
+  let sawBody = false;
+  for (let index = headingIndex + 1; index < lines.length && index - headingIndex <= 20; index += 1) {
+    if (lines[index].trim()) {
+      sawBody = true;
+      end = index + 1;
+    } else if (sawBody) {
+      break;
+    }
+  }
+  return lines.slice(headingIndex, end).join("\n");
 }
 
 /**
