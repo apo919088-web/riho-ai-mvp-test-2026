@@ -516,10 +516,12 @@ window.__rihoPdfResult = { done: false };
         // Render at a bounded scale. Only the first eight image-only pages are
         // sent to the Worker for OCR; images never come from the user browser.
         if (ocrImages.length < 8) {
-          const viewport = page.getViewport({ scale: 1.35 });
+          const baseViewport = page.getViewport({ scale: 1.35 });
+          const renderScale = Math.min(1, 1800 / baseViewport.width, 2400 / baseViewport.height);
+          const viewport = page.getViewport({ scale: 1.35 * renderScale });
           const canvas = document.createElement("canvas");
-          canvas.width = Math.min(1800, Math.ceil(viewport.width));
-          canvas.height = Math.min(2400, Math.ceil(viewport.height));
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
           const context = canvas.getContext("2d", { alpha: false });
           if (context) {
             await page.render({ canvasContext: context, viewport }).promise;
