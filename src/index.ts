@@ -1906,6 +1906,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       item.startsWith("source_register_url_mismatch_source_") ||
       item.startsWith("citation_heading_not_found") ||
       item.startsWith("citation_pdf_page_not_found") ||
+      item.startsWith("citation_excerpt_no_lexical_anchor") ||
       item.startsWith("missing_concrete_citation_location")
     )) {
       const exactSourceMap = auditedSources.map((source, index) => {
@@ -1930,7 +1931,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           { role: "assistant", content: generatedResearchAnswer },
           {
             role: "user",
-            content: "The previous report failed strict source or citation-location validation. Repair only the incorrect source URLs and citation locators in factual citations and the source register. Copy each exact URL byte-for-byte for the matching source number. For every extracted HTML source, use a citation heading copied exactly from that source's EXACT LOCATORS list. For PDF sources, use only an actual listed PDF page. Never invent, shorten, normalize, decode, or reconstruct URLs or headings. If no valid locator is available, remove the unsupported factual claim rather than inventing a locator. Preserve the report structure and do not add claims. Return the complete corrected report only.\n\n" + exactSourceMap,
+            content: "The previous report failed strict source or citation validation. Repair every reported failure while preserving the strict evidence rules. Diagnostics: " + answerValidationDiagnostics.join(", ") + ". Copy each exact URL byte-for-byte for the matching source number. For every extracted HTML source, use a citation heading copied exactly from that source's EXACT LOCATORS list; for PDF sources, use only an actual listed PDF page. For any citation_excerpt_no_lexical_anchor failure, inspect the exact extracted text under that heading: keep the citation only if that section text itself contains at least one substantive term shared with the factual claim. A heading alone is not evidence. If the section does not support the claim lexically, remove that source citation; use another supplied source only when its own cited section passes the same check. If no cited section supports the claim, remove the factual assertion or explicitly mark it unverified. Never invent, shorten, normalize, decode, or reconstruct URLs, headings, facts, or evidence. Do not weaken validation or add unsupported claims. Preserve all required report sections and the source register. Return the complete corrected report only.\n\n" + exactSourceMap,
           },
         ],
         max_tokens: 8192,
