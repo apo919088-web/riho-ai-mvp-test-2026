@@ -57,18 +57,13 @@ jobs:
           script: |
             if (context.eventName === "workflow_dispatch") {
               const supplied = context.payload.inputs?.preview_url;
-              if (!supplied || !/^https:\/\/\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
+              if (!supplied || !/^https:\/\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
+              core.setOutput("preview_url", supplied);
               return;
             }
-            let issueNumber = context.payload.pull_request?.number;
-            if (!issueNumber) {
-              const branch = context.ref.replace(/^refs\/heads\//, "");
-              const prs = await github.rest.pulls.list({ owner: context.repo.owner, repo: context.repo.repo, state: "open", head: context.repo.owner + ":" + branch });
-              issueNumber = prs.data[0]?.number;
-            }
-            if (!issueNumber) throw new Error("Could not locate the open PR for this commit.");
             const headSha = context.payload.pull_request?.head?.sha || context.sha;
-            const marker = "[cloudflare-bot-data]: #";
+            const shortSha = headSha.slice(0, 7);
+            const issueNumber = context.payload.pull_request?.number || context.issue.number;
             for (let attempt = 0; attempt < 20; attempt++) {
               const response = await github.rest.issues.listComments({
                 owner: context.repo.owner,
@@ -76,33 +71,23 @@ jobs:
                 issue_number: issueNumber,
                 per_page: 100
               });
-              for (const comment of response.data) {
-                const body = comment.body || "";
-                const start = body.indexOf(marker);
-                if (start < 0) continue;
-                const encoded = body.slice(start + marker.length).split("\n")[0].trim();
-                let data;
-                try { data = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")); }
-                catch { continue; }
-                const row = (data.rows || []).find((item) =>
-                  item.commit_hash === headSha || String(item.commit_hash || "").startsWith(headSha.slice(0, 7))
-                );
-                if (!row) continue;
-                const state = String(row.status || row.deployment_state || "").toLowerCase();
-                if (state.includes("fail")) {
-                  throw new Error("Cloudflare Preview build failed for exact head " + headSha + ". Logs: " + (row.logs_link || "not supplied"));
-                }
-                const previewUrl = (row.deployment_urls || []).find((url) => /^https:\/\//i.test(url)) || row.preview_link;
-                if (previewUrl && /^https:\/\//i.test(previewUrl)) {
-                  core.setOutput("preview_url", previewUrl);
-                  core.info("Exact-head Preview: " + previewUrl);
+              const botComments = response.data.filter((comment) =>
+                typeof comment.body === "string" &&
+                comment.body.includes("[cloudflare-bot-data]") &&
+                comment.body.includes("<td>" + shortSha + "</td>")
+              );
+              for (const comment of botComments.reverse()) {
+                const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
+                if (match && comment.body.includes(">Preview</a>")) {
+                  core.setOutput("preview_url", match[0]);
+                  core.info("Exact-head Preview " + shortSha + ": " + match[0]);
                   return;
                 }
               }
-              core.info("Waiting for Cloudflare Preview for " + headSha + " (" + (attempt + 1) + "/20)");
+              core.info("Waiting for Cloudflare Preview for " + shortSha + " (" + (attempt + 1) + "/20)");
               await new Promise((resolve) => setTimeout(resolve, 30000));
             }
-            throw new Error("No successful Cloudflare Preview URL was published for exact head " + headSha);
+            throw new Error("No Cloudflare Preview URL was published for exact head " + headSha);
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
