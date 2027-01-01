@@ -215,7 +215,7 @@ describe("grouped citation numeric-anchor isolation", () => {
   it("does not parse percent-encoded bytes in earlier source URLs as claim percentages", () => {
     const urls = [
       "https://example.gov.tr/fotosentez%C3%A7",
-      "https://example.org/fotosentez%C3%A7",
+      "https://example.gov.tr/fotosentez%C3%A7",
       "https://bilimgenc.tubitak.gov.tr/fotosentez",
     ];
     const report = [
@@ -229,13 +229,13 @@ describe("grouped citation numeric-anchor isolation", () => {
       "Kaynaklarda ayrıntılı enzim hızları bulunmamaktadır.",
       "",
       "### Kaynak Kaydı",
-      ...urls.map((url, index) => `[${index + 1}](${url}) — Fotosentez kimyasal denklem kaynağı. Tarih: tespit edilmedi; Kanıt aşaması: research; Okuma durumu: extracted; İncelenen bölüm/sayfa: Kimyasal Denklem.`),
+      ...urls.map((url, index) => `[${index + 1}](${url}) — Fotosentez kimyasal denklem kaynağı. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Kimyasal Denklem.`),
     ].join("\n");
     const sources = urls.map((url) => ({
       url,
-      source_type: "research_source",
+      source_type: "government_domain",
       extraction_status: "extracted",
-      extracted_content: "# Kimyasal Denklem\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.",
+      extracted_content: ["# Denklem\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.", "# Formül\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.", "# Kimyasal Denklem\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir."][urls.indexOf(url)],
     }));
     expect(isResearchAnswerComplete(report, true, sources)).toBe(true);
   });
