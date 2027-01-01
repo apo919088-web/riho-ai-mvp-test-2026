@@ -42,7 +42,7 @@ describe("RIHO agent task state — Agents Lifecycle and real SQLite runtime", (
     expect(unchanged).toMatchObject({ state: "unchanged", firstSeenAt: 1_800_000_000_000, lastChangedAt: 1_800_000_000_000 });
     const changed = await stub.recordSourceVersion(urlHash, "d".repeat(64), 1_800_000_002_000);
     expect(changed).toMatchObject({ state: "changed", firstSeenAt: 1_800_000_000_000, lastChangedAt: 1_800_000_002_000 });
-    await expect(stub.recordSourceVersion("bad", "e".repeat(64))).rejects.toThrow("INVALID_SOURCE_VERSION_METADATA");
+    expect(await stub.recordSourceVersion("bad", "e".repeat(64))).toEqual({ error: "INVALID_SOURCE_VERSION_METADATA" });
   });
 
   it("validates task IDs and SHA-256 fingerprints", async () => {
