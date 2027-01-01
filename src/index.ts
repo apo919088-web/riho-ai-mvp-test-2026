@@ -1213,6 +1213,7 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
         ],
         max_tokens: 4096,
         stream: false,
+        chat_template_kwargs: { enable_thinking: false },
       });
       const aiResponse = result as unknown as {
         choices?: Array<{ message?: { content?: unknown; refusal?: unknown }; finish_reason?: unknown }>;
