@@ -44,15 +44,18 @@ export async function extractOfficialPdfWithBrowserRun(
     const totalPages = Number(result.totalPages);
     const pages: VerifiedPdfPage[] = [];
     const seen = new Set<number>();
+    let previousPageNumber = 0;
     let totalChars = 0;
     for (const item of result.pages) {
       if (!item || typeof item !== "object") throw new Error("PDF_BROWSER_PAGE_INVALID");
       const page = item as { pageNumber?: unknown; text?: unknown };
       if (!Number.isInteger(page.pageNumber) || typeof page.text !== "string" ||
           Number(page.pageNumber) < 1 || Number(page.pageNumber) > totalPages ||
-          page.text.length > 4000 || seen.has(Number(page.pageNumber))) throw new Error("PDF_BROWSER_PAGE_INVALID");
+          page.text.length > 4000 || seen.has(Number(page.pageNumber)) ||
+          Number(page.pageNumber) <= previousPageNumber) throw new Error("PDF_BROWSER_PAGE_INVALID");
       totalChars += page.text.length;
       if (totalChars > 36000) throw new Error("PDF_BROWSER_TEXT_LIMIT");
+      previousPageNumber = Number(page.pageNumber);
       seen.add(Number(page.pageNumber));
       if (page.text.trim()) pages.push({ pageNumber: Number(page.pageNumber), text: page.text.trim() });
     }
