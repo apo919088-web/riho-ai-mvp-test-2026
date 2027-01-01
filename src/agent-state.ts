@@ -149,11 +149,11 @@ export class RihoAgentState extends DurableObject<Env> {
     firstSeenAt: number;
     lastCheckedAt: number;
     lastChangedAt: number;
-  }> {
+  } | { error: "INVALID_SOURCE_VERSION_METADATA" }> {
     await this.lifecycle.start();
     if (!SOURCE_HASH_PATTERN.test(urlHash) || !SOURCE_HASH_PATTERN.test(contentHash) ||
         !Number.isSafeInteger(checkedAt) || checkedAt < 0) {
-      throw new Error("INVALID_SOURCE_VERSION_METADATA");
+      return { error: "INVALID_SOURCE_VERSION_METADATA" };
     }
     const now = checkedAt;
     const expiresAt = now + SOURCE_VERSION_TTL_MS;
