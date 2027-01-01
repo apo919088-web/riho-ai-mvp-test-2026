@@ -21,12 +21,12 @@ describe("semantic claim-to-evidence review",()=>{
  });
  it("accepts fenced JSON and whitespace-normalized quotes while normalizing percentage confidence",()=>{
   const tasks=buildSemanticEvidenceTasks(answer,[source]);
-  const raw="\u0060\u0060\u0060json\\n"+JSON.stringify({assessments:[{
+  const raw="\u0060\u0060\u0060json\n"+JSON.stringify({assessments:[{
    claimId:tasks[0].claimId,passageId:tasks[0].passageId,verdict:"supported",
-   evidenceQuote:"güneş enerjisi\\n yatırımları değerlendirilir",
+   evidenceQuote:"güneş enerjisi\n yatırımları değerlendirilir",
    rationale:"The source directly states the eligibility context.",confidence:"92",
    normalizedClaim,
-  }]})+"\\n\u0060\u0060\u0060";
+  }]})+"\n\u0060\u0060\u0060";
   const parsed=parseSemanticEvidenceBatch(raw,tasks);
   expect(parsed?.[0].confidence).toBe(0.92);
   expect(semanticEvidencePasses(parsed)).toBe(true);
