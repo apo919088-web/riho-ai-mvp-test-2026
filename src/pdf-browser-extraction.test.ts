@@ -34,10 +34,45 @@ describe("server-controlled PDF Browser Run extraction", () => {
       ],
       unreadPages: [],
       partial: false,
+      ocrPagesAttempted: 0,
+      ocrPagesSucceeded: 0,
+      ocrPagesLowConfidence: 0,
+      ocrFailure: null,
     });
     expect(script).toHaveBeenCalledOnce();
     expect(script.mock.calls[0][1]).toMatchObject({ library: "playwright", timeout: 60000 });
     expect(closeSession).toHaveBeenCalledWith("session-test");
+  });
+
+  it("accepts OCR pages only with bounded dimensions, engine metadata and confidence", async () => {
+    const { browser } = makeBrowser({
+      totalPages: 1,
+      pages: [{
+        pageNumber: 1, text: "Taranmış belge metni", extractionMethod: "tesseract_ocr",
+        ocrConfidence: 92, ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",
+        renderedWidth: 1400, renderedHeight: 1800,
+      }],
+      unreadPages: [],
+      ocrPagesAttempted: 1, ocrPagesSucceeded: 1, ocrPagesLowConfidence: 0,
+    });
+    const result = await extractOfficialPdfWithBrowserRun(browser, "https://riho.example/api/pdf-reader?url=x");
+    expect(result.pages[0]).toMatchObject({ extractionMethod: "tesseract_ocr", ocrConfidence: 92, ocrEngine: "Tesseract.js" });
+    expect(result.ocrPagesSucceeded).toBe(1);
+  });
+
+  it("rejects OCR output with missing confidence or oversized render dimensions", async () => {
+    const { browser } = makeBrowser({
+      totalPages: 1,
+      pages: [{
+        pageNumber: 1, text: "Taranmış belge metni", extractionMethod: "tesseract_ocr",
+        ocrConfidence: 92, ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",
+        renderedWidth: 5000, renderedHeight: 5000,
+      }],
+      unreadPages: [],
+      ocrPagesAttempted: 1, ocrPagesSucceeded: 1, ocrPagesLowConfidence: 0,
+    });
+    await expect(extractOfficialPdfWithBrowserRun(browser, "https://riho.example/api/pdf-reader?url=x"))
+      .rejects.toThrow("PDF_BROWSER_OCR_PAGE_INVALID");
   });
 
   it("marks missing pages as partial instead of treating the PDF as fully extracted", async () => {
