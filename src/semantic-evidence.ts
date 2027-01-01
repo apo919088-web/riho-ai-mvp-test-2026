@@ -1,32 +1,122 @@
 export type SemanticEvidenceVerdict = "supported" | "contradicted" | "insufficient" | "ambiguous";
+export type SemanticTaskSource = { url: string; extraction_status: string; extracted_content?: string | null };
+export type SemanticEvidenceTask = { claimId: string; claimText: string; passageId: string; passageText: string; sourceUrl: string };
+export type SemanticNormalizedClaim = {
+  entity: string; predicate: string; period: string; geography: string; unit: string;
+  value: string | number | null; polarity: "positive" | "negative";
+};
 export interface SemanticEvidenceAssessment {
   claimId: string;
+  passageId: string;
   verdict: SemanticEvidenceVerdict;
-  passageIds: string[];
+  evidenceQuote: string;
   rationale: string;
   confidence: number;
+  normalizedClaim?: SemanticNormalizedClaim;
 }
 const verdicts = new Set<SemanticEvidenceVerdict>(["supported","contradicted","insufficient","ambiguous"]);
+const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD")
+  .replace(/\\p{Diacritic}/gu,"").replace(/ı/g,"i").replace(/\\s+/gu," ").trim();
 
-/** Parse model output as untrusted data. Invalid or incomplete output fails closed. */
-export function parseSemanticEvidenceAssessment(raw: string, expectedClaimId: string, allowedPassageIds: string[]): SemanticEvidenceAssessment | null {
-  let value: unknown;
-  try { value = JSON.parse(raw); } catch { return null; }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const item = value as Record<string, unknown>;
-  if (item.claimId !== expectedClaimId || typeof item.verdict !== "string" || !verdicts.has(item.verdict as SemanticEvidenceVerdict) ||
-      !Array.isArray(item.passageIds) || typeof item.rationale !== "string" ||
-      item.rationale.trim().length < 8 || item.rationale.length > 1200 ||
-      typeof item.confidence !== "number" || !Number.isFinite(item.confidence) ||
-      item.confidence < 0 || item.confidence > 1) return null;
-  const passageIds = item.passageIds.filter((id): id is string => typeof id === "string");
-  if (!passageIds.length || passageIds.length !== item.passageIds.length ||
-      passageIds.some((id) => !allowedPassageIds.includes(id)) ||
-      new Set(passageIds).size !== passageIds.length) return null;
-  return { claimId: expectedClaimId, verdict: item.verdict as SemanticEvidenceVerdict, passageIds, rationale: item.rationale.trim(), confidence: item.confidence };
+function passageForLocator(content: string, suffix: string): { id: string; text: string } | null {
+  const page = suffix.match(/pdf\\s*s\\.?\\s*(\\d+)/iu)?.[1];
+  if (page) {
+    const marker = "[PDF SAYFA " + page + "]";
+    const start = content.indexOf(marker);
+    if (start < 0) return null;
+    const next = content.indexOf("[PDF SAYFA ", start + marker.length);
+    return { id: "pdf-page-" + page, text: content.slice(start, next < 0 ? undefined : next).trim() };
+  }
+  const heading = suffix.match(/\\(\\s*(?:bölüm|başlık)\\s*:\\s*([^.;|)]+)\\s*\\)|\\(\\s*([^()]+?)\\s*\\)/iu)?.slice(1).find(Boolean)?.trim();
+  if (!heading) return null;
+  const lines = content.replace(/\\r\\n?/gu,"\\n").split("\\n");
+  const target = normalize(heading);
+  const start = lines.findIndex(line => normalize(line.replace(/^\\s*#{1,6}\\s*/u,"")).includes(target));
+  if (start < 0) return null;
+  const headingMatch = lines[start].match(/^\\s*(#{1,6})\\s/u);
+  let end = lines.length;
+  if (headingMatch) {
+    const level = headingMatch[1].length;
+    for (let i=start+1;i<lines.length;i++) {
+      const next = lines[i].match(/^\\s*(#{1,6})\\s/u);
+      if (next && next[1].length <= level) { end=i; break; }
+    }
+  }
+  return { id: "heading-" + start, text: lines.slice(start,end).join("\\n").slice(0,6000).trim() };
 }
 
-/** Only an explicit, schema-valid supported verdict may pass this gate. */
-export function semanticEvidencePasses(assessment: SemanticEvidenceAssessment | null, minimumConfidence = 0.8): boolean {
-  return Boolean(assessment && assessment.verdict === "supported" && assessment.confidence >= minimumConfidence);
+/** Build tasks only from exact, extracted source passages linked on report lines. */
+export function buildSemanticEvidenceTasks(answer: string, sources: SemanticTaskSource[], maxTasks=20): SemanticEvidenceTask[] {
+  const register = answer.toLocaleLowerCase("tr-TR").lastIndexOf("kaynak kaydı");
+  const findings = register >= 0 ? answer.slice(0,register) : answer;
+  const tasks: SemanticEvidenceTask[] = [];
+  const lines = findings.split(/\\r?\\n/u);
+  for (let lineIndex=0;lineIndex<lines.length;lineIndex++) {
+    const line=lines[lineIndex];
+    const matches=[...line.matchAll(/\\[(\\d+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/gu)];
+    if (!matches.length) continue;
+    const first=matches[0].index ?? 0;
+    const claimText=line.slice(0,first).replace(/^\\s*(?:[-*+]\\s+|\\d+[.)]\\s+)/u,"").trim();
+    if (claimText.length<12) continue;
+    for(let i=0;i<matches.length;i++) {
+      const match=matches[i];
+      const source=sources.find(item=>{
+        try { return new URL(item.url).toString()===new URL(match[2].replace(/&amp;/gu,"&")).toString(); } catch { return false; }
+      });
+      if(!source || source.extraction_status!=="extracted" || !source.extracted_content) continue;
+      const suffixStart=(match.index ?? 0)+match[0].length;
+      const next=matches[i+1];
+      const suffix=line.slice(suffixStart,next?.index);
+      const passage=passageForLocator(source.extracted_content,suffix);
+      if(!passage || passage.text.length<30) continue;
+      tasks.push({
+        claimId:"line-"+lineIndex+"-citation-"+i,
+        claimText,
+        passageId:passage.id,
+        passageText:passage.text.slice(0,6000),
+        sourceUrl:source.url,
+      });
+      if(tasks.length>=maxTasks) return tasks;
+    }
+  }
+  return tasks;
+}
+
+/** Parse model output as untrusted data; every assessment must quote the exact cited passage. */
+export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceTask[]): SemanticEvidenceAssessment[] | null {
+  let value: unknown;
+  try { value=JSON.parse(raw); } catch { return null; }
+  if(!value || typeof value!=="object" || Array.isArray(value)) return null;
+  const items=(value as Record<string,unknown>).assessments;
+  if(!Array.isArray(items) || items.length!==tasks.length) return null;
+  const byId=new Map(tasks.map(task=>[task.claimId,task]));
+  const seen=new Set<string>();
+  const parsed:SemanticEvidenceAssessment[]=[];
+  for(const rawItem of items) {
+    if(!rawItem || typeof rawItem!=="object" || Array.isArray(rawItem)) return null;
+    const item=rawItem as Record<string,unknown>;
+    if(typeof item.claimId!=="string" || seen.has(item.claimId)) return null;
+    const task=byId.get(item.claimId);
+    if(!task || item.passageId!==task.passageId || typeof item.verdict!=="string" || !verdicts.has(item.verdict as SemanticEvidenceVerdict) ||
+      typeof item.evidenceQuote!=="string" || item.evidenceQuote.trim().length<8 || !task.passageText.includes(item.evidenceQuote) ||
+      typeof item.rationale!=="string" || item.rationale.trim().length<8 || item.rationale.length>1200 ||
+      typeof item.confidence!=="number" || !Number.isFinite(item.confidence) || item.confidence<0 || item.confidence>1) return null;
+    let normalizedClaim:SemanticNormalizedClaim|undefined;
+    if(item.normalizedClaim!==undefined) {
+      if(!item.normalizedClaim || typeof item.normalizedClaim!=="object" || Array.isArray(item.normalizedClaim)) return null;
+      const n=item.normalizedClaim as Record<string,unknown>;
+      if(["entity","predicate","period","geography","unit"].some(key=>typeof n[key]!=="string" || !(n[key] as string).trim()) ||
+        (n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") ||
+        (n.polarity!=="positive" && n.polarity!=="negative")) return null;
+      normalizedClaim={entity:(n.entity as string).trim(),predicate:(n.predicate as string).trim(),period:(n.period as string).trim(),geography:(n.geography as string).trim(),unit:(n.unit as string).trim(),value:n.value as string|number|null,polarity:n.polarity};
+    }
+    seen.add(item.claimId);
+    parsed.push({claimId:item.claimId,passageId:task.passageId,verdict:item.verdict as SemanticEvidenceVerdict,evidenceQuote:item.evidenceQuote,rationale:item.rationale.trim(),confidence:item.confidence,...(normalizedClaim?{normalizedClaim}:{})});
+  }
+  return parsed;
+}
+
+/** A supported verdict with a verbatim quote and confidence threshold is still an assessment, not mathematical proof. */
+export function semanticEvidencePasses(assessments: SemanticEvidenceAssessment[] | null, minimumConfidence=0.85): boolean {
+  return Boolean(assessments?.length && assessments.every(item=>item.verdict==="supported" && item.confidence>=minimumConfidence));
 }
