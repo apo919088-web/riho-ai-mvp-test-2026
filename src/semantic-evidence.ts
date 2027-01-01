@@ -1,3 +1,4 @@
+import type { ClaimConflict } from "./contradiction-detection";
 export type SemanticEvidenceVerdict = "supported" | "contradicted" | "insufficient" | "ambiguous";
 export type SemanticTaskSource = { url: string; extraction_status: string; extracted_content?: string | null };
 export type SemanticEvidenceTask = { claimId: string; claimText: string; passageId: string; passageText: string; sourceUrl: string };
@@ -92,6 +93,7 @@ export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceT
       typeof item.rationale!=="string" || item.rationale.trim().length<8 || item.rationale.length>1200 ||
       typeof item.confidence!=="number" || !Number.isFinite(item.confidence) || item.confidence<0 || item.confidence>1) return null;
     let normalizedClaim:SemanticNormalizedClaim|undefined;
+    if(item.normalizedClaim===undefined) return null;
     if(item.normalizedClaim!==undefined) {
       if(!item.normalizedClaim || typeof item.normalizedClaim!=="object" || Array.isArray(item.normalizedClaim)) return null;
       const n=item.normalizedClaim as Record<string,unknown>;
@@ -109,4 +111,22 @@ export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceT
 /** A supported verdict with a verbatim quote and confidence threshold is still an assessment, not mathematical proof. */
 export function semanticEvidencePasses(assessments: SemanticEvidenceAssessment[] | null, minimumConfidence=0.85): boolean {
   return Boolean(assessments?.length && assessments.every(item=>item.verdict==="supported" && item.confidence>=minimumConfidence));
+}
+
+/** Detect when two cited publishers support and contradict the same report claim. */
+export function detectSemanticSourceDisagreements(tasks: SemanticEvidenceTask[], assessments: SemanticEvidenceAssessment[]): ClaimConflict[] {
+  const taskById=new Map(tasks.map(task=>[task.claimId,task]));
+  const conflicts:ClaimConflict[]=[];
+  for(let i=0;i<assessments.length;i++) for(let j=i+1;j<assessments.length;j++) {
+    const left=assessments[i], right=assessments[j];
+    const leftTask=taskById.get(left.claimId), rightTask=taskById.get(right.claimId);
+    if(!leftTask || !rightTask || normalize(leftTask.claimText)!==normalize(rightTask.claimText)) continue;
+    const disagreement=(left.verdict==="supported" && right.verdict==="contradicted") ||
+      (left.verdict==="contradicted" && right.verdict==="supported");
+    if(disagreement) conflicts.push({
+      leftClaimId:left.claimId,rightClaimId:right.claimId,kind:"source_disagreement",
+      passageIds:[left.passageId,right.passageId],
+    });
+  }
+  return conflicts;
 }
