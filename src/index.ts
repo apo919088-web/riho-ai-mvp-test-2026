@@ -2016,9 +2016,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       run: (model, input) => env.AI.run(model as never, input as never),
     }, researchAnswer, auditedSources);
     const semanticAuditDiagnostics = semanticClaimAudit.contradicted + semanticClaimAudit.insufficient;
-    // A structurally valid answer is still incomplete when a required search or
-    // official-source extraction failed during this run.
-    const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
+    const semanticAuditIncomplete = semanticAuditDiagnostics > 0 || semanticClaimAudit.checked === 0;
+    // A structurally valid answer is still incomplete when semantic citations
+    // cannot be assessed or when any audited claim is contradicted/inconclusive.
+    const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch || semanticAuditIncomplete);
 
     return jsonResponse({
       research_status: researchRunComplete ? "retrieved_not_verified" : "incomplete_report",
@@ -2029,6 +2030,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       completion_diagnostics: [
         ...(answerComplete ? [] : answerValidationDiagnostics.slice(-3)),
         ...(semanticAuditDiagnostics > 0 ? ["semantic_claims_not_supported_or_inconclusive:" + semanticAuditDiagnostics] : []),
+        ...(semanticClaimAudit.checked === 0 ? ["semantic_claim_audit_no_eligible_citations"] : []),
       ],
       semantic_claim_audit: semanticClaimAudit,
       publisher_relationships: publisherRelationships,
