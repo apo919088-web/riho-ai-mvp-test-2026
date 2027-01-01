@@ -2588,8 +2588,8 @@ export function isResearchAnswerComplete(
         if (citedPdfPage) {
           const ocrConfidence = actualSource.pdf_ocr_page_confidence?.[citedPdfPage];
           if (ocrConfidence !== undefined && ocrConfidence < 85) return fail("pdf_ocr_confidence_below_threshold");
-          if (ocrConfidence !== undefined && /\\d/u.test(claimText)) {
-            const lineMatches = [...fullCitationLine.matchAll(/\\[(\\d+)\\]\\(https?:\\/\\//gu)];
+          if (ocrConfidence !== undefined && /\d/u.test(claimText)) {
+            const lineMatches = [...fullCitationLine.matchAll(/\[(\d+)\]\(https?:\/\//gu)];
             const hasNonOcrCorroboration = lineMatches.some((otherMatch) => {
               if (otherMatch[1] === match[1]) return false;
               const otherRegistered = registerEntries.get(otherMatch[1]);
@@ -2599,7 +2599,7 @@ export function isResearchAnswerComplete(
               const otherIndex = lineMatches.findIndex((candidate) => candidate.index === otherMatch.index);
               const nextOther = lineMatches[otherIndex + 1];
               const otherSuffix = fullCitationLine.slice(otherStart, nextOther?.index);
-              const otherPage = otherSuffix.match(/pdf\\s*s\\.?\\s*(\\d+)/iu)?.[1];
+              const otherPage = otherSuffix.match(/pdf\s*s\.?\s*(\d+)/iu)?.[1];
               return !otherPage || otherSource.pdf_ocr_page_confidence?.[otherPage] === undefined;
             });
             if (!hasNonOcrCorroboration) return fail("ocr_numeric_claim_requires_non_ocr_corroboration");
