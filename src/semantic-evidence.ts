@@ -31,12 +31,18 @@ function passageForLocator(content: string, suffix: string): { id: string; text:
   const start = lines.findIndex(line => normalize(line.replace(/^\s*#{1,6}\s*/u,"")).includes(target));
   if (start < 0) return null;
   const headingMatch = lines[start].match(/^\s*(#{1,6})\s/u);
-  let end = lines.length;
+  let end = Math.min(lines.length, start + 21);
   if (headingMatch) {
     const level = headingMatch[1].length;
     for (let i=start+1;i<lines.length;i++) {
       const next = lines[i].match(/^\s*(#{1,6})\s/u);
       if (next && next[1].length <= level) { end=i; break; }
+    }
+  } else {
+    let sawBody=false;
+    for(let i=start+1;i<end;i++) {
+      if(lines[i].trim()) sawBody=true;
+      else if(sawBody) { end=i; break; }
     }
   }
   return { id: "heading-" + start, text: lines.slice(start,end).join("\n").slice(0,6000).trim() };
