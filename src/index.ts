@@ -661,6 +661,8 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
       : [];
     let serverVerified = false;
     let serverExtractionError: string | null = null;
+    let serverOcrPages: number[] = [];
+    let serverOcrFailedPages: number[] = [];
     try {
       const readerUrl = new URL("/api/pdf-reader", request.url);
       readerUrl.searchParams.set("url", documentUrl.toString());
@@ -668,6 +670,8 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
       pages = serverPdf.pages;
       declaredTotalPages = serverPdf.totalPages;
       unreadPages = serverPdf.unreadPages;
+      serverOcrPages = serverPdf.ocrPages;
+      serverOcrFailedPages = serverPdf.ocrFailedPages;
       serverVerified = true;
     } catch (error) {
       serverExtractionError = error instanceof Error ? error.message : "browser_run_pdf_extraction_failed";
@@ -678,7 +682,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
         code: serverExtractionError || "PDF_EXTRACTION_UNAVAILABLE",
       }, 503);
     }
-    const documentPartial = unreadPages.length > 0 ||
+    const documentPartial = unreadPages.length > 0 || pages.length === 0 ||
       (declaredTotalPages !== null && pages[pages.length - 1].pageNumber < declaredTotalPages);
     const extractedDocument = pages
       .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
@@ -726,11 +730,13 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
         total_pages: declaredTotalPages,
         pages_read: pages.map((page) => page.pageNumber),
         pages_unread: unreadPages,
+        ocr_pages: serverOcrPages,
+        ocr_failed_pages: serverOcrFailedPages,
         partial: documentPartial,
         extraction_error: serverExtractionError,
       },
       message: (serverVerified
-        ? "PDF, RIHO sunucusu tarafından alınan dosyadan Cloudflare Browser Run içinde sayfa sayfa çıkarıldı. "
+        ? "PDF, RIHO sunucusu tarafından alınan dosyadan Cloudflare Browser Run içinde sayfa sayfa çıkarıldı. OCR uygulanan sayfalar: " + (serverOcrPages.length ? serverOcrPages.join(", ") : "yok") + ". "
         : "ÖNEMLİ: Sayfa metni tarayıcıda çıkarılıp istemciden gönderildi; sunucu PDF ile karşılaştıramadı ve bu metin doğrulanmış kanıt değildir. ") +
         (documentPartial
           ? "Belgenin bazı sayfaları okunamadı veya kesildi: " + unreadPages.join(", ") + ". OCR ya da ek inceleme gerekir."
