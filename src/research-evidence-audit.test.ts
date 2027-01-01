@@ -209,3 +209,34 @@ describe("strict research answer completeness — Markdown evidence table", () =
     expect(isResearchAnswerComplete(limitsMention, true)).toBe(true);
   });
 });
+
+
+describe("grouped citation numeric-anchor isolation", () => {
+  it("does not parse percent-encoded bytes in earlier source URLs as claim percentages", () => {
+    const urls = [
+      "https://example.gov.tr/fotosentez%C3%A7",
+      "https://example.org/fotosentez%C3%A7",
+      "https://bilimgenc.tubitak.gov.tr/fotosentez",
+    ];
+    const report = [
+      `Fotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir [1](${urls[0]}) (Denklem), [2](${urls[1]}) (Formül), [3](${urls[2]}) (Kimyasal Denklem).`,
+      "",
+      "| Konu/Alan | Kanıt durumu |",
+      "| :--- | :--- |",
+      "| Fotosentezin kimyasal denklemi | Kaynaklarla desteklendi |",
+      "",
+      "### Doğrulanamayanlar ve Araştırma Sınırları",
+      "Kaynaklarda ayrıntılı enzim hızları bulunmamaktadır.",
+      "",
+      "### Kaynak Kaydı",
+      ...urls.map((url, index) => `[${index + 1}](${url}) — Fotosentez kimyasal denklem kaynağı. Tarih: tespit edilmedi; Kanıt aşaması: research; Okuma durumu: extracted; İncelenen bölüm/sayfa: Kimyasal Denklem.`),
+    ].join("\\n");
+    const sources = urls.map((url) => ({
+      url,
+      source_type: "research_source",
+      extraction_status: "extracted",
+      extracted_content: "# Kimyasal Denklem\\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.",
+    }));
+    expect(isResearchAnswerComplete(report, true, sources)).toBe(true);
+  });
+});
