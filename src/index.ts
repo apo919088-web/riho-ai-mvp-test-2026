@@ -1146,18 +1146,19 @@ export function repairCitationLocators(answer: string, sources: Array<{ url: str
     .replace(/\\r\\n|\\n|\\r/g, "\n")
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map(line => line.trim().replace(/^\s*#{1,6}\s*/u, ""))
-    .filter(line => line.length >= 20 && line.length <= 180 && !/[()]/u.test(line) && !/^https?:\/\//iu.test(line));
+    .map(raw => ({ line: raw.trim().replace(/^\s*#{1,6}\s*/u, ""), isHeading: /^\s*#{1,6}\s/u.test(raw) }))
+    .filter(item => item.line.length >= (item.isHeading ? 3 : 20) && item.line.length <= 180 && !/[()]/u.test(item.line) && !/^https?:\/\//iu.test(item.line));
   const bestLocator = (claim: string, content: string): string | null => {
     const stop = new Set(["about","after","also","and","are","from","into","that","the","this","with","what","when","where","which","while","yani","icin","olan","olarak","gore","daha","kadar","bir","ile","ve","veya","icin","nasıl","nedir"]);
     const claimTokens = new Set(normalizeEvidenceLocator(claim).match(/[a-z0-9]{3,}/gu)?.filter(token => !stop.has(token)) || []);
     if (!claimTokens.size) return null;
     let best: { line: string; score: number } | null = null;
-    for (const line of normalizedContentLines(content)) {
+    for (const candidate of normalizedContentLines(content)) {
+      const line = candidate.line;
       const lineTokens = new Set(normalizeEvidenceLocator(line).match(/[a-z0-9]{3,}/gu) || []);
       const overlap = [...claimTokens].filter(token => lineTokens.has(token));
-      const score = overlap.length;
-      if (score >= 2 || overlap.some(token => token.length >= 9)) {
+      const score = overlap.length + (candidate.isHeading ? 2 : 0);
+      if (overlap.length >= 2 || overlap.some(token => token.length >= 9)) {
         if (!best || score > best.score) best = { line, score };
       }
     }
