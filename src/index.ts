@@ -480,6 +480,7 @@ function handlePdfReaderPage(request: Request): Response {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/tesseract.min.js"></script>
 <script>
 window.__rihoPdfResult = { done: false };
+let ocrWorker = null;
 (async () => {
   try {
     if (!window.pdfjsLib) throw new Error("PDFJS_LOAD_FAILED");
@@ -500,7 +501,6 @@ window.__rihoPdfResult = { done: false };
     const pages = [];
     const unreadPages = [];
     let totalChars = 0;
-    let ocrWorker = null;
     let ocrPagesAttempted = 0;
     let ocrPagesSucceeded = 0;
     let ocrPagesLowConfidence = 0;
@@ -558,7 +558,7 @@ window.__rihoPdfResult = { done: false };
           pages.push({
             pageNumber, text: clipped, extractionMethod: "tesseract_ocr",
             ocrConfidence: Number.isFinite(confidence) ? confidence : 0,
-            ocrEngine: "Tesseract.js", ocrVersion: "7.0.0"
+            ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",\n            renderedWidth: canvas.width, renderedHeight: canvas.height
           });
           totalChars += clipped.length;
           if (confidence >= 85) ocrPagesSucceeded++;
@@ -589,6 +589,7 @@ window.__rihoPdfResult = { done: false };
       ocrPagesAttempted, ocrPagesSucceeded, ocrPagesLowConfidence, ocrFailure
     };
   } catch (error) {
+    if (ocrWorker) await ocrWorker.terminate().catch(() => undefined);
     window.__rihoPdfResult = {
       done: true,
       error: error instanceof Error ? error.message : "PDF_BROWSER_PARSE_FAILED"
