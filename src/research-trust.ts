@@ -23,7 +23,7 @@ const clampConfidence = (value: unknown): number =>
 function parseJsonObject(value: unknown): Record<string, unknown> | null {
   if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
   if (typeof value !== "string") return null;
-  const trimmed = value.trim().replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/u, "");
+  const trimmed = value.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/u, "");
   try {
     const parsed: unknown = JSON.parse(trimmed);
     return parsed && typeof parsed === "object" && !Array.isArray(parsed)
