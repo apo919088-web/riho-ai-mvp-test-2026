@@ -12,8 +12,11 @@ describe("publisher provenance", () => {
   it("keeps unknown lineage unknown rather than assuming independence", () => {
     expect(assessPublisherIndependence({url:"https://a.example/a"},{url:"https://b.example/b"})).toBe("unknown");
   });
-  it("requires distinct verified publisher and parent identities to assert independence", () => {
-    expect(assessPublisherIndependence({url:"https://a.example/a",publisherId:"a",parentPublisherId:"pa"},{url:"https://b.example/b",publisherId:"b",parentPublisherId:"pb"})).toBe("independent");
+  it("does not infer independence from distinct IDs until a server-side lineage review is recorded", () => {
+    const a={url:"https://a.example/a",publisherId:"a",parentPublisherId:"pa"};
+    const b={url:"https://b.example/b",publisherId:"b",parentPublisherId:"pb"};
+    expect(assessPublisherIndependence(a,b)).toBe("unknown");
+    expect(assessPublisherIndependence({...a,independenceVerified:true},{...b,independenceVerified:true})).toBe("independent");
   });
   it("assesses source competence by claim domain, not by popularity", () => {
     expect(sourceCompetence("primary_authority","law")).toBe("high");
