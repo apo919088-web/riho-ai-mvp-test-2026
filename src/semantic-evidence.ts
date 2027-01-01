@@ -77,8 +77,15 @@ export function buildSemanticEvidenceTasks(answer: string, sources: SemanticTask
 
 /** Parse model output as untrusted data; every assessment must quote the exact cited passage. */
 export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceTask[]): SemanticEvidenceAssessment[] | null {
-  let value: unknown;
-  try { value=JSON.parse(raw); } catch { return null; }
+  let cleaned=raw.trim();
+  const fence=String.fromCharCode(96,96,96);
+  if(cleaned.startsWith(fence)) {
+    const firstLine=cleaned.indexOf("\n");
+    if(firstLine>=0) cleaned=cleaned.slice(firstLine+1);
+  }
+  if(cleaned.endsWith(fence)) cleaned=cleaned.slice(0,-3).trim();
+  let value:unknown;
+  try { value=JSON.parse(cleaned); } catch { return null; }
   if(!value || typeof value!=="object" || Array.isArray(value)) return null;
   const items=(value as Record<string,unknown>).assessments;
   if(!Array.isArray(items) || items.length!==tasks.length) return null;
@@ -91,21 +98,31 @@ export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceT
     if(typeof item.claimId!=="string" || seen.has(item.claimId)) return null;
     const task=byId.get(item.claimId);
     if(!task || item.passageId!==task.passageId || typeof item.verdict!=="string" || !verdicts.has(item.verdict as SemanticEvidenceVerdict) ||
-      typeof item.evidenceQuote!=="string" || item.evidenceQuote.trim().length<8 || !task.passageText.includes(item.evidenceQuote) ||
-      typeof item.rationale!=="string" || item.rationale.trim().length<8 || item.rationale.length>1200 ||
-      typeof item.confidence!=="number" || !Number.isFinite(item.confidence) || item.confidence<0 || item.confidence>1) return null;
-    let normalizedClaim:SemanticNormalizedClaim|undefined;
-    if(item.normalizedClaim===undefined) return null;
-    if(item.normalizedClaim!==undefined) {
-      if(!item.normalizedClaim || typeof item.normalizedClaim!=="object" || Array.isArray(item.normalizedClaim)) return null;
-      const n=item.normalizedClaim as Record<string,unknown>;
-      if(["entity","predicate","period","geography","unit"].some(key=>typeof n[key]!=="string" || !(n[key] as string).trim()) ||
-        (n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") ||
-        (n.polarity!=="positive" && n.polarity!=="negative" && n.polarity!=="neutral")) return null;
-      normalizedClaim={entity:(n.entity as string).trim(),predicate:(n.predicate as string).trim(),period:(n.period as string).trim(),geography:(n.geography as string).trim(),unit:(n.unit as string).trim(),value:n.value as string|number|null,polarity:n.polarity};
-    }
+      typeof item.evidenceQuote!=="string" || item.evidenceQuote.trim().length<8 ||
+      typeof item.rationale!=="string" || item.rationale.trim().length<8 || item.rationale.length>1200) return null;
+    let rawConfidence:number;
+    if(typeof item.confidence==="number") rawConfidence=item.confidence;
+    else if(typeof item.confidence==="string" && Number.isFinite(Number(item.confidence))) rawConfidence=Number(item.confidence);
+    else return null;
+    let confidence=rawConfidence;
+    if(rawConfidence>1 && rawConfidence<=100) confidence=rawConfidence/100;
+    if(!Number.isFinite(confidence) || confidence<0 || confidence>1) return null;
+    const normalizedPassage=task.passageText.replace(/\s+/gu," ");
+    const normalizedQuote=item.evidenceQuote.replace(/\s+/gu," ").trim();
+    if(!task.passageText.includes(item.evidenceQuote) && !normalizedPassage.includes(normalizedQuote)) return null;
+    if(item.normalizedClaim===undefined || !item.normalizedClaim || typeof item.normalizedClaim!=="object" || Array.isArray(item.normalizedClaim)) return null;
+    const n=item.normalizedClaim as Record<string,unknown>;
+    if(["entity","predicate","period","geography","unit"].some(key=>typeof n[key]!=="string" || !(n[key] as string).trim()) ||
+      (n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") ||
+      (n.polarity!=="positive" && n.polarity!=="negative" && n.polarity!=="neutral")) return null;
+    const normalizedClaim:SemanticNormalizedClaim={
+      entity:(n.entity as string).trim(),predicate:(n.predicate as string).trim(),
+      period:(n.period as string).trim(),geography:(n.geography as string).trim(),
+      unit:(n.unit as string).trim(),value:n.value as string|number|null,
+      polarity:n.polarity as "positive"|"negative"|"neutral",
+    };
     seen.add(item.claimId);
-    parsed.push({claimId:item.claimId,passageId:task.passageId,verdict:item.verdict as SemanticEvidenceVerdict,evidenceQuote:item.evidenceQuote,rationale:item.rationale.trim(),confidence:item.confidence,...(normalizedClaim?{normalizedClaim}:{})});
+    parsed.push({claimId:item.claimId,passageId:task.passageId,verdict:item.verdict as SemanticEvidenceVerdict,evidenceQuote:item.evidenceQuote,rationale:item.rationale.trim(),confidence,normalizedClaim});
   }
   return parsed;
 }
