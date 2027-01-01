@@ -1989,7 +1989,6 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       requiredResearchSections,
       answerValidationDiagnostics,
     );
-    if (!semanticEvidenceReview.complete) answerComplete = false;
     let answerFinishReason = (aiResult as unknown as { choices?: Array<{ finish_reason?: unknown }> }).choices?.[0]?.finish_reason;
     let answerContinuationAttempts = 0;
 
