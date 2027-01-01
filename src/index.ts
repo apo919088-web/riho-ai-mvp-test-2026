@@ -1741,6 +1741,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       freshness_revalidate: true as boolean,
       freshness_checked_at: null as string | null,
       freshness_policy_max_age_days: 0 as number,
+      source_competence: "unknown" as string,
     }));
     for (const source of auditedSources) {
       const attached = attachedDocuments.find((document) => {
