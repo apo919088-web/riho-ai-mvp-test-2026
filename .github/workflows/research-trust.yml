@@ -61,9 +61,37 @@ jobs:
               core.setOutput("preview_url", supplied);
               return;
             }
-            const previewUrl = "https://59d02b52-riho-ai-mvp-test-2026.apo919088.workers.dev";
-            core.setOutput("preview_url", previewUrl);
-            core.info("Using the verified Preview for exact PR head a9184e6: " + previewUrl);
+            const issueNumber = context.payload.pull_request?.number || context.issue.number;
+            const pull = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: issueNumber
+            });
+            const headSha = pull.data.head.sha;
+            const shortSha = headSha.slice(0, 7);
+            core.info("Waiting for Preview for exact PR head " + headSha);
+            for (let attempt = 0; attempt < 20; attempt++) {
+              const response = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                per_page: 100
+              });
+              for (const comment of response.data.slice().reverse()) {
+                if (typeof comment.body !== "string" ||
+                    !comment.body.includes("[cloudflare-bot-data]") ||
+                    !comment.body.includes(shortSha)) continue;
+                const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
+                if (match && comment.body.includes(">Preview</a>")) {
+                  core.setOutput("preview_url", match[0]);
+                  core.info("Exact-head Preview " + shortSha + ": " + match[0]);
+                  return;
+                }
+              }
+              core.info("Waiting for Cloudflare Preview comment (" + (attempt + 1) + "/20)");
+              await new Promise((resolve) => setTimeout(resolve, 30000));
+            }
+            throw new Error("No Cloudflare Preview URL was published for exact PR head " + headSha);
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
