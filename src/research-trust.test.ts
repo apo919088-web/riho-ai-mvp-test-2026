@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  analyzePublisherRelationships, assessClaimSupport, auditCitedResearchClaims, detectCrossSourceConflicts,
+  analyzePublisherRelationships, assessClaimSupport, auditCitedResearchClaims, auditCrossSourceTextContradictions, detectCrossSourceConflicts,
   ocrRenderedPdfPage, publisherKey,
 } from "./research-trust";
 
@@ -93,6 +93,33 @@ describe("RIHO research trust", () => {
     );
     expect(result.skipped).toBe(1);
     expect(ai.run).not.toHaveBeenCalled();
+  });
+
+  it("flags a textual contradiction only when both exact source quotes are present", async () => {
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
+      verdict: "contradiction", confidence: 0.94, rationale: "Same period and scope, incompatible status.",
+      quote_a: "The programme is open for applications until 30 June 2027.",
+      quote_b: "The programme closed for applications on 30 June 2027.",
+    }) }) };
+    const result = await auditCrossSourceTextContradictions(ai, "programme status", [
+      { url: "https://one.example/report", extraction_status: "extracted", extracted_content: "The programme is open for applications until 30 June 2027." },
+      { url: "https://two.example/report", extraction_status: "extracted", extracted_content: "The programme closed for applications on 30 June 2027." },
+    ]);
+    expect(result[0].verdict).toBe("contradiction");
+    expect(result[0].quotes).toHaveLength(2);
+  });
+
+  it("fails closed when a model invents source quotes for a contradiction", async () => {
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
+      verdict: "contradiction", confidence: 0.99, rationale: "Conflict.",
+      quote_a: "Invented quote A that does not occur.",
+      quote_b: "Invented quote B that does not occur.",
+    }) }) };
+    const result = await auditCrossSourceTextContradictions(ai, "topic", [
+      { url: "https://one.example", extraction_status: "extracted", extracted_content: "First source factual passage is available." },
+      { url: "https://two.example", extraction_status: "extracted", extracted_content: "Second source factual passage is available." },
+    ]);
+    expect(result[0].verdict).toBe("insufficient");
   });
 
   it("does not report a conflict when the same value appears in both sources", () => {
