@@ -130,6 +130,8 @@ const summary = {
     complete: quality.complete,
   },
   extraction: result.source_extraction || null,
+  publisher_independence: result.publisher_independence || null,
+  semantic_evidence_review: result.semantic_evidence_review || null,
   source_outcomes: sources.map((source) => ({
     url: source.url,
     host: (() => { try { return new URL(source.url).hostname; } catch { return "invalid-url"; } })(),
@@ -137,6 +139,13 @@ const summary = {
     source_type: source.source_type,
     extraction_status: source.extraction_status,
     extracted_chars: typeof source.extracted_content === "string" ? source.extracted_content.length : 0,
+    source_version_status: source.source_version_status,
+    freshness_status: source.freshness_status,
+    source_competence: source.source_competence,
+    ocr_page_confidence: source.pdf_ocr_page_confidence || {},
+    ocr_pages_attempted: source.pdf_ocr_pages_attempted || 0,
+    ocr_pages_succeeded: source.pdf_ocr_pages_succeeded || 0,
+    ocr_pages_low_confidence: source.pdf_ocr_pages_low_confidence || 0,
   })),
 };
 console.log(JSON.stringify(summary, null, 2));
