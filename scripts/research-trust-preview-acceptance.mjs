@@ -10,8 +10,11 @@ const response = await fetch(base + "/api/research", {
   body: JSON.stringify({ query, messages: [{ role: "user", content: query }] }),
   signal: AbortSignal.timeout(180000),
 });
-const report = await response.json();
-assert.equal(response.status, 200, "Research endpoint must return HTTP 200");
+const rawReport = await response.text();
+let report;
+try { report = JSON.parse(rawReport); }
+catch { report = { raw_response: rawReport.slice(0, 3000) }; }
+assert.equal(response.status, 200, "Research endpoint must return HTTP 200. Response: " + JSON.stringify(report).slice(0, 3000));
 assert.equal(report.completion_status, "complete", "Report must pass the strict complete-report validator");
 assert.equal(report.research_quality?.complete, true, "Research quality gate must pass");
 assert.ok(Array.isArray(report.sources), "Source register must be returned");
