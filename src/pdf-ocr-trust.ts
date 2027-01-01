@@ -8,7 +8,7 @@ export type OcrPageResult = {
   renderedWidth: number;
   renderedHeight: number;
 };
-export type ValidatedOcrPage = OcrPageResult & { provenance: "managed_server_ocr"; evidenceStatus: "ocr_verified" | "ocr_low_confidence" };
+export type ValidatedOcrPage = OcrPageResult & { provenance: "managed_server_ocr"; evidenceStatus: "ocr_high_confidence" | "ocr_low_confidence" };
 export function validateManagedOcrPage(value: unknown, allowedPageNumbers: number[], maxChars=4000, minConfidence=0.85): ValidatedOcrPage | null {
   if (!value || typeof value!=="object" || Array.isArray(value)) return null;
   const p=value as Record<string,unknown>;
@@ -21,5 +21,5 @@ export function validateManagedOcrPage(value: unknown, allowedPageNumbers: numbe
       !Number.isInteger(p.renderedWidth) || (p.renderedWidth as number)<1 || (p.renderedWidth as number)>5000 ||
       !Number.isInteger(p.renderedHeight) || (p.renderedHeight as number)<1 || (p.renderedHeight as number)>5000 ||
       (p.renderedWidth as number)*(p.renderedHeight as number)>12_000_000) return null;
-  return {...p as OcrPageResult, provenance:"managed_server_ocr", evidenceStatus:p.confidence>=minConfidence?"ocr_verified":"ocr_low_confidence"};
+  return {...p as OcrPageResult, provenance:"managed_server_ocr", evidenceStatus:p.confidence>=minConfidence?"ocr_high_confidence":"ocr_low_confidence"};
 }
