@@ -39,11 +39,7 @@ function passageForLocator(content: string, suffix: string): { id: string; text:
       if (next && next[1].length <= level) { end=i; break; }
     }
   } else {
-    let sawBody=false;
-    for(let i=start+1;i<end;i++) {
-      if(lines[i].trim()) sawBody=true;
-      else if(sawBody) { end=i; break; }
-    }
+    end=Math.min(lines.length,start+21);
   }
   return { id: "heading-" + start, text: lines.slice(start,end).join("\n").slice(0,6000).trim() };
 }
