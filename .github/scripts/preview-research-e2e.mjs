@@ -65,7 +65,7 @@ const payload = {
 
 const response = await fetch(previewUrl + "/api/research", {
   method: "POST",
-  headers: { "content-type": "application/json", accept: "application/json" },
+  headers: { "content-type": "application/json", accept: "application/json", "x-riho-preview-debug": "enabled" },
   body: JSON.stringify(payload),
   signal: AbortSignal.timeout(240_000),
 });
