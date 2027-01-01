@@ -523,7 +523,18 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
         unreadPages: result.unreadPages,
       }, 500);
     }
-    if (!Array.isArray(result.pages)) throw new Error("OCR_FIXTURE_PAGES_MISSING");
+    if (!Array.isArray(result.pages)) {
+      return jsonResponse({
+        error: "OCR fixture did not return extracted pages",
+        done: result.done === true,
+        stage: typeof result.stage === "string" ? result.stage : "stage_unavailable",
+        resultKeys: Object.keys(result).slice(0, 20),
+        pdfjsAvailable: result.pdfjsAvailable,
+        tesseractAvailable: result.tesseractAvailable,
+        ocrFailure: result.ocrFailure,
+        unreadPages: result.unreadPages,
+      }, 500);
+    }
     const page = result.pages.find((item): item is Record<string, unknown> =>
       Boolean(item && typeof item === "object" && (item as Record<string, unknown>).extractionMethod === "tesseract_ocr"));
     const recognizedText = page && typeof page.text === "string" ? page.text : "";
