@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: write
+  issues: read
 
 jobs:
   typecheck-and-build:
@@ -51,3 +52,21 @@ jobs:
             git commit -m "chore: refresh npm lockfile for Agents SDK"
             git push
           fi
+
+  live-preview-research:
+    needs: typecheck-and-build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'feature/riho-unified-runtime-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check out the exact pull request commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run live Preview research acceptance test
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/preview-research-e2e.mjs

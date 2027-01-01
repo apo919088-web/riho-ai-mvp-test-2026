@@ -87,4 +87,42 @@ describe("official PDF proxy HTTP behavior", () => {
       upstream_status: 502,
     });
   });
+
+  it("rejects a PDF larger than 12 MB even when each byte-range chunk is small", async () => {
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(pdfBytes.slice(0, 8), {
+      status: 206,
+      headers: {
+        "content-type": "application/pdf",
+        "content-range": "bytes 0-7/12582913",
+        "content-length": "8",
+      },
+    }));
+    vi.stubGlobal("fetch", upstreamFetch);
+
+    const response = await requestPdf("bytes=0-7");
+
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({
+      error: "Official PDF exceeds the 12 MB extraction limit",
+    });
+  });
+
+  it("rejects malformed Content-Range metadata rather than trusting chunk length", async () => {
+    const upstreamFetch = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(pdfBytes.slice(0, 8), {
+      status: 206,
+      headers: {
+        "content-type": "application/pdf",
+        "content-range": "bytes 0-7/*",
+        "content-length": "8",
+      },
+    }));
+    vi.stubGlobal("fetch", upstreamFetch);
+
+    const response = await requestPdf("bytes=0-7");
+
+    expect(response.status).toBe(502);
+    expect(await response.json()).toMatchObject({
+      error: "Official PDF source returned an invalid byte-range size",
+    });
+  });
 });

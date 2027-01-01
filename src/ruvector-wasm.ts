@@ -7,8 +7,8 @@ let wasmInitialization: Promise<unknown> | undefined;
 
 /**
  * Create an in-memory RuVector index inside the Cloudflare Worker isolate.
- * Persistence is intentionally not delegated to browser IndexedDB; RIHO's
- * Durable Object SQLite store will be the persistence layer in a later step.
+ * The in-memory HNSW index is rebuilt from vector bytes and metadata persisted
+ * by the private Durable Object SQLite layer; browser IndexedDB is not used.
  */
 export async function createRihoVectorIndex(dimensions: number): Promise<VectorDB> {
   if (!Number.isInteger(dimensions) || dimensions <= 0 || dimensions > 65536) {

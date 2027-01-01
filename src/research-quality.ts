@@ -14,10 +14,53 @@ export type ResearchQualityRequirement = {
   critical: boolean;
   reason: string;
   matches: (source: ResearchQualitySource) => boolean;
+  /** Minimum number of distinct publisher domains required by this check. */
+  minimumDistinctPublishers?: number;
 };
 
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR")
   .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
+
+const socialPlatformDomains = [
+  "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
+  "twitter.com", "youtube.com", "youtu.be", "threads.net", "pinterest.com", "snapchat.com",
+];
+
+export function isSocialPlatformSource(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return socialPlatformDomains.some((domain) => host === domain || host.endsWith("." + domain));
+  } catch {
+    return false;
+  }
+}
+
+const genericTopicStopWords = new Set([
+  "icin", "olan", "olarak", "nedir", "hakkinda", "with", "from", "that", "this",
+  "what", "when", "where", "which", "about", "the", "and", "for", "how", "does",
+  "are", "is", "of", "to", "in", "on", "by", "ve", "bir", "gibi", "nasil",
+  "kullanarak", "araciligiyla", "aciga", "yesil", "turkiye", "guncel", "resmi",
+]);
+
+/**
+ * Conservative topical overlap for general research. Broad words such as
+ * "sun", "light", and "energy" cannot alone make a solar-panel page relevant
+ * to a photosynthesis question. This is a retrieval filter, not entailment.
+ */
+export function hasGenericTopicMatch(query: string, content: string): boolean {
+  const topicTerms = normalize(query).split(/[^\p{L}\p{N}]+/u)
+    .filter((term) => term.length >= 4 && !genericTopicStopWords.has(term))
+    .filter((term) => !/^(?:gunes|isik|enerji|solar|sunlight|light|energy)/u.test(term));
+  if (!topicTerms.length) return false;
+
+  const sourceTerms = normalize(content).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const matched = topicTerms.filter((term) => {
+    const prefix = term.slice(0, Math.min(5, term.length));
+    return sourceTerms.some((sourceTerm) => sourceTerm.startsWith(prefix));
+  }).length;
+  const requiredMatches = topicTerms.length >= 5 ? 2 : 1;
+  return matched >= requiredMatches;
+}
 
 function hostOf(source: ResearchQualitySource): string {
   try { return new URL(source.url).hostname.toLowerCase(); } catch { return ""; }
@@ -47,7 +90,21 @@ export function buildResearchQualityPlan(query: string): ResearchQualityRequirem
   const hasGes = /\bges\b|gunes enerjisi|fotovoltaik|solar/u.test(q);
   const asksSupport = /destek|tesvik|hibe|finansman|kredi|yatirim|basvuru|sart|kosul/u.test(q);
   const asksIpard = /ipard|tkdk|302[- ]?7/u.test(q);
-  if ((!hasGes || !asksSupport) && !asksIpard) return [];
+  if ((!hasGes || !asksSupport) && !asksIpard) {
+    return [{
+      id: "general_full_text_source_coverage",
+      label: "Genel konu için farklı yayıncılardan okunmuş tam metin kaynaklar",
+      critical: true,
+      reason: "Genel araştırmanın asgari kaynak kapsamı için, konuya ilişkin tam metni okunmuş en az iki farklı yayıncı alan adı gerekir. Bu koşul tek başına bağımsız doğrulama veya iddia-kaynak uyumu kanıtı değildir.",
+      minimumDistinctPublishers: 2,
+      matches: (source) => {
+        const content = extractedTextOf(source);
+        return source.extraction_status === "extracted" && content.length >= 250 &&
+          !isSocialPlatformSource(source.url) &&
+          hasGenericTopicMatch(query, source.extracted_content || "");
+      },
+    }];
+  }
 
   const requirements: ResearchQualityRequirement[] = hasGes && asksSupport ? [
     {
@@ -132,14 +189,29 @@ export function evaluateResearchQuality(
   requirements: ResearchQualityRequirement[],
   sources: ResearchQualitySource[],
 ): ResearchQualityResult {
+  const publisherKey = (source: ResearchQualitySource): string => {
+    const host = hostOf(source).replace(/^www\./u, "");
+    const labels = host.split(".").filter(Boolean);
+    if (labels.length < 2) return host;
+    const multiLabelSuffixes = new Set(["com.tr", "gov.tr", "org.tr", "net.tr", "edu.tr", "co.uk", "com.au", "co.nz", "com.br", "co.jp", "co.in", "com.mx"]);
+    const suffix = labels.slice(-2).join(".");
+    return labels.slice(-(multiLabelSuffixes.has(suffix) ? 3 : 2)).join(".");
+  };
+  const requirementSatisfied = (item: ResearchQualityRequirement): boolean => {
+    const matched = sources.filter(item.matches);
+    if (item.minimumDistinctPublishers) {
+      return new Set(matched.map(publisherKey).filter(Boolean)).size >= item.minimumDistinctPublishers;
+    }
+    return matched.length > 0;
+  };
   const checks = requirements.map((item) => ({
     id: item.id,
     label: item.label,
     critical: item.critical,
-    status: sources.some(item.matches) ? "verified" as const : "not_verified" as const,
+    status: requirementSatisfied(item) ? "verified" as const : "not_verified" as const,
   }));
   const incomplete = requirements
-    .filter((item) => item.critical && !sources.some(item.matches))
+    .filter((item) => item.critical && !requirementSatisfied(item))
     .map(({ id, label, reason }) => ({ id, label, reason }));
   const verified = checks.filter((item) => item.status === "verified").length;
   return {

@@ -521,7 +521,7 @@ async function researchWeb() {
         item.appendChild(origin);
       }
 
-      if (isPdfSource(source)) {
+      if (isPdfSource(source) && source.extraction_status === "pdf_page_reader_required") {
         const readButton = document.createElement("button");
         readButton.type = "button";
         readButton.className = "pdf-read-button";
@@ -551,11 +551,21 @@ async function researchWeb() {
       }
       const sourceDate = document.createElement("p");
       sourceDate.className = "source-date";
+      const extractionLabels = {
+        extracted: "Tam metin okundu (sunucu tarafından çıkarıldı)",
+        extracted_partial: "PDF'nin bazı sayfaları sunucu tarafından okundu; belge kısmi",
+        attempted_failed: "Okuma denendi ancak başarısız oldu",
+        not_attempted: "Henüz okunmadı",
+        blocked_unsupported: "Güvenlik veya biçim nedeniyle işlenmedi",
+        pdf_page_reader_required: "PDF sayfa okuyucusu bekliyor",
+        pending: "Okuma sırası bekliyor",
+      };
+      const extractionStatus = extractionLabels[source.extraction_status] || source.extraction_status || "bilinmiyor";
       sourceDate.textContent = (source.source_type === "government_domain"
         ? "Kamu alan adı · yetkili birincil kaynak olduğu ayrıca doğrulanmalı · "
         : "İkincil kaynak · ") + (source.published_date
         ? "Yayınlanma / güncellenme tarihi (Tavily tespiti): " + source.published_date
-        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + (source.extraction_status || "bilinmiyor") + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
+        : "Yayınlanma tarihi tespit edilemedi.") + " · Metin çıkarımı: " + extractionStatus + " · Kanıt aşaması: " + (source.evidence_stage || "sınıflandırılmadı");
       item.appendChild(sourceDate);
       if (source.snippet) {
         const snippet = document.createElement("p");
@@ -814,16 +824,24 @@ async function readPdfSource(source, query, button, options = {}) {
       pages,
       partial: result.document?.partial === true,
       unread_pages: result.document?.pages_unread || unreadPages,
+      trust_level: "client_supplied_unverified",
     });
     researchDocumentEvidence = researchDocumentEvidence.slice(-4);
 
     const pagesRead = Array.isArray(result.document?.pages_read) ? result.document.pages_read.length : pages.length;
     const pagesUnread = Array.isArray(result.document?.pages_unread) ? result.document.pages_unread : unreadPages;
-    const note = result.document?.partial
-      ? "Not: " + pagesRead + " / " + pdf.numPages + " sayfanın metni okundu. Okunamayan veya kesilen sayfalar: " +
-        (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") +
-        ". Bu sayfalar OCR veya ek inceleme gerektiriyor; belge tam okunmuş sayılmaz."
-      : "Not: PDF'nin " + pagesRead + " sayfası işlendi ve sayfa numaraları korundu.";
+    const serverVerifiedPdf = result.document_status === "server_extracted_verified" ||
+      result.document_status === "server_extracted_partial";
+    const note = serverVerifiedPdf
+      ? "PDF, RIHO sunucusunun resmî dosyadan aldığı içerikle Cloudflare Browser Run üzerinde sayfa sayfa okundu. " +
+        (result.document?.partial
+          ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
+          : "Sayfa numaraları PDF görüntüleyici sırasına göre korundu.")
+      : "ÖNEMLİ — DOĞRULANMAMIŞ BELGE METNİ: " +
+        pagesRead + " / " + pdf.numPages + " sayfanın metni tarayıcıda çıkarıldı. Sunucu bu metni resmî PDF dosyasıyla karşılaştırmadı; bu nedenle bağımsız olarak doğrulanmış kanıt değildir. " +
+        (result.document?.partial
+          ? "Okunamayan veya kesilen sayfalar: " + (pagesUnread.length ? pagesUnread.join(", ") : "belirlenemedi") + ". OCR veya ek inceleme gerekir."
+          : "Sayfa numaraları PDF görüntüleyici sırasıdır; taranmış sayfalar OCR olmadan okunamaz.");
     addMessageToChat("assistant", note);
 
     if (autoInclude) {
