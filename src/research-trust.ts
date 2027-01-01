@@ -127,6 +127,7 @@ export type PublisherRelationship = {
   relationship: "same_publisher_domain" | "likely_shared_content" | "independence_unverified";
   similarity: number;
   publisherKey: string;
+  ownershipStatus: "not_verified";
 };
 
 const MULTI_SUFFIXES = new Set(["com.tr","gov.tr","org.tr","net.tr","edu.tr","co.uk","com.au","co.nz","com.br","co.jp","co.in","com.mx"]);
@@ -166,8 +167,8 @@ export function analyzePublisherRelationships(sources: PublisherSource[]): Publi
       const a = publisherKey(sources[i].url), b = publisherKey(sources[j].url);
       if (!a || !b) continue;
       const score = similarity(terms[i], terms[j]);
-      if (a === b) output.push({ sourceIndexes: [i, j], relationship: "same_publisher_domain", similarity: score, publisherKey: a });
-      else if (score >= 0.72) output.push({ sourceIndexes: [i, j], relationship: "likely_shared_content", similarity: score, publisherKey: a + " <> " + b });
+      if (a === b) output.push({ sourceIndexes: [i, j], relationship: "same_publisher_domain", similarity: score, publisherKey: a, ownershipStatus: "not_verified" });
+      else if (score >= 0.72) output.push({ sourceIndexes: [i, j], relationship: "likely_shared_content", similarity: score, publisherKey: a + " <> " + b, ownershipStatus: "not_verified" });
       else output.push({ sourceIndexes: [i, j], relationship: "independence_unverified", similarity: score, publisherKey: a + " <> " + b });
     }
   }
