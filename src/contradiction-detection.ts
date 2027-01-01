@@ -19,7 +19,7 @@ export function detectClaimContradictions(claims: NormalizedClaim[]): ClaimConfl
     if (norm(a.entity)!==norm(b.entity) || norm(a.predicate)!==norm(b.predicate) ||
         norm(a.period)!==norm(b.period) || norm(a.geography)!==norm(b.geography) || norm(a.unit)!==norm(b.unit)) continue;
     if (a.polarity !== b.polarity) conflicts.push({leftClaimId:a.id,rightClaimId:b.id,kind:"opposite_polarity",passageIds:[a.passageId,b.passageId]});
-    else if (a.value !== null && a.value !== undefined && b.value !== null && b.value !== undefined && String(a.value)!==String(b.value)) {
+    else if (a.value !== null && a.value !== undefined && b.value !== null && b.value !== undefined && (typeof a.value === "number" && typeof b.value === "number" ? a.value !== b.value : norm(String(a.value)) !== norm(String(b.value)))) {
       conflicts.push({leftClaimId:a.id,rightClaimId:b.id,kind:"different_value",passageIds:[a.passageId,b.passageId]});
     }
   }
