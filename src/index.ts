@@ -499,7 +499,7 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
       ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
     const response = await env.BROWSER.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
     sessionId = response.headers.get("cf-browser-session-id");
-    if (!response.ok) throw new Error("BROWSER_RUN_HTTP_" + response.status);
+    if (!response.ok) { const detail = (await response.text().catch(() => "")).slice(0, 800); throw new Error("BROWSER_RUN_HTTP_" + response.status + (detail ? ": " + detail : "")); }
     const wrapper = await response.json() as { success?: boolean; result?: unknown; errors?: Array<{ message?: string }> };
     if (wrapper.success !== true || !wrapper.result || typeof wrapper.result !== "object") {
       const reason = wrapper.errors?.map(item => item.message).filter(Boolean).join("; ");
