@@ -2169,7 +2169,17 @@ export function isResearchAnswerComplete(
   // A report ending on a heading colon, dangling separator, or open list item
   // is visibly truncated. A Markdown table row may legitimately end in "|".
   if (/(?:[:;,—–-]|\*\*|#+)$/.test(trimmed)) return fail("unfinished_ending");
-  if (!/[.!?…|)\]]$/.test(trimmed)) return fail("missing_terminal_punctuation");
+  // The final source-register row is structured audit metadata, not prose.
+  // Its exact fields are validated below; requiring a sentence-ending period
+  // after a PDF page number incorrectly rejects otherwise complete registers.
+  const finalLine = trimmed.slice(trimmed.lastIndexOf("\n") + 1);
+  const sourceRegisterStart = trimmed.toLocaleLowerCase("tr-TR").lastIndexOf("kaynak kaydı");
+  const completeTerminalRegisterEntry = sourceRegisterStart >= 0 &&
+    trimmed.lastIndexOf("\n") > sourceRegisterStart &&
+    /^\s*\[\d+\]\(https:\/\/[^)\s]+\)\s+—\s+.+?\s+Tarih:\s*[^;]+;\s*Kanıt aşaması:\s*[^;]+;\s*Okuma durumu:\s*(?:extracted|extracted_partial|attempted_failed|pdf_page_reader_required|not_attempted|blocked_unsupported);\s*İncelenen bölüm\/sayfa:\s*\S.*$/iu.test(finalLine);
+  if (!/[.!?…|)\]]$/.test(trimmed) && !completeTerminalRegisterEntry) {
+    return fail("missing_terminal_punctuation");
+  }
   // Capability disclaimers are not research findings and cannot pass as a report.
   const lower = trimmed.toLocaleLowerCase("tr-TR");
   if (/bir yapay zek[aâ] modeli olarak|mevcut çalışma ortamımda|teknik ve mantıksal kısıtlamalarım|canlı web bağlantısı üzerinden.*sınırlı|doğrudan bir internet tarayıcı motoru.*gerektirir/u.test(lower)) return fail("capability_disclaimer");
