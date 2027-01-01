@@ -14,6 +14,7 @@ import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
 import { extractOfficialPdfWithBrowserRun } from "./pdf-browser-extraction";
 import { postTavilySearch } from "./tavily-search";
 import { appendResearchContinuation, shouldContinueResearchAnswer } from "./research-answer-continuation";
+import { analyzePublisherRelationships, detectCrossSourceConflicts, auditCitedResearchClaims } from "./research-trust";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1789,6 +1790,13 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // does not by itself invalidate a run when the topic-specific evidence gate
     // is satisfied. Official-source gaps and missing search coverage remain hard
     // blockers; generic research must meet its distinct full-text source gate.
+    const publisherRelationships = analyzePublisherRelationships(auditedSources);
+    const crossSourceConflicts = detectCrossSourceConflicts(auditedSources);
+    const trustContext = "\\n\\nSOURCE RELATIONSHIP AUDIT (candidate signals, not proof): " +
+      JSON.stringify(publisherRelationships.slice(0, 40)) +
+      "\\nCROSS-SOURCE CONFLICT CANDIDATES (must be reported as unresolved unless exact context is reconciled): " +
+      JSON.stringify(crossSourceConflicts.slice(0, 40)) +
+      "\\nDo not describe different domains as editorially independent unless verified ownership and syndication evidence establishes this. Similarity-based relationships are candidate signals only. Do not resolve conflicting amounts, dates, rates, units, or conditions by guessing; report both exact values and mark unresolved.";
     const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
       unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
     const searchQueryIndexMap = searchQueries
@@ -1984,6 +1992,8 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         );
       }
     }
+    const semanticClaimAudit = await auditCitedResearchClaims(env.AI, researchAnswer, auditedSources);
+    const semanticAuditDiagnostics = semanticClaimAudit.contradicted + semanticClaimAudit.insufficient;
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
@@ -1994,7 +2004,13 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       official_only: officialOnlyRequested,
       response: researchAnswer,
       completion_status: researchRunComplete ? "complete" : "incomplete",
-      completion_diagnostics: answerComplete ? [] : answerValidationDiagnostics.slice(-3),
+      completion_diagnostics: [
+        ...(answerComplete ? [] : answerValidationDiagnostics.slice(-3)),
+        ...(semanticAuditDiagnostics > 0 ? ["semantic_claims_not_supported_or_inconclusive:" + semanticAuditDiagnostics] : []),
+      ],
+      semantic_claim_audit: semanticClaimAudit,
+      publisher_relationships: publisherRelationships,
+      cross_source_conflicts: crossSourceConflicts,
       message: !researchRunComplete
         ? "Rapor tamamlanmadı: zorunlu konu kapsamı, kanıt denetimi veya kaynak erişimi eksik. Eksik bölümler ve okunmamış kaynaklara dayalı iddialar doğrulanmış sonuç olarak kullanılmamalıdır. " +
           (failedAttempts.length > 0 ? "Bazı arama sorguları başarısız oldu. " : "") +
