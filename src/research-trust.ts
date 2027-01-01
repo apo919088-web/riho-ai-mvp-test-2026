@@ -41,6 +41,13 @@ function modelText(result: unknown): string {
     for (const key of ["response", "output", "text", "answer"]) {
       if (typeof record[key] === "string") return record[key] as string;
     }
+    const choices = record.choices;
+    if (Array.isArray(choices) && choices[0] && typeof choices[0] === "object") {
+      const message = (choices[0] as Record<string, unknown>).message;
+      if (message && typeof message === "object" && typeof (message as Record<string, unknown>).content === "string") {
+        return (message as Record<string, unknown>).content as string;
+      }
+    }
   }
   return "";
 }
@@ -206,4 +213,72 @@ export function detectCrossSourceConflicts(sources: PublisherSource[]): Conflict
     findings.push({ kind, normalizedContext, values: entries.map(([value]) => value), sourceIndexes: allIndexes });
   }
   return findings;
+}
+
+
+export type CitedClaimAuditItem = {
+  line: number;
+  sourceIndex: number;
+  verdict: ClaimAssessment["verdict"];
+  confidence: number;
+  locator: string;
+};
+export type CitedClaimAudit = {
+  checked: number;
+  supported: number;
+  contradicted: number;
+  insufficient: number;
+  skipped: number;
+  items: CitedClaimAuditItem[];
+};
+
+/**
+ * Audits factual report lines against their exact cited source locator.
+ * The report remains "retrieved, not verified": model judgement is advisory
+ * and no model output is promoted to independent factual proof.
+ */
+export async function auditCitedResearchClaims(
+  ai: ModelRunner,
+  answer: string,
+  sources: Array<{ url: string; extracted_content?: string | null; extraction_status?: string }>,
+): Promise<CitedClaimAudit> {
+  const result: CitedClaimAudit = { checked: 0, supported: 0, contradicted: 0, insufficient: 0, skipped: 0, items: [] };
+  const lines = answer.split(/\r?\n/u);
+  for (let lineIndex = 0; lineIndex < lines.length && result.checked < 12; lineIndex++) {
+    const line = lines[lineIndex].trim();
+    if (!line || /^\s*(?:[-*]|\d+\.)\s*$/u.test(line)) continue;
+    const citations = [...line.matchAll(/\[(\d+)\]\((https:\/\/[^)]+)\)\s*\((Bölüm:\s*[^)]+|PDF\s*s\.\s*\d+)\)/giu)];
+    for (const citation of citations) {
+      if (result.checked >= 12) break;
+      const sourceNumber = Number(citation[1]);
+      const source = sources[sourceNumber - 1];
+      if (!source || source.url !== citation[2] || source.extraction_status !== "extracted" || !source.extracted_content) {
+        result.skipped++;
+        continue;
+      }
+      const locator = citation[3].replace(/^Bölüm:\s*/iu, "").trim();
+      let excerpt: string | null = null;
+      if (/^PDF\s*s\./iu.test(locator)) {
+        const pageNumber = Number(locator.match(/\d+/u)?.[0]);
+        const marker = "[PDF SAYFA " + pageNumber + "]";
+        const start = source.extracted_content.indexOf(marker);
+        if (start >= 0) {
+          const next = source.extracted_content.indexOf("[PDF SAYFA ", start + marker.length);
+          excerpt = source.extracted_content.slice(start, next < 0 ? undefined : next);
+        }
+      } else {
+        const linesOfSource = source.extracted_content.split(/\r?\n/u);
+        const index = linesOfSource.findIndex((value) => value.toLocaleLowerCase("tr-TR").replace(/^\s*#+\s*/u, "").includes(locator.toLocaleLowerCase("tr-TR")));
+        if (index >= 0) excerpt = linesOfSource.slice(index, Math.min(linesOfSource.length, index + 35)).join("\n").slice(0, 7000);
+      }
+      if (!excerpt) { result.skipped++; continue; }
+      const claim = line.slice(0, citation.index).replace(/^[-*#>\s]+/u, "").replace(/[*_]/gu, "").trim();
+      if (claim.length < 20) { result.skipped++; continue; }
+      const assessment = await assessClaimSupport(ai, claim.slice(0, 1200), excerpt);
+      result.checked++;
+      result[assessment.verdict]++;
+      result.items.push({ line: lineIndex + 1, sourceIndex: sourceNumber, verdict: assessment.verdict, confidence: assessment.confidence, locator });
+    }
+  }
+  return result;
 }
