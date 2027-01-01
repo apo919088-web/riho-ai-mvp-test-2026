@@ -8,7 +8,7 @@ describe("claim contradiction detection",()=>{
  it("finds conflicting values only for matching entity, period, geography and unit",()=>{
   expect(detectClaimContradictions([claim("a"),claim("b",{value:650})])[0].kind).toBe("different_value");
   expect(detectClaimContradictions([claim("a"),claim("b",{period:"2026",value:650})])).toHaveLength(0);
-  expect(detectClaimContradictions([claim("a"),claim("b",{unit:"kW",value:650})])).toHaveLength(0);
+  expect(detectClaimContradictions([claim("a"),claim("b",{unit:"kg",value:650})])).toHaveLength(0);
  });
  it("does not flag numerically equal values with different numeric formatting",()=>{
   expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:500.0})])).toHaveLength(0);
