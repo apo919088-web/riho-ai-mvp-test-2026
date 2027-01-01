@@ -5,7 +5,7 @@ import {
 } from "./semantic-evidence";
 const source={url:"https://example.gov.tr/report",extraction_status:"extracted",extracted_content:"# Destek koşulları\n\nYatırım teşvik belgesi kapsamında güneş enerjisi yatırımları değerlendirilir.\n\n# Tarihler\n\nBaşvurular 2027 yılında alınır."};
 const answer="Güneş enerjisi yatırımları teşvik belgesi kapsamında değerlendirilir. [1](https://example.gov.tr/report) (Başlık: Destek koşulları)\n\nKaynak Kaydı";
-const normalizedClaim={entity:"güneş enerjisi yatırımı",predicate:"eligibility",period:"2027",geography:"Türkiye",unit:"none",value:null,polarity:"positive"};
+const normalizedClaim={entity:"güneş enerjisi yatırımı",predicate:"eligibility",period:"2027",geography:"Türkiye",unit:"none",value:null,polarity:"positive" as const};
 describe("semantic claim-to-evidence review",()=>{
  it("builds a task from the exact cited heading passage",()=>{
   const tasks=buildSemanticEvidenceTasks(answer,[source]);
