@@ -72,7 +72,7 @@ describe("RIHO research trust", () => {
 
   it("audits only citations whose exact URL, extracted source and locator match", async () => {
     const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
-      verdict: "supported", confidence: 0.93, rationale: "Direct support.", evidence_quotes: ["The rate is 40%."],
+      verdict: "supported", confidence: 0.93, rationale: "Direct support.", evidence_quotes: ["The support rate is 40%."],
     }) }) };
     const result = await auditCitedResearchClaims(
       ai,
