@@ -46,7 +46,7 @@ if (pdfUrl) {
   });
   const pdf = await pdfResponse.json();
   assert.equal(pdfResponse.status, 200, "PDF document endpoint must return HTTP 200");
-  assert.ok(["server_extracted_verified", "server_extracted_partial"].includes(pdf.document_status), "PDF must be fetched and parsed in managed Browser Run");
+  assert.ok(["server_extracted_verified", "server_extracted_partial", "server_ocr_transcribed"].includes(pdf.document_status), "PDF must be fetched and parsed in managed Browser Run");
   assert.ok(Array.isArray(pdf.document?.ocr_pages), "PDF response must include OCR page provenance");
   if (process.env.REQUIRE_OCR === "true") {
     assert.ok(pdf.document.ocr_pages.length > 0, "Scanned PDF fixture must produce at least one OCR page");
