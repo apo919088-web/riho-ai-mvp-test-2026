@@ -1,0 +1,16 @@
+import { describe, expect, it } from "vitest";
+import { detectClaimContradictions, type NormalizedClaim } from "./contradiction-detection";
+const claim=(id:string,overrides:Partial<NormalizedClaim>={}):NormalizedClaim=>({id,entity:"YEKA GES",predicate:"awarded capacity",period:"2027",geography:"Türkiye",unit:"MW",value:500,polarity:"positive",passageId:"p"+id,...overrides});
+describe("claim contradiction detection",()=>{
+ it("finds opposite polarity for matching scope and preserves passage IDs",()=>{
+  expect(detectClaimContradictions([claim("a"),claim("b",{polarity:"negative",value:null})])).toEqual([{leftClaimId:"a",rightClaimId:"b",kind:"opposite_polarity",passageIds:["pa","pb"]}]);
+ });
+ it("finds conflicting values only for matching entity, period, geography and unit",()=>{
+  expect(detectClaimContradictions([claim("a"),claim("b",{value:650})])[0].kind).toBe("different_value");
+  expect(detectClaimContradictions([claim("a"),claim("b",{period:"2026",value:650})])).toHaveLength(0);
+  expect(detectClaimContradictions([claim("a"),claim("b",{unit:"kW",value:650})])).toHaveLength(0);
+ });
+ it("does not compare different entities or predicates",()=>{
+  expect(detectClaimContradictions([claim("a"),claim("b",{entity:"YEKA RES"})])).toHaveLength(0);
+ });
+});
