@@ -1794,6 +1794,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         const contentDigest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(source.extracted_content || ""));
         const toHex = (value: ArrayBuffer) => [...new Uint8Array(value)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
         const version = await sourceVersionStub.recordSourceVersion(toHex(urlDigest), toHex(contentDigest), sourceVersionCheckedAt);
+        if ("error" in version) throw new Error(version.error);
         source.source_version_status = version.state;
         source.source_first_seen_at = new Date(version.firstSeenAt).toISOString();
         source.source_last_checked_at = new Date(version.lastCheckedAt).toISOString();
