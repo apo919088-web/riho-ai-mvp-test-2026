@@ -477,6 +477,7 @@ function handlePdfReaderPage(request: Request): Response {
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RIHO PDF extraction</title></head>
 <body>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/tesseract.min.js"></script>
 <script>
 window.__rihoPdfResult = { done: false };
 (async () => {
@@ -499,6 +500,12 @@ window.__rihoPdfResult = { done: false };
     const pages = [];
     const unreadPages = [];
     let totalChars = 0;
+    let ocrWorker = null;
+    let ocrPagesAttempted = 0;
+    let ocrPagesSucceeded = 0;
+    let ocrPagesLowConfidence = 0;
+    let ocrFailure = null;
+    const maxOcrPages = 8;
     const maxPages = Math.min(pdf.numPages, 40);
     for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
       if (totalChars >= 36000) {
@@ -514,24 +521,72 @@ window.__rihoPdfResult = { done: false };
         .replace(/\s+/g, " ")
         .trim();
       if (!text) {
-        unreadPages.push(pageNumber);
+        if (!window.Tesseract || ocrPagesAttempted >= maxOcrPages) {
+          unreadPages.push(pageNumber);
+          continue;
+        }
+        try {
+          ocrPagesAttempted++;
+          if (!ocrWorker) {
+            ocrWorker = await window.Tesseract.createWorker("tur+eng", 1, {
+              workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/worker.min.js",
+              corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
+              langPath: "https://tessdata.projectnaptha.com/4.0.0_best",
+              gzip: true
+            });
+          }
+          const baseViewport = page.getViewport({ scale: 1 });
+          const scale = Math.min(1.5, 1800 / Math.max(baseViewport.width, baseViewport.height));
+          const viewport = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          if (canvas.width < 1 || canvas.height < 1 || canvas.width * canvas.height > 3_240_000) {
+            unreadPages.push(pageNumber);
+            continue;
+          }
+          await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          const recognized = await ocrWorker.recognize(canvas);
+          const ocrText = String(recognized.data.text || "").replace(/\s+/g, " ").trim();
+          const confidence = Number(recognized.data.confidence);
+          if (!ocrText) {
+            unreadPages.push(pageNumber);
+            continue;
+          }
+          const remaining = 36000 - totalChars;
+          const clipped = ocrText.slice(0, Math.min(4000, remaining));
+          pages.push({
+            pageNumber, text: clipped, extractionMethod: "tesseract_ocr",
+            ocrConfidence: Number.isFinite(confidence) ? confidence : 0,
+            ocrEngine: "Tesseract.js", ocrVersion: "7.0.0"
+          });
+          totalChars += clipped.length;
+          if (confidence >= 85) ocrPagesSucceeded++;
+          else ocrPagesLowConfidence++;
+          if (clipped.length < ocrText.length) unreadPages.push(pageNumber);
+        } catch (ocrError) {
+          unreadPages.push(pageNumber);
+          ocrFailure = ocrError instanceof Error ? ocrError.message : "OCR_FAILED";
+        }
         continue;
       }
       const remaining = 36000 - totalChars;
       const clipped = text.slice(0, Math.min(4000, remaining));
-      pages.push({ pageNumber, text: clipped });
+      pages.push({ pageNumber, text: clipped, extractionMethod: "pdf_text" });
       totalChars += clipped.length;
       if (clipped.length < text.length) unreadPages.push(pageNumber);
     }
     if (pdf.numPages > maxPages) {
       for (let remaining = maxPages + 1; remaining <= pdf.numPages; remaining++) unreadPages.push(remaining);
     }
+    if (ocrWorker) await ocrWorker.terminate();
     if (!pages.length) throw new Error("PDF_TEXT_NOT_FOUND_OCR_REQUIRED");
     window.__rihoPdfResult = {
       done: true,
       totalPages: pdf.numPages,
       pages,
-      unreadPages: [...new Set(unreadPages)].sort((a, b) => a - b)
+      unreadPages: [...new Set(unreadPages)].sort((a, b) => a - b),
+      ocrPagesAttempted, ocrPagesSucceeded, ocrPagesLowConfidence, ocrFailure
     };
   } catch (error) {
     window.__rihoPdfResult = {
@@ -548,7 +603,7 @@ window.__rihoPdfResult = { done: false };
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
-      "content-security-policy": "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy": "default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; worker-src blob: https://cdnjs.cloudflare.com; connect-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://tessdata.projectnaptha.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       "referrer-policy": "no-referrer",
     },
   });
