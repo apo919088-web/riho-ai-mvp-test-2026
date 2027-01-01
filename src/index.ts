@@ -13,6 +13,7 @@ import { canonicalizeResearchSourceUrl, extractSelectedResearchSources, initialS
 import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
 import { extractOfficialPdfWithBrowserRun } from "./pdf-browser-extraction";
 import { postTavilySearch } from "./tavily-search";
+import { appendResearchContinuation, shouldContinueResearchAnswer } from "./research-answer-continuation";
 
 const MODEL_ID = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_BODY_BYTES = 64_000;
@@ -1790,6 +1791,51 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       requiredResearchSections,
       answerValidationDiagnostics,
     );
+    let answerFinishReason = (aiResult as unknown as { choices?: Array<{ finish_reason?: unknown }> }).choices?.[0]?.finish_reason;
+    let answerContinuationAttempts = 0;
+
+    // If generation stopped at a token boundary or strict validation detects a
+    // visibly cut-off ending, request only the missing continuation. Keep this
+    // bounded so an upstream model cannot cause an unbounded generation loop.
+    while (!answerComplete && shouldContinueResearchAnswer(
+      answerFinishReason,
+      answerValidationDiagnostics,
+      answerContinuationAttempts,
+    )) {
+      answerContinuationAttempts += 1;
+      const continuationResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
+        messages: [
+          ...aiMessages,
+          { role: "assistant", content: researchAnswer },
+          {
+            role: "user",
+            content: "The research report above was cut off before it was complete. Continue from the exact point where it ends. Return ONLY the missing continuation; do not repeat, summarize, rewrite, or restart any existing section. Complete the unfinished source-register entry, preserve exact source numbers and URLs already supplied, finish all remaining required report sections, and end with a complete sentence. Do not invent facts, sources, URLs, or citations. If the available evidence cannot support a remaining claim, state that limitation clearly.",
+          },
+        ],
+        max_tokens: 4096,
+        stream: false,
+      });
+      const continuationText = continuationResult.choices?.[0]?.message?.content;
+      if (typeof continuationText !== "string" || !continuationText.trim()) break;
+
+      researchAnswer = appendResearchContinuation(researchAnswer, continuationText);
+      generatedResearchAnswer = researchAnswer;
+      answerValidationDiagnostics = [];
+      answerComplete = isResearchAnswerComplete(
+        researchAnswer,
+        true,
+        validationSources,
+        requiredResearchSections,
+        answerValidationDiagnostics,
+      );
+      answerFinishReason = (continuationResult as unknown as { choices?: Array<{ finish_reason?: unknown }> }).choices?.[0]?.finish_reason;
+      console.info("Research answer continuation", {
+        attempt: answerContinuationAttempts,
+        finish_reason: answerFinishReason,
+        complete: answerComplete,
+        diagnostics: answerValidationDiagnostics,
+      });
+    }
 
     // Retry once if the model truncated or mutated a supplied source URL. The
     // retry receives an exact server-authored URL map; strict validation remains
