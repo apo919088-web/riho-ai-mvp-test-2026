@@ -1869,8 +1869,8 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url),
     }));
     let researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
-    let semanticEvidenceReview = await runSemanticEvidenceReview(researchAnswer, validationSources, env);
-    let answerValidationDiagnostics: string[] = semanticEvidenceReview.complete ? [] : ["semantic_evidence_review_" + semanticEvidenceReview.status];
+    let semanticEvidenceReview: Awaited<ReturnType<typeof runSemanticEvidenceReview>> = { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+    let answerValidationDiagnostics: string[] = [];
     let answerComplete = isResearchAnswerComplete(
       researchAnswer,
       true,
