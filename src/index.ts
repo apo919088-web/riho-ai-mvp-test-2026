@@ -2042,6 +2042,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       ],
       semantic_claim_audit: semanticClaimAudit,
       publisher_relationships: publisherRelationships,
+      publisher_ownership_status: "not_verified_registry_not_configured",
       cross_source_conflicts: crossSourceConflicts,
       cross_source_text_audit: crossSourceTextAudit,
       message: !researchRunComplete
