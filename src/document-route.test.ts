@@ -74,7 +74,7 @@ describe("client-submitted PDF document route", () => {
     expect(response.status).toBe(200);
     expect(payload.document_status).toBe("server_extracted_partial");
     expect(payload.trust_level).toBe("server_fetched_pdf_browser_run_extracted");
-    expect(payload.usable_as_verified_evidence).toBe(true);
+    expect(payload.usable_as_verified_evidence).toBe(false);
     expect(browserScript).toHaveBeenCalledOnce();
     expect(run).toHaveBeenCalledOnce();
   });
