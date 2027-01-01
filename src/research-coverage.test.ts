@@ -22,7 +22,7 @@ describe("research completion percentage integrity", () => {
 
 describe("strict report terminal audit-entry validation", () => {
   const report = (finalEntry: string) =>
-    "Bulgular.\\n\\n| Konu/Alan | Kanıt durumu |\\n|---|---|\\n| Fotosentez | Kaynaklarla desteklendi |\\n\\nDoğrulanamayanlar ve Araştırma Sınırları\\nEk sınırlama yok.\\n\\nKaynak Kaydı\\n" + finalEntry;
+    "Bulgular.\n\n| Konu/Alan | Kanıt durumu |\n|---|---|\n| Fotosentez | Kaynaklarla desteklendi |\n\nDoğrulanamayanlar ve Araştırma Sınırları\nEk sınırlama yok.\n\nKaynak Kaydı\n" + finalEntry;
 
   it("accepts a complete final PDF source-register row without adding prose punctuation", () => {
     const entry = "[1](https://services.tubitak.gov.tr/edergi/yazi.pdf) — Yeşil Elektrik Elektrik Üreten Bitkiler Tarih: Temmuz 2012; Kanıt aşaması: government_domain; Okuma durumu: extracted; İncelenen bölüm/sayfa: PDF s. 2";
