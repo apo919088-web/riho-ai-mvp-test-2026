@@ -41,6 +41,12 @@ describe("semantic claim-to-evidence review",()=>{
   const {normalizedClaim:ignored,...withoutNormalized}=base;
   expect(parseSemanticEvidenceBatch(JSON.stringify({assessments:[withoutNormalized]}),tasks)).toBeNull();
  });
+ it("accepts neutral polarity for descriptive factual claims",()=>{
+  const tasks=buildSemanticEvidenceTasks(answer,[source]);
+  const neutral={...normalizedClaim,polarity:"neutral" as const};
+  const raw=JSON.stringify({assessments:[{claimId:tasks[0].claimId,passageId:tasks[0].passageId,verdict:"supported",evidenceQuote:"güneş enerjisi yatırımları değerlendirilir",rationale:"The passage directly describes the claim.",confidence:0.93,normalizedClaim:neutral}]});
+  expect(parseSemanticEvidenceBatch(raw,tasks)).not.toBeNull();
+ });
  it("does not treat ambiguous, insufficient, contradicted or low-confidence judgments as support",()=>{
   const tasks=buildSemanticEvidenceTasks(answer,[source]);
   for(const verdict of ["ambiguous","insufficient","contradicted"]) {
