@@ -481,6 +481,7 @@ function handlePdfReaderPage(request: Request): Response {
 <script>
 window.__rihoPdfResult = { done: false };
 let ocrWorker = null;
+let ocrDisabled = false;
 (async () => {
   try {
     if (!window.pdfjsLib) throw new Error("PDFJS_LOAD_FAILED");
@@ -521,7 +522,7 @@ let ocrWorker = null;
         .replace(/\s+/g, " ")
         .trim();
       if (!text) {
-        if (!window.Tesseract || ocrPagesAttempted >= maxOcrPages) {
+        if (ocrDisabled || !window.Tesseract || ocrPagesAttempted >= maxOcrPages) {
           unreadPages.push(pageNumber);
           continue;
         }
@@ -568,6 +569,7 @@ let ocrWorker = null;
         } catch (ocrError) {
           unreadPages.push(pageNumber);
           ocrFailure = ocrError instanceof Error ? ocrError.message : "OCR_FAILED";
+          ocrDisabled = true;
         }
         continue;
       }
