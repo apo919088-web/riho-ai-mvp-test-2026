@@ -101,3 +101,9 @@ Each material claim should retain:
 ## Delivery approach
 
 One feature branch and one integrated PR. Work may be committed in coherent internal commits, but the five capabilities are validated together. No new external software/provider is integrated without checking runtime compatibility, license, security, cost and user approval. Existing Cloudflare Workers AI and Browser Run capabilities are preferred where technically suitable; OCR provider choice remains gated by a documented feasibility and cost test.
+
+## OCR implementation feasibility note (2027-01-01)
+
+Cloudflare AI Search is a first-party OCR candidate, not yet an approved runtime dependency. Its current documentation says OCR is available for scanned PDFs and images, but OCR-enabled PDFs are limited to 10 MiB; usage is billed as image-processing ingestion tokens, with monthly included ingestion/storage/query allowances and usage-based charges beyond them. RIHO's current official PDF proxy allows up to 12 MiB, so AI Search cannot silently replace the existing path or cover every currently accepted PDF. Before any integration, prove exact page-level provenance/locators, source access controls, deletion/reindex behavior, freshness semantics, account costs and a bounded Preview-only pilot. Keep the current Browser Run + PDF.js path as the primary reader and preserve all 12 MiB/40-page/36,000-character controls. If page numbers cannot be proven, AI Search OCR output may be discovery/context only, never claim evidence.
+
+Tesseract.js is not a PDF parser; it requires PDF pages to be rendered to images first, and its own project documentation points to PDF.js or similar for that step. Any self-managed OCR option therefore needs an explicit browser/Worker execution, memory, WASM, language-pack, time and cost feasibility test. No OCR engine is integrated by this note.
