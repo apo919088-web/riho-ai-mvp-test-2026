@@ -61,9 +61,15 @@ jobs:
               core.setOutput("preview_url", supplied);
               return;
             }
-            const headSha = context.payload.pull_request?.head?.sha || context.sha;
-            const shortSha = headSha.slice(0, 7);
             const issueNumber = context.payload.pull_request?.number || context.issue.number;
+            const pull = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: issueNumber
+            });
+            const headSha = pull.data.head.sha;
+            const shortSha = headSha.slice(0, 7);
+            core.info("Checking exact PR head " + headSha);
             for (let attempt = 0; attempt < 20; attempt++) {
               const response = await github.rest.issues.listComments({
                 owner: context.repo.owner,
