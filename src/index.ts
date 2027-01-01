@@ -495,17 +495,18 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
   const readerUrl = new URL("/api/pdf-reader?url=" + encodeURIComponent(fixtureUrl), request.url).toString();
   let sessionId: string | null = null;
   try {
-    const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
-      ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 110000 }).catch(() => null); return await page.evaluate(() => window.__rihoPdfResult); }";
+    const code = "async ({ page }) => { const diagnostics = []; const add = (value) => { if (diagnostics.length < 20) diagnostics.push(String(value).slice(0, 300)); }; page.on('console', message => add('console:' + message.type() + ':' + message.text())); page.on('pageerror', error => add('pageerror:' + error.message)); page.on('requestfailed', request => add('requestfailed:' + request.url() + ':' + (request.failure()?.errorText || 'unknown'))); page.on('response', response => { if (!response.ok()) add('response:' + response.status() + ':' + response.url()); }); await page.goto(" + JSON.stringify(readerUrl) +
+      ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 110000 }).catch(() => null); return { ocrResult: await page.evaluate(() => window.__rihoPdfResult), diagnostics }; }";
     const response = await env.BROWSER.script(code, { library: "playwright", timeout: 120000, keepAlive: 120000 });
     sessionId = response.headers.get("cf-browser-session-id");
     if (!response.ok) { const detail = (await response.text().catch(() => "")).slice(0, 800); throw new Error("BROWSER_RUN_HTTP_" + response.status + (detail ? ": " + detail : "")); }
-    const wrapper = await response.json() as { success?: boolean; result?: unknown; errors?: Array<{ message?: string }> };
+    const wrapper = await response.json() as { success?: boolean; result?: unknown; errors?: Array<{ message?: string }>; meta?: { console?: unknown[] } };
     if (wrapper.success !== true || !wrapper.result || typeof wrapper.result !== "object") {
       const reason = wrapper.errors?.map(item => item.message).filter(Boolean).join("; ");
       throw new Error(reason || "OCR_BROWSER_RESULT_FAILED");
     }
-    const result = wrapper.result as {
+    const browserPayload = wrapper.result as { ocrResult?: unknown; diagnostics?: unknown };
+    const result = browserPayload.ocrResult as {
       totalPages?: unknown; pages?: unknown; unreadPages?: unknown; error?: unknown;
       ocrPagesAttempted?: unknown; ocrPagesSucceeded?: unknown; ocrPagesLowConfidence?: unknown; ocrFailure?: unknown;
       tesseractAvailable?: unknown; pdfjsAvailable?: unknown; done?: unknown; stage?: unknown;
@@ -529,6 +530,8 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
         done: result.done === true,
         stage: typeof result.stage === "string" ? result.stage : "stage_unavailable",
         resultKeys: Object.keys(result).slice(0, 20),
+        browserDiagnostics: Array.isArray(browserPayload.diagnostics) ? browserPayload.diagnostics : [],
+        browserConsole: Array.isArray(wrapper.meta?.console) ? wrapper.meta.console.slice(0, 10) : [],
         pdfjsAvailable: result.pdfjsAvailable,
         tesseractAvailable: result.tesseractAvailable,
         ocrFailure: result.ocrFailure,
