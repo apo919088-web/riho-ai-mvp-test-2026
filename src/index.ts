@@ -1141,7 +1141,7 @@ export async function mapWithConcurrency<T, R>(
 }
 
 /** Replace invalid model-proposed locators only with exact source lines that overlap the claim. */
-function repairCitationLocators(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>): string {
+export function repairCitationLocators(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>): string {
   const normalizedContentLines = (content: string) => content
     .replace(/\\r\\n|\\n|\\r/g, "\n")
     .replace(/\r\n?/g, "\n")
