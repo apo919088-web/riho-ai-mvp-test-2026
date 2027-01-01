@@ -80,7 +80,7 @@ export async function assessClaimSupport(
       ? parsed.evidence_quotes.filter((q): q is string => typeof q === "string" && q.length > 0 && q.length <= 500).slice(0, 3)
       : [];
     const verdict = parsed.verdict as ClaimAssessment["verdict"];
-    const normalizeQuote = (value: string) => value.toLocaleLowerCase("tr-TR").replace(/\\s+/gu, " ").trim();
+    const normalizeQuote = (value: string) => value.toLocaleLowerCase("tr-TR").replace(/\s+/gu, " ").trim();
     const hasVerbatimQuote = quotes.some((quote) => normalizeQuote(excerpt).includes(normalizeQuote(quote)));
     // Model confidence is not calibrated proof. A positive/negative verdict
     // also needs at least one verbatim quote present in the exact excerpt.
