@@ -12,7 +12,11 @@ describe("source freshness",()=>{
  it("marks expired effective periods separately from stale publication dates",()=>{
   expect(assessSourceFreshness({publishedAt:"2026-12-30",effectiveTo:"2026-12-31",fetchedAt:now},{maxAgeDays:365,requireEffectiveNow:true},now).status).toBe("expired");
  });
- it("rejects impossible future publication dates and reversed effective periods",()=>{\n  expect(assessSourceFreshness({publishedAt:"2027-02-01",fetchedAt:now},{maxAgeDays:30},now).status).toBe("future_dated");\n  expect(assessSourceFreshness({publishedAt:"2026-12-30",effectiveFrom:"2027-01-01",effectiveTo:"2026-12-31",fetchedAt:now},{maxAgeDays:30},now).status).toBe("invalid_date");\n });\n it("fails closed on malformed dates",()=>{
+ it("rejects impossible future publication dates and reversed effective periods",()=>{
+  expect(assessSourceFreshness({publishedAt:"2027-02-01",fetchedAt:now},{maxAgeDays:30},now).status).toBe("future_dated");
+  expect(assessSourceFreshness({publishedAt:"2026-12-30",effectiveFrom:"2027-01-01",effectiveTo:"2026-12-31",fetchedAt:now},{maxAgeDays:30},now).status).toBe("invalid_date");
+ });
+ it("fails closed on malformed dates",()=>{
   expect(assessSourceFreshness({publishedAt:"not-a-date",fetchedAt:now},{maxAgeDays:30},now).status).toBe("invalid_date");
  });
 });
