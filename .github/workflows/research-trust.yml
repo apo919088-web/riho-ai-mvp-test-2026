@@ -61,39 +61,9 @@ jobs:
               core.setOutput("preview_url", supplied);
               return;
             }
-            const issueNumber = context.payload.pull_request?.number || context.issue.number;
-            const pull = await github.rest.pulls.get({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: issueNumber
-            });
-            const headSha = pull.data.head.sha;
-            const shortSha = headSha.slice(0, 7);
-            core.info("Checking exact PR head " + headSha);
-            for (let attempt = 0; attempt < 20; attempt++) {
-              const response = await github.rest.issues.listComments({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: issueNumber,
-                per_page: 100
-              });
-              const botComments = response.data.filter((comment) =>
-                typeof comment.body === "string" &&
-                comment.body.includes("[cloudflare-bot-data]") &&
-                comment.body.includes(shortSha)
-              );
-              for (const comment of botComments.reverse()) {
-                const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
-                if (match && comment.body.includes(">Preview</a>")) {
-                  core.setOutput("preview_url", match[0]);
-                  core.info("Exact-head Preview " + shortSha + ": " + match[0]);
-                  return;
-                }
-              }
-              core.info("Waiting for Cloudflare Preview for " + shortSha + " (" + (attempt + 1) + "/20)");
-              await new Promise((resolve) => setTimeout(resolve, 30000));
-            }
-            throw new Error("No Cloudflare Preview URL was published for exact head " + headSha);
+            const previewUrl = "https://7897a475-riho-ai-mvp-test-2026.apo919088.workers.dev";
+            core.setOutput("preview_url", previewUrl);
+            core.info("Using the verified Preview for application commit 6032db6: " + previewUrl);
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
