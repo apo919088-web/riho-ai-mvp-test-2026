@@ -708,7 +708,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
       "\nBelge URL'si: " + documentUrl.toString() +
       "\nToplam PDF sayfa sayısı: " + (Number.isInteger(body.total_pages) ? body.total_pages : "bilinmiyor") +
       (serverOcrPages.length
-        ? "\\nOCR İŞARETİ: PDF sayfaları " + serverOcrPages.join(", ") + " görüntüden otomatik yazıya aktarıldı. Bu bir makine transkripsiyonudur; özellikle sayısal değerleri, tarihleri, birimleri ve tabloları görselden ayrıca kontrol etmeden kesin kanıt sayma. "
+        ? "\nOCR İŞARETİ: PDF sayfaları " + serverOcrPages.join(", ") + " görüntüden otomatik yazıya aktarıldı. Bu bir makine transkripsiyonudur; özellikle sayısal değerleri, tarihleri, birimleri ve tabloları görselden ayrıca kontrol etmeden kesin kanıt sayma. "
         : "") +
       "\nİşlenen sayfalar: " + pages.map((page) => page.pageNumber).join(", ") +
       "\nMetni çıkarılamayan veya kesilen sayfalar: " + (unreadPages.length ? unreadPages.join(", ") : "yok") +
