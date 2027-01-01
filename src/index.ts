@@ -509,7 +509,19 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
       totalPages?: unknown; pages?: unknown; unreadPages?: unknown; error?: unknown;
       ocrPagesAttempted?: unknown; ocrPagesSucceeded?: unknown; ocrPagesLowConfidence?: unknown; ocrFailure?: unknown;
     };
-    if (typeof result.error === "string" && result.error) throw new Error("OCR_FIXTURE_PARSE_" + result.error);
+    if (typeof result.error === "string" && result.error) {
+      return jsonResponse({
+        error: "OCR fixture parse failed",
+        pdfError: result.error,
+        ocrPagesAttempted: result.ocrPagesAttempted,
+        ocrPagesSucceeded: result.ocrPagesSucceeded,
+        ocrPagesLowConfidence: result.ocrPagesLowConfidence,
+        ocrFailure: result.ocrFailure,
+        tesseractAvailable: result.tesseractAvailable,
+        pdfjsAvailable: result.pdfjsAvailable,
+        unreadPages: result.unreadPages,
+      }, 500);
+    }
     if (!Array.isArray(result.pages)) throw new Error("OCR_FIXTURE_PAGES_MISSING");
     const page = result.pages.find((item): item is Record<string, unknown> =>
       Boolean(item && typeof item === "object" && (item as Record<string, unknown>).extractionMethod === "tesseract_ocr"));
@@ -673,7 +685,11 @@ let ocrDisabled = false;
     if (ocrWorker) await ocrWorker.terminate().catch(() => undefined);
     window.__rihoPdfResult = {
       done: true,
-      error: error instanceof Error ? error.message : "PDF_BROWSER_PARSE_FAILED"
+      error: error instanceof Error ? error.message : "PDF_BROWSER_PARSE_FAILED",
+      ocrPagesAttempted, ocrPagesSucceeded, ocrPagesLowConfidence, ocrFailure,
+      unreadPages,
+      tesseractAvailable: Boolean(window.Tesseract),
+      pdfjsAvailable: Boolean(window.pdfjsLib),
     };
   }
 })();
