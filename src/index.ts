@@ -623,7 +623,7 @@ let unreadPages = [];
           if (!ocrWorker) {
             ocrWorker = await window.Tesseract.createWorker("tur+eng", 1, {
               workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/worker.min.js",
-              corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@6.1.2",
+              corePath: "https://unpkg.com/tesseract.js-core@7.0.0",
               langPath: "https://tessdata.projectnaptha.com/4.0.0_best",
               gzip: true
             });
