@@ -60,6 +60,22 @@ describe("server-controlled PDF Browser Run extraction", () => {
     expect(result.ocrPagesSucceeded).toBe(1);
   });
 
+  it("retains low-confidence OCR as explicitly scored text for page-level blocking", async () => {
+    const { browser } = makeBrowser({
+      totalPages: 1,
+      pages: [{
+        pageNumber: 1, text: "Belirsiz taranmış metin", extractionMethod: "tesseract_ocr",
+        ocrConfidence: 42, ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",
+        renderedWidth: 1200, renderedHeight: 1600,
+      }],
+      unreadPages: [],
+      ocrPagesAttempted: 1, ocrPagesSucceeded: 0, ocrPagesLowConfidence: 1,
+    });
+    const result = await extractOfficialPdfWithBrowserRun(browser, "https://riho.example/api/pdf-reader?url=x");
+    expect(result.pages[0].ocrConfidence).toBe(42);
+    expect(result.ocrPagesLowConfidence).toBe(1);
+  });
+
   it("rejects OCR output with missing confidence or oversized render dimensions", async () => {
     const { browser } = makeBrowser({
       totalPages: 1,
