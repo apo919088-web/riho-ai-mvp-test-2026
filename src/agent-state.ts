@@ -1,3 +1,4 @@
+import { compareSourceVersion } from "./source-versioning";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
 import type { Env } from "./types";
@@ -172,7 +173,8 @@ export class RihoAgentState extends DurableObject<Env> {
       );
       return { state: "first_seen", firstSeenAt: now, lastCheckedAt: now, lastChangedAt: now };
     }
-    const changed = previous.content_hash.toLowerCase() !== contentHash.toLowerCase();
+    const versionState = compareSourceVersion(previous.content_hash, contentHash);
+    const changed = versionState === "changed";
     const lastChangedAt = changed ? now : previous.last_changed_at;
     this.ctx.storage.sql.exec(
       "UPDATE research_source_versions SET content_hash = ?, last_checked_at = ?, last_changed_at = ?, expires_at = ? WHERE url_hash = ?",
