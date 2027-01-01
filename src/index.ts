@@ -1869,7 +1869,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url),
     }));
     let researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
-    const semanticEvidenceReview = await runSemanticEvidenceReview(researchAnswer, validationSources, env);
+    let semanticEvidenceReview = await runSemanticEvidenceReview(researchAnswer, validationSources, env);
     let answerValidationDiagnostics: string[] = semanticEvidenceReview.complete ? [] : ["semantic_evidence_review_" + semanticEvidenceReview.status];
     let answerComplete = isResearchAnswerComplete(
       researchAnswer,
@@ -2041,6 +2041,14 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     }
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
+    // Re-audit the exact final text after any continuation or repair attempt.
+    semanticEvidenceReview = await runSemanticEvidenceReview(researchAnswer, validationSources, env);
+    if (!semanticEvidenceReview.complete) {
+      answerComplete = false;
+      if (!answerValidationDiagnostics.some(item => item.startsWith("semantic_evidence_review_"))) {
+        answerValidationDiagnostics.push("semantic_evidence_review_" + semanticEvidenceReview.status);
+      }
+    }
     const researchRunComplete = isResearchRunComplete(answerComplete, partialResearch);
 
     return jsonResponse({
