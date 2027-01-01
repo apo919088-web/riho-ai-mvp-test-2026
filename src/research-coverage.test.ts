@@ -769,6 +769,24 @@ describe("server-bound research evidence validation", () => {
     expect(isResearchAnswerComplete(report, true, olderGuideEvidence, ["IPARD III", "302-7"])).toBe(false);
   });
 
+  it("blocks low-confidence OCR page citations even when the amount appears in the transcription", () => {
+    const answer = makeReport("extracted", "Destek oranı %50 olarak açıklandı [1](" + url + ") (PDF s. 5).", "PDF s. 5");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "[PDF SAYFA 5] [OCR Tesseract.js 7.0.0; confidence 42/100]\\nDestek oranı %50 olarak açıklanmıştır.",
+      pdf_ocr_page_confidence: { "5": 42 },
+    }])).toBe(false);
+  });
+
+  it("requires a non-OCR source on the same finding to corroborate OCR-derived numeric claims", () => {
+    const answer = makeReport("extracted", "Destek oranı %50 olarak açıklandı [1](" + url + ") (PDF s. 5).", "PDF s. 5");
+    expect(isResearchAnswerComplete(answer, true, [{
+      url, source_type: "government_domain", extraction_status: "extracted",
+      extracted_content: "[PDF SAYFA 5] [OCR Tesseract.js 7.0.0; confidence 92/100]\\nDestek oranı %50 olarak açıklanmıştır.",
+      pdf_ocr_page_confidence: { "5": 92 },
+    }])).toBe(false);
+  });
+
   it("rejects a source-register URL that does not match the server source at the same index", () => {
     const wrongUrl = "https://www.example.gov.tr/other";
     const answer = makeReport("extracted", "Başvuru takvimi duyuruldu [1](" + wrongUrl + ") (Bölüm: Başvuru takvimi).", "Başvuru takvimi");
