@@ -1729,6 +1729,11 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       source_last_checked_at: null as string | null,
       source_last_changed_at: null as string | null,
       source_version_error: null as string | null,
+      pdf_ocr_page_confidence: {} as Record<string, number>,
+      pdf_ocr_pages_attempted: 0 as number,
+      pdf_ocr_pages_succeeded: 0 as number,
+      pdf_ocr_pages_low_confidence: 0 as number,
+      pdf_ocr_failure: null as string | null,
       freshness_status: "not_assessed" as string,
       freshness_age_days: null as number | null,
       freshness_revalidate: true as boolean,
@@ -1827,8 +1832,17 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         readerUrl.searchParams.set("url", source.url);
         const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
         source.extracted_content = pdf.pages
-          .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
-          .join("\n\n");
+          .map((page) => "[PDF SAYFA " + page.pageNumber + "]" +
+            (page.extractionMethod === "tesseract_ocr" ? " [OCR Tesseract.js " + (page.ocrVersion || "unknown") + "; confidence " + (page.ocrConfidence ?? 0) + "/100]" : "") +
+            "\\n" + page.text)
+          .join("\\n\\n");
+        source.pdf_ocr_page_confidence = Object.fromEntries(pdf.pages
+          .filter((page) => page.extractionMethod === "tesseract_ocr")
+          .map((page) => [String(page.pageNumber), page.ocrConfidence ?? 0]));
+        source.pdf_ocr_pages_attempted = pdf.ocrPagesAttempted;
+        source.pdf_ocr_pages_succeeded = pdf.ocrPagesSucceeded;
+        source.pdf_ocr_pages_low_confidence = pdf.ocrPagesLowConfidence;
+        source.pdf_ocr_failure = pdf.ocrFailure;
         source.extraction_status = pdf.partial ? "extracted_partial" : "extracted";
         source.extraction_error = pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
       } catch (error) {
