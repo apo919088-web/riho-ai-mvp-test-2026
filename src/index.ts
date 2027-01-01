@@ -2046,6 +2046,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         ...(semanticClaimAudit.checked === 0 ? ["semantic_claim_audit_no_eligible_citations"] : []),
       ],
       semantic_claim_audit: semanticClaimAudit,
+      semantic_claim_audit_coverage: "up_to_12_cited_claims_per_report",
       publisher_relationships: publisherRelationships,
       publisher_ownership_status: "not_verified_registry_not_configured",
       cross_source_conflicts: crossSourceConflicts,
