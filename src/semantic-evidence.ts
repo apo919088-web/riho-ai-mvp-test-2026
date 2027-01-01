@@ -6,20 +6,16 @@ export type SemanticNormalizedClaim = {
   value: string | number | null; polarity: "positive" | "negative";
 };
 export interface SemanticEvidenceAssessment {
-  claimId: string;
-  passageId: string;
-  verdict: SemanticEvidenceVerdict;
-  evidenceQuote: string;
-  rationale: string;
-  confidence: number;
+  claimId: string; passageId: string; verdict: SemanticEvidenceVerdict;
+  evidenceQuote: string; rationale: string; confidence: number;
   normalizedClaim?: SemanticNormalizedClaim;
 }
 const verdicts = new Set<SemanticEvidenceVerdict>(["supported","contradicted","insufficient","ambiguous"]);
 const normalize = (value: string) => value.toLocaleLowerCase("tr-TR").normalize("NFD")
-  .replace(/\\p{Diacritic}/gu,"").replace(/ı/g,"i").replace(/\\s+/gu," ").trim();
+  .replace(/\p{Diacritic}/gu,"").replace(/ı/g,"i").replace(/\s+/gu," ").trim();
 
 function passageForLocator(content: string, suffix: string): { id: string; text: string } | null {
-  const page = suffix.match(/pdf\\s*s\\.?\\s*(\\d+)/iu)?.[1];
+  const page = suffix.match(/pdf\s*s\.?\s*(\d+)/iu)?.[1];
   if (page) {
     const marker = "[PDF SAYFA " + page + "]";
     const start = content.indexOf(marker);
@@ -27,22 +23,22 @@ function passageForLocator(content: string, suffix: string): { id: string; text:
     const next = content.indexOf("[PDF SAYFA ", start + marker.length);
     return { id: "pdf-page-" + page, text: content.slice(start, next < 0 ? undefined : next).trim() };
   }
-  const heading = suffix.match(/\\(\\s*(?:bölüm|başlık)\\s*:\\s*([^.;|)]+)\\s*\\)|\\(\\s*([^()]+?)\\s*\\)/iu)?.slice(1).find(Boolean)?.trim();
+  const heading = suffix.match(/\(\s*(?:bölüm|başlık)\s*:\s*([^.;|)]+)\s*\)|\(\s*([^()]+?)\s*\)/iu)?.slice(1).find(Boolean)?.trim();
   if (!heading) return null;
-  const lines = content.replace(/\\r\\n?/gu,"\\n").split("\\n");
+  const lines = content.replace(/\r\n?/gu,"\n").split("\n");
   const target = normalize(heading);
-  const start = lines.findIndex(line => normalize(line.replace(/^\\s*#{1,6}\\s*/u,"")).includes(target));
+  const start = lines.findIndex(line => normalize(line.replace(/^\s*#{1,6}\s*/u,"")).includes(target));
   if (start < 0) return null;
-  const headingMatch = lines[start].match(/^\\s*(#{1,6})\\s/u);
+  const headingMatch = lines[start].match(/^\s*(#{1,6})\s/u);
   let end = lines.length;
   if (headingMatch) {
     const level = headingMatch[1].length;
     for (let i=start+1;i<lines.length;i++) {
-      const next = lines[i].match(/^\\s*(#{1,6})\\s/u);
+      const next = lines[i].match(/^\s*(#{1,6})\s/u);
       if (next && next[1].length <= level) { end=i; break; }
     }
   }
-  return { id: "heading-" + start, text: lines.slice(start,end).join("\\n").slice(0,6000).trim() };
+  return { id: "heading-" + start, text: lines.slice(start,end).join("\n").slice(0,6000).trim() };
 }
 
 /** Build tasks only from exact, extracted source passages linked on report lines. */
@@ -50,13 +46,13 @@ export function buildSemanticEvidenceTasks(answer: string, sources: SemanticTask
   const register = answer.toLocaleLowerCase("tr-TR").lastIndexOf("kaynak kaydı");
   const findings = register >= 0 ? answer.slice(0,register) : answer;
   const tasks: SemanticEvidenceTask[] = [];
-  const lines = findings.split(/\\r?\\n/u);
+  const lines = findings.split(/\r?\n/u);
   for (let lineIndex=0;lineIndex<lines.length;lineIndex++) {
     const line=lines[lineIndex];
-    const matches=[...line.matchAll(/\\[(\\d+)\\]\\((https?:\\/\\/[^)\\s]+)\\)/gu)];
+    const matches=[...line.matchAll(/\[(\d+)\]\((https?:\/\/[^)\s]+)\)/gu)];
     if (!matches.length) continue;
     const first=matches[0].index ?? 0;
-    const claimText=line.slice(0,first).replace(/^\\s*(?:[-*+]\\s+|\\d+[.)]\\s+)/u,"").trim();
+    const claimText=line.slice(0,first).replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/u,"").trim();
     if (claimText.length<12) continue;
     for(let i=0;i<matches.length;i++) {
       const match=matches[i];
@@ -69,13 +65,7 @@ export function buildSemanticEvidenceTasks(answer: string, sources: SemanticTask
       const suffix=line.slice(suffixStart,next?.index);
       const passage=passageForLocator(source.extracted_content,suffix);
       if(!passage || passage.text.length<30) continue;
-      tasks.push({
-        claimId:"line-"+lineIndex+"-citation-"+i,
-        claimText,
-        passageId:passage.id,
-        passageText:passage.text.slice(0,6000),
-        sourceUrl:source.url,
-      });
+      tasks.push({claimId:"line-"+lineIndex+"-citation-"+i,claimText,passageId:passage.id,passageText:passage.text.slice(0,6000),sourceUrl:source.url});
       if(tasks.length>=maxTasks) return tasks;
     }
   }
