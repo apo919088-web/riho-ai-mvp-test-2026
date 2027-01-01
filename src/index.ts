@@ -570,6 +570,11 @@ function handlePdfReaderPage(request: Request): Response {
 window.__rihoPdfResult = { done: false };
 let ocrWorker = null;
 let ocrDisabled = false;
+let ocrPagesAttempted = 0;
+let ocrPagesSucceeded = 0;
+let ocrPagesLowConfidence = 0;
+let ocrFailure = null;
+let unreadPages = [];
 (async () => {
   try {
     if (!window.pdfjsLib) throw new Error("PDFJS_LOAD_FAILED");
@@ -590,12 +595,8 @@ let ocrDisabled = false;
       throw new Error("PDF_PAGE_COUNT_UNSUPPORTED");
     }
     const pages = [];
-    const unreadPages = [];
+    unreadPages = [];
     let totalChars = 0;
-    let ocrPagesAttempted = 0;
-    let ocrPagesSucceeded = 0;
-    let ocrPagesLowConfidence = 0;
-    let ocrFailure = null;
     const maxOcrPages = 8;
     const maxPages = Math.min(pdf.numPages, 40);
     for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
