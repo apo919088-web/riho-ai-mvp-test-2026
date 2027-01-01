@@ -13,6 +13,9 @@ describe("claim contradiction detection",()=>{
  it("does not flag numerically equal values with different numeric formatting",()=>{
   expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:500.0})])).toHaveLength(0);
  });
+ it("treats numeric strings and numbers with equivalent formatting as the same value",()=>{
+  expect(detectClaimContradictions([claim("a",{value:500}),claim("b",{value:"500.0"})])).toHaveLength(0);
+ });
  it("does not compare different entities or predicates",()=>{
   expect(detectClaimContradictions([claim("a"),claim("b",{entity:"YEKA RES"})])).toHaveLength(0);
  });
