@@ -1846,6 +1846,59 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       });
     }
 
+    // If a continuation call returns no text, do not leave the user with a
+    // short fragment. Make one bounded full-report regeneration attempt using
+    // the same server-provided evidence; strict validation remains authoritative.
+    if (!answerComplete && answerValidationDiagnostics.some((item) =>
+      ["missing_terminal_punctuation", "unfinished_ending", "missing_limits_section",
+        "missing_source_register_heading", "missing_evidence_status_table",
+        "empty_source_register", "required_section_missing"].includes(item)
+    )) {
+      const previousDiagnostics = [...answerValidationDiagnostics];
+      const fallbackResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
+        messages: [
+          ...aiMessages,
+          { role: "assistant", content: generatedResearchAnswer },
+          {
+            role: "user",
+            content: "The draft above is incomplete. Produce ONE complete, self-contained research report from the supplied research context. Do not continue the fragment. Start again and include, in this order: (1) a concise findings section with factual claims cited to supplied sources, (2) a Markdown evidence-status table with columns Konu/Alan and Kanıt durumu and rows for the requested topic areas, (3) a section titled 'Doğrulanamayanlar ve araştırma sınırları', and (4) a section titled 'Kaynak Kaydı' listing every used source with its exact supplied URL, read/extraction status, and an actual heading or PDF page locator when available. End with a complete sentence. Do not invent sources, URLs, locators, facts, or verification. If evidence is insufficient, state that explicitly. Keep the report concise enough to finish all sections. Return only the complete report.",
+          },
+        ],
+        max_tokens: 8192,
+        stream: false,
+      });
+      const fallbackText = fallbackResult.choices?.[0]?.message?.content;
+      const fallbackFinishReason = (fallbackResult as unknown as { choices?: Array<{ finish_reason?: unknown }> }).choices?.[0]?.finish_reason;
+      if (typeof fallbackText === "string" && fallbackText.trim()) {
+        const fallbackAnswer = suppressFalseFutureDateReport(fallbackText);
+        const fallbackDiagnostics: string[] = [];
+        const fallbackComplete = isResearchAnswerComplete(
+          fallbackAnswer, true, validationSources, requiredResearchSections, fallbackDiagnostics,
+        );
+        console.info("Research answer full-report fallback", {
+          finish_reason: fallbackFinishReason ?? "unknown",
+          answer_chars: fallbackAnswer.length,
+          complete: fallbackComplete,
+          diagnostics: fallbackDiagnostics,
+        });
+        // Prefer a fully validated fallback, or a materially improved draft;
+        // never weaken any evidence or citation gate.
+        if (fallbackComplete || fallbackDiagnostics.length < previousDiagnostics.length || fallbackAnswer.length > researchAnswer.length) {
+          generatedResearchAnswer = fallbackAnswer;
+          researchAnswer = fallbackAnswer;
+          answerValidationDiagnostics = fallbackDiagnostics;
+          answerComplete = fallbackComplete;
+          answerFinishReason = fallbackFinishReason;
+        }
+      } else {
+        console.warn("Research answer full-report fallback returned no text", {
+          finish_reason: fallbackFinishReason ?? "unknown",
+          content_type: typeof fallbackText,
+          previous_diagnostics: previousDiagnostics,
+        });
+      }
+    }
+
     // Retry once if the model truncated or mutated a supplied source URL. The
     // retry receives an exact server-authored URL map; strict validation remains
     // unchanged, so a second malformed answer still fails closed.
