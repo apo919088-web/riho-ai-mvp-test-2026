@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  analyzePublisherRelationships, assessClaimSupport, detectCrossSourceConflicts,
+  analyzePublisherRelationships, assessClaimSupport, auditCitedResearchClaims, detectCrossSourceConflicts,
   ocrRenderedPdfPage, publisherKey,
 } from "./research-trust";
 
@@ -58,6 +58,31 @@ describe("RIHO research trust", () => {
       { url: "https://two.example", extracted_content: "Yatırım destek oranı 60% olarak uygulanır." },
     ]);
     expect(result.some((item) => item.kind === "numeric_value" && item.values.length === 2)).toBe(true);
+  });
+
+  it("audits only citations whose exact URL, extracted source and locator match", async () => {
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
+      verdict: "supported", confidence: 0.93, rationale: "Direct support.", evidence_quotes: ["The rate is 40%."],
+    }) }) };
+    const result = await auditCitedResearchClaims(
+      ai,
+      "The support rate is 40%. [1](https://one.example/doc) (Bölüm: Destek Oranı)",
+      [{ url: "https://one.example/doc", extraction_status: "extracted", extracted_content: "# Destek Oranı\\nThe support rate is 40%." }],
+    );
+    expect(result.checked).toBe(1);
+    expect(result.supported).toBe(1);
+    expect(ai.run).toHaveBeenCalledOnce();
+  });
+
+  it("skips a citation whose URL does not exactly match the registered source", async () => {
+    const ai = { run: vi.fn() };
+    const result = await auditCitedResearchClaims(
+      ai,
+      "A claim with enough words. [1](https://evil.example/doc) (Bölüm: Heading)",
+      [{ url: "https://one.example/doc", extraction_status: "extracted", extracted_content: "# Heading\\nSome content." }],
+    );
+    expect(result.skipped).toBe(1);
+    expect(ai.run).not.toHaveBeenCalled();
   });
 
   it("does not report a conflict when the same value appears in both sources", () => {
