@@ -558,7 +558,8 @@ let ocrWorker = null;
           pages.push({
             pageNumber, text: clipped, extractionMethod: "tesseract_ocr",
             ocrConfidence: Number.isFinite(confidence) ? confidence : 0,
-            ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",\n            renderedWidth: canvas.width, renderedHeight: canvas.height
+            ocrEngine: "Tesseract.js", ocrVersion: "7.0.0",
+            renderedWidth: canvas.width, renderedHeight: canvas.height
           });
           totalChars += clipped.length;
           if (confidence >= 85) ocrPagesSucceeded++;
