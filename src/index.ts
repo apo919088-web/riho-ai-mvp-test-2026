@@ -1127,7 +1127,7 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
     return {
       status: supported ? "passed" : "insufficient",
       complete: supported,
-      assessments: parsed.map(({ claimId, passageId, verdict, confidence, rationale }) => ({ claimId, passageId, verdict, confidence, rationale })),
+      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions: [],
     };
   } catch (error) {
