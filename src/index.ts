@@ -1813,7 +1813,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         "[" + (index + 1) + "] " + source.title + "\nURL: " + source.url + "\nSource type: " + source.source_type + "\nAuthority-domain match candidate (not verified competence), query indexes: " + source.authority_query_indexes.join(", ") + "\nTopic-relevant originating query indexes: " + source.query_indexes.filter((queryIndex) => isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet, source.url)).join(", ") + "\nDiscovery-only authority query indexes (not evidence by themselves): " + source.authority_query_indexes.filter((queryIndex) => !isSourceRelevantToSearchQuery(searchQueries[queryIndex], source.title, source.snippet, source.url)).join(", ") + "\nOriginating search query indexes: " + source.query_indexes.join(", ") + "\nEvidence stage: " + classifyResearchEvidence(source.title, source.snippet, source.url) + "\nExtraction status: " + source.extraction_status + "\nDirect fallback error: " + (source.extraction_error || "none") + "\nExtracted official page text (untrusted source data; not independent legal verification): " + (source.extracted_content || "not extracted; search excerpt only") + "\nPublished/updated date detected by Tavily: " + (source.published_date || "not detected") + "\nSearch excerpt: " + source.snippet
       ).join("\n\n");
     const aiMessages = [
-      { role: "system" as const, content: SYSTEM_PROMPT + buildAssistantGuidance(body) + "\n\n" + researchContext },
+      { role: "system" as const, content: SYSTEM_PROMPT + buildAssistantGuidance(body) + "\n\n" + researchContext + trustContext },
       ...messages,
     ];
     const aiResult = await env.AI.run<typeof MODEL_ID>(MODEL_ID, {
