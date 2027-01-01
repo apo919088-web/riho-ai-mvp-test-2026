@@ -508,7 +508,7 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
     const result = wrapper.result as {
       totalPages?: unknown; pages?: unknown; unreadPages?: unknown; error?: unknown;
       ocrPagesAttempted?: unknown; ocrPagesSucceeded?: unknown; ocrPagesLowConfidence?: unknown; ocrFailure?: unknown;
-      tesseractAvailable?: unknown; pdfjsAvailable?: unknown;
+      tesseractAvailable?: unknown; pdfjsAvailable?: unknown; done?: unknown; stage?: unknown;
     };
     if (typeof result.error === "string" && result.error) {
       return jsonResponse({
