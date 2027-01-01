@@ -55,7 +55,7 @@ jobs:
 
   live-preview-research:
     needs: typecheck-and-build
-    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/riho-unified-runtime-integration' || github.event.pull_request.head.ref == 'feature/integrated-research-quality-v2')
+    if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-live-preview') && (github.event.pull_request.head.ref == 'feature/riho-unified-runtime-integration' || github.event.pull_request.head.ref == 'feature/integrated-research-quality-v2')
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
