@@ -240,3 +240,32 @@ describe("grouped citation numeric-anchor isolation", () => {
     expect(isResearchAnswerComplete(report, true, sources)).toBe(true);
   });
 });
+
+
+describe("lexical citation failure diagnostics", () => {
+  it("identifies the report-local source number and cited heading without weakening the evidence gate", () => {
+    const url = "https://example.gov.tr/fotosentez";
+    const report = [
+      "Fotosentez bitkilerde ışık enerjisini kullanır [1](" + url + ") (Genel Bilgi).",
+      "",
+      "| Konu/Alan | Kanıt durumu |",
+      "| :--- | :--- |",
+      "| Fotosentez | Kaynakla desteklendi |",
+      "",
+      "### Doğrulanamayanlar ve Araştırma Sınırları",
+      "Bazı ayrıntılar kaynakta bulunmamaktadır.",
+      "",
+      "### Kaynak Kaydı",
+      "[1](" + url + ") — Fotosentez. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Genel Bilgi.",
+    ].join("\\n");
+    const sources = [{
+      url,
+      source_type: "government_domain",
+      extraction_status: "extracted",
+      extracted_content: "# Genel Bilgi\\nKurumun iletişim bilgileri ve genel duyuruları bu sayfada yer almaktadır.",
+    }];
+    const diagnostics: string[] = [];
+    expect(isResearchAnswerComplete(report, true, sources, [], diagnostics)).toBe(false);
+    expect(diagnostics).toEqual(["citation_excerpt_no_lexical_anchor_source_1_heading_genel_bilgi"]);
+  });
+});
