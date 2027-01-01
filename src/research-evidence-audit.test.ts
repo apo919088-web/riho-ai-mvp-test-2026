@@ -107,7 +107,7 @@ describe("strict research answer completeness — Markdown evidence table", () =
       url: "https://example.gov.tr/fotosentez?b=2&a=1#intro",
       source_type: "government_domain",
       extraction_status: "extracted",
-      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+      extracted_content: "# Özet\nFotosentez süreci ışık enerjisini kullanır.",
     }];
     expect(isResearchAnswerComplete(normalizedAnswer, true, sourceEvidence)).toBe(true);
   });
@@ -196,7 +196,7 @@ describe("strict research answer completeness — Markdown evidence table", () =
       url: "https://example.gov.tr/fotosentez",
       source_type: "government_domain",
       extraction_status: "extracted",
-      extracted_content: "# Özet\\nFotosentez süreci ışık enerjisini kullanır.",
+      extracted_content: "# Özet\nFotosentez süreci ışık enerjisini kullanır.",
     }];
     expect(isResearchAnswerComplete(truncated, true, sources)).toBe(false);
   });
@@ -257,12 +257,12 @@ describe("lexical citation failure diagnostics", () => {
       "",
       "### Kaynak Kaydı",
       "[1](" + url + ") — Fotosentez. Tarih: tespit edilmedi; Kanıt aşaması: official; Okuma durumu: extracted; İncelenen bölüm/sayfa: Genel Bilgi.",
-    ].join("\\n");
+    ].join("\n");
     const sources = [{
       url,
       source_type: "government_domain",
       extraction_status: "extracted",
-      extracted_content: "# Genel Bilgi\\nKurumun iletişim bilgileri ve genel duyuruları bu sayfada yer almaktadır.",
+      extracted_content: "# Genel Bilgi\nKurumun iletişim bilgileri ve genel duyuruları bu sayfada yer almaktadır.",
     }];
     const diagnostics: string[] = [];
     expect(isResearchAnswerComplete(report, true, sources, [], diagnostics)).toBe(false);
