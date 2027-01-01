@@ -56,8 +56,8 @@ describe("integrated research-quality evidence chain", () => {
     expect(assessPublisherIndependence(a, b)).toBe("unknown");
     expect(summarizePublisherIndependence([a, b]).independentPairs).toBe(0);
     const independentlyVerified = [
-      { ...a, publisherId: "pub-a", parentPublisherId: "owner-a" },
-      { ...b, publisherId: "pub-b", parentPublisherId: "owner-b" },
+      { ...a, publisherId: "pub-a", parentPublisherId: "owner-a", independenceVerified: true },
+      { ...b, publisherId: "pub-b", parentPublisherId: "owner-b", independenceVerified: true },
     ];
     expect(assessPublisherIndependence(independentlyVerified[0], independentlyVerified[1])).toBe("independent");
     expect(summarizePublisherIndependence(independentlyVerified).independentPairs).toBe(1);
