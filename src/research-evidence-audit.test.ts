@@ -215,7 +215,7 @@ describe("grouped citation numeric-anchor isolation", () => {
   it("does not parse percent-encoded bytes in earlier source URLs as claim percentages", () => {
     const urls = [
       "https://example.gov.tr/fotosentez%C3%A7",
-      "https://example.gov.tr/fotosentez%C3%A7",
+      "https://research.example.gov.tr/fotosentez%C3%A7",
       "https://bilimgenc.tubitak.gov.tr/fotosentez",
     ];
     const report = [
