@@ -6,6 +6,8 @@ export type PublisherRecord = {
   syndicationId?: string | null;
   contentFingerprint?: string | null;
   sourceClass?: "primary_authority" | "primary_data" | "reporting" | "commentary" | "user_generated" | "unknown";
+  /** Set only by a server-side provenance review that checked ownership, syndication and origin lineage. */
+  independenceVerified?: boolean;
 };
 function registrableDomain(raw: string): string {
   try {
@@ -23,7 +25,8 @@ export function assessPublisherIndependence(a: PublisherRecord, b: PublisherReco
   if (a.contentFingerprint && b.contentFingerprint && a.contentFingerprint === b.contentFingerprint) return "dependent";
   const da = registrableDomain(a.url), db = registrableDomain(b.url);
   if (da && db && da === db) return "dependent";
-  if (a.publisherId && b.publisherId && a.publisherId !== b.publisherId &&
+  if (a.independenceVerified === true && b.independenceVerified === true &&
+      a.publisherId && b.publisherId && a.publisherId !== b.publisherId &&
       a.parentPublisherId && b.parentPublisherId && a.parentPublisherId !== b.parentPublisherId &&
       (!a.syndicationId || !b.syndicationId || a.syndicationId !== b.syndicationId) &&
       (!a.contentFingerprint || !b.contentFingerprint || a.contentFingerprint !== b.contentFingerprint)) return "independent";
