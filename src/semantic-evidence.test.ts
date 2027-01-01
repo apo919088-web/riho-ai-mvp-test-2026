@@ -19,6 +19,18 @@ describe("semantic claim-to-evidence review",()=>{
   const parsed=parseSemanticEvidenceBatch(raw,tasks);
   expect(semanticEvidencePasses(parsed)).toBe(true);
  });
+ it("accepts fenced JSON and whitespace-normalized quotes while normalizing percentage confidence",()=>{
+  const tasks=buildSemanticEvidenceTasks(answer,[source]);
+  const raw="\u0060\u0060\u0060json\\n"+JSON.stringify({assessments:[{
+   claimId:tasks[0].claimId,passageId:tasks[0].passageId,verdict:"supported",
+   evidenceQuote:"güneş enerjisi\\n yatırımları değerlendirilir",
+   rationale:"The source directly states the eligibility context.",confidence:"92",
+   normalizedClaim,
+  }]})+"\\n\u0060\u0060\u0060";
+  const parsed=parseSemanticEvidenceBatch(raw,tasks);
+  expect(parsed?.[0].confidence).toBe(0.92);
+  expect(semanticEvidencePasses(parsed)).toBe(true);
+ });
  it("fails closed for fabricated quotes, wrong passage IDs, missing normalized claims and malformed JSON",()=>{
   const tasks=buildSemanticEvidenceTasks(answer,[source]);
   const base={claimId:tasks[0].claimId,passageId:tasks[0].passageId,verdict:"supported",evidenceQuote:"güneş enerjisi yatırımları değerlendirilir",rationale:"The passage directly describes the stated eligibility context.",confidence:0.93,normalizedClaim};
