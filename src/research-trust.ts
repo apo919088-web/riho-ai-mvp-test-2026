@@ -252,7 +252,7 @@ export async function auditCitedResearchClaims(
   for (let lineIndex = 0; lineIndex < lines.length && candidates.length < 12; lineIndex++) {
     const line = lines[lineIndex].trim();
     if (!line || /^\s*(?:[-*]|\d+\.)\s*$/u.test(line)) continue;
-    const citations = [...line.matchAll(/\[(\d+)\]\((https:\/\/[^)]+)\)\s*\((Bölüm:\s*[^)]+|PDF\s*s\.\s*\d+)\)/giu)];
+    const citations = [...line.matchAll(/\[(\d+)\]\((https:\/\/[^)]+)\)\s*\(([^)]+)\)/giu)];
     for (const citation of citations) {
       if (candidates.length >= 12) break;
       const sourceNumber = Number(citation[1]);
@@ -279,7 +279,7 @@ export async function auditCitedResearchClaims(
         if (headingIndex >= 0) excerpt = sourceLines.slice(headingIndex, Math.min(sourceLines.length, headingIndex + 35)).join("\n").slice(0, 7000);
       }
       if (!excerpt) { result.skipped++; continue; }
-      const claim = line.slice(0, citation.index ?? 0).replace(/^[-*#>\s]+/u, "").replace(/[*_]/gu, "").trim();
+      const claim = line.replace(/\[(\d+)\]\(https:\/\/[^)]+\)\s*\([^)]+\)/giu, "").replace(/^[-*#>\s]+/u, "").replace(/[*_]/gu, "").trim();
       if (claim.length < 20) { result.skipped++; continue; }
       candidates.push({ line: lineIndex + 1, sourceIndex: sourceNumber, locator, claim: claim.slice(0, 1200), excerpt: excerpt.slice(0, 7000) });
     }
