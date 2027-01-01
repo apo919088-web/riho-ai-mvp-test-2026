@@ -4,7 +4,7 @@ export type SemanticTaskSource = { url: string; extraction_status: string; extra
 export type SemanticEvidenceTask = { claimId: string; claimText: string; passageId: string; passageText: string; sourceUrl: string };
 export type SemanticNormalizedClaim = {
   entity: string; predicate: string; period: string; geography: string; unit: string;
-  value: string | number | null; polarity: "positive" | "negative";
+  value: string | number | null; polarity: "positive" | "negative" | "neutral";
 };
 export interface SemanticEvidenceAssessment {
   claimId: string; passageId: string; verdict: SemanticEvidenceVerdict;
@@ -101,7 +101,7 @@ export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceT
       const n=item.normalizedClaim as Record<string,unknown>;
       if(["entity","predicate","period","geography","unit"].some(key=>typeof n[key]!=="string" || !(n[key] as string).trim()) ||
         (n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") ||
-        (n.polarity!=="positive" && n.polarity!=="negative")) return null;
+        (n.polarity!=="positive" && n.polarity!=="negative" && n.polarity!=="neutral")) return null;
       normalizedClaim={entity:(n.entity as string).trim(),predicate:(n.predicate as string).trim(),period:(n.period as string).trim(),geography:(n.geography as string).trim(),unit:(n.unit as string).trim(),value:n.value as string|number|null,polarity:n.polarity};
     }
     seen.add(item.claimId);
