@@ -169,7 +169,7 @@ export function analyzePublisherRelationships(sources: PublisherSource[]): Publi
       const score = similarity(terms[i], terms[j]);
       if (a === b) output.push({ sourceIndexes: [i, j], relationship: "same_publisher_domain", similarity: score, publisherKey: a, ownershipStatus: "not_verified" });
       else if (score >= 0.72) output.push({ sourceIndexes: [i, j], relationship: "likely_shared_content", similarity: score, publisherKey: a + " <> " + b, ownershipStatus: "not_verified" });
-      else output.push({ sourceIndexes: [i, j], relationship: "independence_unverified", similarity: score, publisherKey: a + " <> " + b });
+      else output.push({ sourceIndexes: [i, j], relationship: "independence_unverified", similarity: score, publisherKey: a + " <> " + b, ownershipStatus: "not_verified" });
     }
   }
   return output;
