@@ -1,0 +1,58 @@
+name: RIHO research trust validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "docs/research-trust-extension.md"
+      - "package.json"
+      - "package-lock.json"
+      - "wrangler.jsonc"
+      - ".github/workflows/research-trust.yml"
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Exact Cloudflare Preview URL for the tested commit
+        required: true
+        type: string
+      pdf_url:
+        description: Optional official HTTPS .gov.tr scanned PDF fixture URL
+        required: false
+        type: string
+      require_ocr:
+        description: Require at least one OCR page (use with a scanned PDF)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run check
+
+  exact-preview-acceptance:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run exact Preview acceptance
+        env:
+          PREVIEW_URL: ${{ inputs.preview_url }}
+          PDF_URL: ${{ inputs.pdf_url }}
+          REQUIRE_OCR: ${{ inputs.require_ocr }}
+        run: node scripts/research-trust-preview-acceptance.mjs
