@@ -1192,7 +1192,7 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
     return {
       status: supported ? "passed" : "insufficient",
       complete: supported,
-      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", passageId, verdict, evidenceQuote, confidence, rationale })),
+      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", sourceUrl: taskById.get(claimId)?.sourceUrl || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions: [],
     };
   } catch (error) {
