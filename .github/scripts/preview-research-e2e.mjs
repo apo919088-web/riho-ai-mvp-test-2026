@@ -184,6 +184,16 @@ if (result.source_extraction?.pdf_pages_require_page_reader > 0 && result.comple
 if (quality.complete !== true || quality.verified < 1) {
   throw new Error("The generic research full-text source-coverage gate did not pass");
 }
+if (!result.semantic_evidence_review || result.semantic_evidence_review.status !== "passed" ||
+    !Array.isArray(result.semantic_evidence_review.assessments) || result.semantic_evidence_review.assessments.length < 1) {
+  throw new Error("Semantic claim-to-passage review did not pass: " + JSON.stringify(result.semantic_evidence_review || null));
+}
+if (result.publisher_independence?.independentPairs !== 0) {
+  throw new Error("Publisher independence was asserted without verified ownership/lineage metadata");
+}
+if (extracted.some((source) => source.source_version_status === "revalidation_unavailable")) {
+  throw new Error("Persistent source-version revalidation was unavailable for an extracted source");
+}
 // A source-coverage pass is not the same as a complete, validated answer.
 // The live acceptance test must fail on any incomplete report, and surface
 // deterministic diagnostics so the failing gate can be fixed rather than hidden.
