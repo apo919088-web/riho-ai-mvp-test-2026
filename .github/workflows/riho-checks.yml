@@ -53,6 +53,24 @@ jobs:
             git push
           fi
 
+  pdf-ocr-smoke:
+    needs: typecheck-and-build
+    if: github.event_name == 'pull_request' && (github.event.pull_request.head.ref == 'feature/riho-unified-runtime-integration' || github.event.pull_request.head.ref == 'feature/integrated-research-quality-v2')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out the exact pull request commit
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Run quota-free raster PDF OCR smoke test
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_PR_NUMBER: ${{ github.event.pull_request.number }}
+          PREVIEW_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/preview-ocr-smoke.mjs
+
   live-preview-research:
     needs: typecheck-and-build
     if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'run-live-preview') && (github.event.pull_request.head.ref == 'feature/riho-unified-runtime-integration' || github.event.pull_request.head.ref == 'feature/integrated-research-quality-v2')
