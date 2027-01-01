@@ -2317,7 +2317,12 @@ export function isResearchAnswerComplete(
         if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return fail("unsupported_numeric_claim");
         // A citation must share at least one substantive topic term with its exact excerpt.
         // This lexical gate is a conservative filter, not semantic entailment or independent corroboration.
-        if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) return fail("citation_excerpt_no_lexical_anchor");
+        if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) {
+          const locatorLabel = heading
+            ? "_heading_" + normalizeEvidenceLocator(heading).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48)
+            : citedPdfPage ? "_pdf_page_" + citedPdfPage : "";
+          return fail("citation_excerpt_no_lexical_anchor_source_" + match[1] + locatorLabel);
+        }
       }
     } else {
       if (!locationUnverified && !hasConcreteLocation) return fail("citation_location_missing");
