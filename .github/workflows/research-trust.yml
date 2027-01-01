@@ -56,14 +56,14 @@ jobs:
         with:
           script: |
             if (context.eventName === "workflow_dispatch") {
-              const supplied = context.payload.inputs?.preview_url;
+              if (!supplied || !/^https:\/\/\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
               if (!supplied || !/^https:\\/\\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
               core.setOutput("preview_url", supplied);
               return;
             }
             let issueNumber = context.payload.pull_request?.number;
             if (!issueNumber) {
-              const branch = context.ref.replace(/^refs\\/heads\\//, "");
+              const branch = context.ref.replace(/^refs\/heads\//, "");
               const prs = await github.rest.pulls.list({ owner: context.repo.owner, repo: context.repo.repo, state: "open", head: context.repo.owner + ":" + branch });
               issueNumber = prs.data[0]?.number;
             }
