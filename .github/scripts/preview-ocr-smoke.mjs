@@ -42,7 +42,7 @@ for (let attempt = 0; attempt < 3; attempt += 1) {
   const rateLimited = response.status === 500 && typeof body.debug_error === "string" &&
     /BROWSER_RUN_HTTP_429/u.test(body.debug_error);
   if (!rateLimited || attempt === 2) break;
-  const retryAfter = Number(body.debug_error.match(/"retryAfter"\\s*:\\s*(\\d+)/u)?.[1] || 20);
+  const retryAfter = Number(body.debug_error.match(/"retryAfter"\s*:\s*(\d+)/u)?.[1] || 20);
   console.log("Browser Run rate limited; retrying after " + retryAfter + " seconds.");
   await new Promise(resolve => setTimeout(resolve, (retryAfter + 1) * 1000));
 }
