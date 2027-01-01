@@ -193,11 +193,11 @@ export function detectCrossSourceConflicts(sources: PublisherSource[]): Conflict
     const normalized = text.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/ı/g, "i");
     const lines = normalized.split(/[\n.;]+/u);
     for (const line of lines) {
-      const context = line.replace(/\b\d+(?:[.,]\d+)?\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|\\b\\d+(?:[.,]\\d+)?\\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|adet)(?=\\s|$|[.,;])/gu, " ")
+      const context = line.replace(/\\b\\d+(?:[.,]\\d+)?\\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|adet)(?=\\s|$|[.,;])/gu, " ")
         .replace(/\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2}\b/gu, " ")
         .replace(/[^\p{L}]+/gu, " ").trim().split(/\s+/u).filter((w) => w.length >= 4).slice(0, 8).join(" ");
       if (context.length < 12) continue;
-      const nums = [...line.matchAll(/\b\d+(?:[.,]\d+)?\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|\\b\\d+(?:[.,]\\d+)?\\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|adet)(?=\\s|$|[.,;])/gu)].map((m) => m[0].replace(/\s+/g, ""));
+      const nums = [...line.matchAll(/\\b\\d+(?:[.,]\\d+)?\\s*(?:%|tl|krs|kurus|mw|kw|mwh|kwh|gun|ay|yil|adet)(?=\\s|$|[.,;])/gu)].map((m) => m[0].replace(/\\s+/g, ""));
       for (const value of nums) add("numeric_value", context, value, index);
       const dates = [...line.matchAll(/\b\d{1,2}[./-]\d{1,2}[./-](?:19|20)\d{2}\b/gu)].map((m) => m[0]);
       for (const value of dates) add("date", context, value, index);
