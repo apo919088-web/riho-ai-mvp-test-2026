@@ -1821,14 +1821,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // blockers; generic research must meet its distinct full-text source gate.
     const publisherRelationships = analyzePublisherRelationships(auditedSources);
     const crossSourceConflicts = detectCrossSourceConflicts(auditedSources);
-    const crossSourceTextAudit = await auditCrossSourceTextContradictions({
-      run: (model, input) => env.AI.run(model as never, input as never),
-    }, query, auditedSources);
     const trustContext = "\n\nSOURCE RELATIONSHIP AUDIT (candidate signals, not proof): " +
       JSON.stringify(publisherRelationships.slice(0, 40)) +
       "\nCROSS-SOURCE CONFLICT CANDIDATES (must be reported as unresolved unless exact context is reconciled): " +
       JSON.stringify(crossSourceConflicts.slice(0, 40)) +
-      "\nCROSS-SOURCE TEXTUAL/HISTORICAL CONTRADICTION AUDIT: " + JSON.stringify(crossSourceTextAudit) +
       "\nDo not describe different domains as editorially independent unless verified ownership and syndication evidence establishes this. Similarity-based relationships are candidate signals only. Do not resolve conflicting amounts, dates, rates, units, or conditions by guessing; report both exact values and mark unresolved.";
     const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
       unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
@@ -2025,6 +2021,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         );
       }
     }
+    const crossSourceTextAudit = await auditCrossSourceTextContradictions({
+      run: (model, input) => env.AI.run(model as never, input as never),
+    }, query, auditedSources);
     const semanticClaimAudit = await auditCitedResearchClaims({
       run: (model, input) => env.AI.run(model as never, input as never),
     }, researchAnswer, auditedSources);
