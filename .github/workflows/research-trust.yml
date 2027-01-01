@@ -80,7 +80,7 @@ jobs:
               const botComments = response.data.filter((comment) =>
                 typeof comment.body === "string" &&
                 comment.body.includes("[cloudflare-bot-data]") &&
-                comment.body.includes("<td>" + shortSha + "</td>")
+                comment.body.includes(shortSha)
               );
               for (const comment of botComments.reverse()) {
                 const match = comment.body.match(/https:\/\/[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev/);
