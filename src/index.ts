@@ -667,7 +667,9 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
     try {
       const readerUrl = new URL("/api/pdf-reader", request.url);
       readerUrl.searchParams.set("url", documentUrl.toString());
-      const serverPdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString(), env.AI);
+      const serverPdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString(), {
+        run: (model, input) => env.AI.run(model as never, input as never),
+      });
       pages = serverPdf.pages;
       declaredTotalPages = serverPdf.totalPages;
       unreadPages = serverPdf.unreadPages;
@@ -1175,7 +1177,7 @@ export function containsHistoricalDateDeflection(answer: string, currentDate = n
   const currentYear = currentDate.getUTCFullYear();
   // Reject claims that the current year is still future or not officially announced.
   const staleCurrentYearClaim = currentYear >= 2026 &&
-    new RegExp("2026[^.\\n]{0,220}(?:henuz[^.\\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis)|gelecek donem)", "u").test(normalized);
+    new RegExp("2026[^.\n]{0,220}(?:henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis)|gelecek donem)", "u").test(normalized);
   // Reject an explicit stale year presented as the current date.
   const stalePresentYearClaim = [...normalized.matchAll(/su an itibariyla[^.\n]{0,100}\b(20\d{2})\s*yili?/gu)]
     .some((match) => Number(match[1]) < currentYear);
@@ -1735,7 +1737,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         readerUrl.searchParams.set("url", source.url);
         const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
         source.extracted_content = pdf.pages
-          .map((page) => "[PDF SAYFA " + page.pageNumber + "]\\n" + page.text)
+          .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
           .join("\n\n");
         source.extraction_status = pdf.partial ? "extracted_partial" : "extracted";
         source.extraction_error = pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
@@ -1792,11 +1794,11 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     // blockers; generic research must meet its distinct full-text source gate.
     const publisherRelationships = analyzePublisherRelationships(auditedSources);
     const crossSourceConflicts = detectCrossSourceConflicts(auditedSources);
-    const trustContext = "\\n\\nSOURCE RELATIONSHIP AUDIT (candidate signals, not proof): " +
+    const trustContext = "\n\nSOURCE RELATIONSHIP AUDIT (candidate signals, not proof): " +
       JSON.stringify(publisherRelationships.slice(0, 40)) +
-      "\\nCROSS-SOURCE CONFLICT CANDIDATES (must be reported as unresolved unless exact context is reconciled): " +
+      "\nCROSS-SOURCE CONFLICT CANDIDATES (must be reported as unresolved unless exact context is reconciled): " +
       JSON.stringify(crossSourceConflicts.slice(0, 40)) +
-      "\\nDo not describe different domains as editorially independent unless verified ownership and syndication evidence establishes this. Similarity-based relationships are candidate signals only. Do not resolve conflicting amounts, dates, rates, units, or conditions by guessing; report both exact values and mark unresolved.";
+      "\nDo not describe different domains as editorially independent unless verified ownership and syndication evidence establishes this. Similarity-based relationships are candidate signals only. Do not resolve conflicting amounts, dates, rates, units, or conditions by guessing; report both exact values and mark unresolved.";
     const partialResearch = failedAttempts.length > 0 || missingRequiredSearchQueries.length > 0 ||
       unverifiedOfficialSourceCount > 0 || !researchQuality.complete;
     const searchQueryIndexMap = searchQueries
@@ -1951,7 +1953,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       item.startsWith("missing_concrete_citation_location")
     )) {
       const exactSourceMap = auditedSources.map((source, index) => {
-        const extractedText = (source.extracted_content || "").replace(/\\r\\n|\\n|\\r/g, "\n").replace(/\\r\n?/g, "\n");
+        const extractedText = (source.extracted_content || "").replace(/\\r\n|\n|\\r/g, "\n").replace(/\\r\n?/g, "\n");
         const headings = extractedText.split("\n")
           .map((line) => line.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*$/u)?.[1]?.trim())
           .filter((heading): heading is string => Boolean(heading))
@@ -1992,7 +1994,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         );
       }
     }
-    const semanticClaimAudit = await auditCitedResearchClaims(env.AI, researchAnswer, auditedSources);
+    const semanticClaimAudit = await auditCitedResearchClaims({
+      run: (model, input) => env.AI.run(model as never, input as never),
+    }, researchAnswer, auditedSources);
     const semanticAuditDiagnostics = semanticClaimAudit.contradicted + semanticClaimAudit.insufficient;
     // A structurally valid answer is still incomplete when a required search or
     // official-source extraction failed during this run.
@@ -2116,9 +2120,9 @@ function normalizeEvidenceLocator(value: string): string {
  */
 export function extractEvidenceLocatorExcerpt(extractedContent: string, locator: string): string | null {
   const normalizedLocator = normalizeEvidenceLocator(locator);
-  // Extraction adapters may return real line breaks or JSON-escaped \\n sequences.
+  // Extraction adapters may return real line breaks or JSON-escaped \n sequences.
   const normalizedContent = extractedContent
-    .replace(/\\r\\n|\\n|\\r/g, "\n")
+    .replace(/\\r\n|\n|\\r/g, "\n")
     .replace(/\r\n?/g, "\n");
   const lines = normalizedContent.split("\n");
   const normalizedLines = lines.map((line) => normalizeEvidenceLocator(line.replace(/^\s*#{1,6}\s*/u, "")));
