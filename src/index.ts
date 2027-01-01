@@ -1144,8 +1144,8 @@ export async function mapWithConcurrency<T, R>(
 async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>, env: Env): Promise<{
   status: "passed" | "insufficient" | "conflicted" | "unavailable" | "no_cited_passages";
   complete: boolean;
-  assessments: Array<{ claimId: string; claimText: string; passageId: string; verdict: string; evidenceQuote: string; confidence: number; rationale: string }>;
-  contradictions: Array<ReturnType<typeof detectClaimContradictions>[number] & { leftClaimText: string; rightClaimText: string }>;
+  assessments: Array<{ claimId: string; claimText: string; sourceUrl: string; passageId: string; verdict: string; evidenceQuote: string; confidence: number; rationale: string }>;
+  contradictions: Array<ReturnType<typeof detectClaimContradictions>[number] & { leftClaimText: string; rightClaimText: string; leftSourceUrl: string; rightSourceUrl: string }>;
 }> {
   const tasks = buildSemanticEvidenceTasks(answer, sources, 21);
   if (tasks.length > 20) return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
@@ -1180,11 +1180,13 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
       ...conflict,
       leftClaimText: taskById.get(conflict.leftClaimId)?.claimText || "",
       rightClaimText: taskById.get(conflict.rightClaimId)?.claimText || "",
+      leftSourceUrl: taskById.get(conflict.leftClaimId)?.sourceUrl || "",
+      rightSourceUrl: taskById.get(conflict.rightClaimId)?.sourceUrl || "",
     }));
     const supported = semanticEvidencePasses(parsed);
     if (contradictions.length) return {
       status: "conflicted", complete: false,
-      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", passageId, verdict, evidenceQuote, confidence, rationale })),
+      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", sourceUrl: taskById.get(claimId)?.sourceUrl || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions,
     };
     return {
