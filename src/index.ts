@@ -1749,12 +1749,17 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       try {
         const readerUrl = new URL("/api/pdf-reader", request.url);
         readerUrl.searchParams.set("url", source.url);
-        const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
+        const pdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString(), {
+          run: (model, input) => env.AI.run(model as never, input as never),
+        });
         source.extracted_content = pdf.pages
           .map((page) => "[PDF SAYFA " + page.pageNumber + "]\n" + page.text)
           .join("\n\n");
-        source.extraction_status = pdf.partial ? "extracted_partial" : "extracted";
-        source.extraction_error = pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
+        const containsOcrTranscription = pdf.ocrPages.length > 0;
+        source.extraction_status = pdf.partial || containsOcrTranscription ? "extracted_partial" : "extracted";
+        source.extraction_error = containsOcrTranscription
+          ? "pdf_contains_machine_ocr_transcription_not_verified; pages=" + pdf.ocrPages.join(",")
+          : pdf.partial ? "pdf_partial_text_or_ocr_required" : null;
       } catch (error) {
         source.extraction_error = error instanceof Error ? error.message : "browser_run_pdf_extraction_failed";
       }
