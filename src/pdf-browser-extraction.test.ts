@@ -34,6 +34,8 @@ describe("server-controlled PDF Browser Run extraction", () => {
       ],
       unreadPages: [],
       partial: false,
+      ocrPages: [],
+      ocrFailedPages: [],
     });
     expect(script).toHaveBeenCalledOnce();
     expect(script.mock.calls[0][1]).toMatchObject({ library: "playwright", timeout: 60000 });
