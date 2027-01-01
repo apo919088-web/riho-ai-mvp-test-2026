@@ -1799,6 +1799,10 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     const ocrTranscribedPdfSources = auditedSources.filter((source) =>
       source.extraction_error?.startsWith("pdf_contains_machine_ocr_transcription_not_verified")
     ).length;
+    const ocrTranscribedPdfPageCount = auditedSources.reduce((total, source) => {
+      const match = source.extraction_error?.match(/pages=([0-9,]+)/u);
+      return total + (match ? match[1].split(",").filter(Boolean).length : 0);
+    }, 0);
     // Judge completeness from the final post-fallback evidence state. A source
     // recovered by direct HTML reading must not keep the run partial merely
     // because the earlier Tavily extraction attempt failed.
@@ -2111,6 +2115,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
         failed: attemptedFailedSourceCount,
         pdf_pages_extracted: extractedPdfCount,
         pdf_sources_with_machine_ocr_transcription: ocrTranscribedPdfSources,
+        pdf_pages_ocr_transcribed: ocrTranscribedPdfPageCount,
         pdf_pages_partial: pdfPartialCount,
         pdf_pages_require_page_reader: pdfReaderRequiredCount,
       },
