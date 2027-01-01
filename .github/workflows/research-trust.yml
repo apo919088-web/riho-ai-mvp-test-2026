@@ -56,9 +56,8 @@ jobs:
         with:
           script: |
             if (context.eventName === "workflow_dispatch") {
+              const supplied = context.payload.inputs?.preview_url;
               if (!supplied || !/^https:\/\/\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
-              if (!supplied || !/^https:\\/\\//i.test(supplied)) throw new Error("A valid Preview URL is required.");
-              core.setOutput("preview_url", supplied);
               return;
             }
             let issueNumber = context.payload.pull_request?.number;
