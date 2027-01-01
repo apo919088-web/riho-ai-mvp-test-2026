@@ -21,7 +21,7 @@ let report;
 try { report = JSON.parse(rawReport); }
 catch { report = { raw_response: rawReport.slice(0, 3000) }; }
 assert.equal(response.status, 200, "Research endpoint must return HTTP 200. Response: " + JSON.stringify(report).slice(0, 3000));
-assert.ok(["complete", "incomplete"].includes(report.completion_status), "Report completion status must be explicit");
+assert.equal(report.completion_status, "complete", "Report must pass strict structural and semantic completion gates");
 assert.equal(report.research_quality?.complete, true, "Research quality gate must pass");
 assert.ok(Array.isArray(report.sources), "Source register must be returned");
 const extracted = report.sources.filter((source) => source.extraction_status === "extracted" && source.extracted_content);
@@ -30,7 +30,10 @@ assert.ok(Array.isArray(report.semantic_claim_audit?.items), "Semantic claim aud
 assert.ok(Array.isArray(report.publisher_relationships), "Publisher relationship analysis must be returned");
 assert.ok(Array.isArray(report.cross_source_conflicts), "Cross-source conflict analysis must be returned");
 assert.ok(Array.isArray(report.cross_source_text_audit), "Textual/historical contradiction audit must be returned");
-assert.ok(Number.isInteger(report.semantic_claim_audit?.checked), "Semantic citation audit must report its checked claim count");
+assert.ok(Number.isInteger(report.semantic_claim_audit?.checked) && report.semantic_claim_audit.checked > 0, "At least one cited claim must be semantically audited");
+assert.equal(report.semantic_claim_audit.contradicted, 0, "No cited claim may be contradicted");
+assert.equal(report.semantic_claim_audit.insufficient, 0, "No audited claim may remain semantically inconclusive");
+assert.equal(report.publisher_ownership_status, "not_verified_registry_not_configured", "Publisher ownership must remain explicitly unverified without an authoritative registry");
 assert.ok(report.sources.every((source) => !/facebook|instagram|tiktok|twitter|x\.com|youtube/i.test(source.url)), "Social platforms must not be treated as factual sources");
 
 console.log(JSON.stringify({
