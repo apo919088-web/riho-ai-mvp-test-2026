@@ -641,7 +641,16 @@ let unreadPages = [];
               workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/worker.min.js",
               corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
               langPath: "https://tessdata.projectnaptha.com/4.0.0_fast",
-              gzip: true
+              gzip: true,
+              logger: (message) => {
+                const status = String(message && message.status || "progress").replace(/[^a-z0-9_-]/giu, "_").slice(0, 40);
+                const progress = Number(message && message.progress);
+                window.__rihoPdfResult.stage = "ocr_" + status + "_" + (Number.isFinite(progress) ? Math.round(progress * 100) : "na");
+              },
+              errorHandler: (error) => {
+                ocrFailure = (error instanceof Error ? error.name + ": " + error.message : String(error)).slice(0, 500);
+                window.__rihoPdfResult.stage = "ocr_worker_error";
+              }
             });
           }
           const baseViewport = page.getViewport({ scale: 1 });
