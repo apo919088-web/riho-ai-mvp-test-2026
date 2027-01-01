@@ -2133,12 +2133,12 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
     console.error("Error processing research request:", error);
     const requestHost = new URL(request.url).hostname;
     const previewDebugEnabled =
-      /^[a-f0-9]{8}-riho-ai-mvp-test-2026\\.apo919088\\.workers\\.dev$/iu.test(requestHost) &&
+      /^[a-f0-9]{8}-riho-ai-mvp-test-2026\.apo919088\.workers\.dev$/iu.test(requestHost) &&
       request.headers.get("x-riho-debug") === "1";
     if (previewDebugEnabled) {
       const rawMessage = error instanceof Error ? error.message : "Unknown error";
       const safeMessage = rawMessage
-        .replace(/(api[_-]?key|token|secret|authorization)\\s*[:=]\\s*[^\\s,;]+/giu, "$1=[redacted]")
+        .replace(/(api[_-]?key|token|secret|authorization)\s*[:=]\s*[^\s,;]+/giu, "$1=[redacted]")
         .slice(0, 500);
       return jsonResponse({
         error: "Research request failed",
