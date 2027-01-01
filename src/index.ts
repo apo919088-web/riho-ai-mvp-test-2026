@@ -16,6 +16,7 @@ import type { RihoProviderId } from "./integrations/contracts";
 import { canonicalizeResearchSourceUrl, extractSelectedResearchSources, initialSourceExtractionState, researchSourceUrlsMatch } from "./research-source-extraction";
 import { clientSuppliedPdfTrustStatus } from "./pdf-evidence-trust";
 import { extractOfficialPdfWithBrowserRun } from "./pdf-browser-extraction";
+import { RIHO_OCR_FIXTURE_BASE64 } from "./ocr-fixture";
 import { postTavilySearch } from "./tavily-search";
 import { appendResearchContinuation, shouldContinueResearchAnswer } from "./research-answer-continuation";
 
@@ -103,6 +104,19 @@ export default {
       const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
       if (limited) return limited;
       return handlePdfProxy(request);
+    }
+
+    if (url.pathname === "/api/ocr-fixture.pdf") {
+      if (request.method !== "GET") return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "GET" });
+      return handleOcrFixturePdf();
+    }
+
+    if (url.pathname === "/api/ocr-self-test") {
+      if (request.method !== "POST") return jsonResponse({ error: "Method not allowed" }, 405, { Allow: "POST" });
+      if (request.headers.get("x-riho-preview-debug") !== "enabled") return jsonResponse({ error: "Not found" }, 404);
+      const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
+      if (limited) return limited;
+      return handleOcrSelfTest(request, env);
     }
 
     if (url.pathname === "/api/pdf-reader") {
@@ -461,14 +475,50 @@ async function handlePdfProxy(request: Request): Promise<Response> {
  * fetched through RIHO's same-origin allowlisted proxy and parsed by pinned
  * PDF.js; no user-submitted page text is trusted on this path.
  */
+function handleOcrFixturePdf(): Response {
+  const binary = atob(RIHO_OCR_FIXTURE_BASE64);
+  const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      "Content-Type": "application/pdf",
+      "Content-Length": String(bytes.byteLength),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> {
+  if (!env.BROWSER) return jsonResponse({ error: "Browser Run is unavailable" }, 503);
+  const fixtureUrl = new URL("/api/ocr-fixture.pdf", request.url).toString();
+  const readerUrl = new URL("/api/pdf-reader?url=" + encodeURIComponent(fixtureUrl), request.url).toString();
+  const extracted = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl);
+  const page = extracted.pages.find(item => item.extractionMethod === "tesseract_ocr");
+  const recognizedText = page?.text || "";
+  return jsonResponse({
+    totalPages: extracted.totalPages,
+    ocrPagesAttempted: extracted.ocrPagesAttempted,
+    ocrPagesSucceeded: extracted.ocrPagesSucceeded,
+    ocrPagesLowConfidence: extracted.ocrPagesLowConfidence,
+    recognizedRiho: /\\bRIHO\\b/iu.test(recognizedText),
+    recognizedTextLength: recognizedText.length,
+    confidence: page?.ocrConfidence ?? null,
+    evidenceEligible: (page?.ocrConfidence ?? 0) >= 85,
+    unreadPages: extracted.unreadPages,
+  });
+}
+
 function handlePdfReaderPage(request: Request): Response {
   const raw = new URL(request.url).searchParams.get("url");
   if (!raw || raw.length > 2048) return jsonResponse({ error: "A valid official PDF URL is required" }, 400);
   let target: URL;
   try { target = new URL(raw); } catch { return jsonResponse({ error: "Invalid PDF URL" }, 400); }
   const host = target.hostname.toLowerCase();
+  const requestOrigin = new URL(request.url).origin;
+  const localOcrFixture = target.origin === requestOrigin && target.pathname === "/api/ocr-fixture.pdf";
   const officialHost = host === "resmigazete.gov.tr" || host.endsWith(".resmigazete.gov.tr") || host.endsWith(".gov.tr");
-  if (target.protocol !== "https:" || !officialHost || target.username || target.password || (target.port && target.port !== "443")) {
+  if (target.protocol !== "https:" || (!officialHost && !localOcrFixture) || target.username || target.password || (target.port && target.port !== "443")) {
     return jsonResponse({ error: "Only official HTTPS .gov.tr PDF sources are supported" }, 403);
   }
 
@@ -489,7 +539,9 @@ let ocrDisabled = false;
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const sourceUrl = new URL(location.href).searchParams.get("url");
     if (!sourceUrl) throw new Error("PDF_URL_MISSING");
-    const pdfUrl = "/api/pdf?url=" + encodeURIComponent(sourceUrl);
+    const parsedSourceUrl = new URL(sourceUrl, location.origin);
+    const isLocalOcrFixture = parsedSourceUrl.origin === location.origin && parsedSourceUrl.pathname === "/api/ocr-fixture.pdf";
+    const pdfUrl = isLocalOcrFixture ? parsedSourceUrl.pathname : "/api/pdf?url=" + encodeURIComponent(sourceUrl);
     const pdf = await window.pdfjsLib.getDocument({
       url: pdfUrl,
       disableRange: true,
