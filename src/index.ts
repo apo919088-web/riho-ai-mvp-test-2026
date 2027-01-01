@@ -2265,7 +2265,14 @@ export function isResearchAnswerComplete(
     const fullCitationLine = findingText.slice(lineStart, lineEnd < 0 ? findingText.length : lineEnd);
     const citationLine = fullCitationLine.toLocaleLowerCase("tr-TR");
     const citationOffset = Math.max(0, (match.index ?? lineStart) - lineStart);
-    const claimText = fullCitationLine.slice(0, citationOffset);
+    // Multiple sources may support the same claim on one line. Do not include
+    // earlier citation URLs in the claim text: percent-encoded URL bytes such
+    // as "%C3" can otherwise be misread as numeric percentage anchors.
+    const firstCitationOffset = fullCitationLine.search(/\[\d+\]\(https?:\/\//u);
+    const claimText = fullCitationLine.slice(
+      0,
+      firstCitationOffset >= 0 ? firstCitationOffset : citationOffset,
+    );
     // Resolve the locator attached to this exact citation, not the first
     // locator on the whole line. Models often cite multiple sources in one
     // sentence, each with a different section heading.
