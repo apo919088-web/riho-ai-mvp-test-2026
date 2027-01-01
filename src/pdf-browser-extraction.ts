@@ -25,11 +25,8 @@ export interface BrowserPdfExtraction {
 /** PDF.js and bounded Tesseract OCR run in managed Browser Run, never in the user's browser. */
 export async function extractOfficialPdfWithBrowserRun(browser: BrowserRunBinding | undefined, readerUrl: string): Promise<BrowserPdfExtraction> {
   if (!browser) throw new Error("BROWSER_RUN_NOT_CONFIGURED");
-  const code = "async ({ page }) => {\\n" +
-    "await page.goto(" + JSON.stringify(readerUrl) + ", { waitUntil: \\"domcontentloaded\\", timeout: 30000 });\\n" +
-    "await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 });\\n" +
-    "return await page.evaluate(() => window.__rihoPdfResult);\\n" +
-    "}";
+  const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
+    ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
   const response = await browser.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
   const sessionId = response.headers.get("cf-browser-session-id");
   try {
