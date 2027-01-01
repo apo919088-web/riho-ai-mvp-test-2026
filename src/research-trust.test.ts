@@ -71,9 +71,9 @@ describe("RIHO research trust", () => {
   });
 
   it("audits only citations whose exact URL, extracted source and locator match", async () => {
-    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
-      verdict: "supported", confidence: 0.93, rationale: "Direct support.", evidence_quotes: ["The support rate is 40%."],
-    }) }) };
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({ items: [{
+      index: 0, verdict: "supported", confidence: 0.93, rationale: "Direct support.", evidence_quotes: ["The support rate is 40%."],
+    }] }) }) };
     const result = await auditCitedResearchClaims(
       ai,
       "The support rate is 40%. [1](https://one.example/doc) (Bölüm: Destek Oranı)",
@@ -96,11 +96,11 @@ describe("RIHO research trust", () => {
   });
 
   it("flags a textual contradiction only when both exact source quotes are present", async () => {
-    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
-      verdict: "contradiction", confidence: 0.94, rationale: "Same period and scope, incompatible status.",
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({ items: [{
+      index: 0, verdict: "contradiction", confidence: 0.94, rationale: "Same period and scope, incompatible status.",
       quote_a: "The programme is open for applications until 30 June 2027.",
       quote_b: "The programme closed for applications on 30 June 2027.",
-    }) }) };
+    }] }) }) };
     const result = await auditCrossSourceTextContradictions(ai, "programme status", [
       { url: "https://one.example/report", extraction_status: "extracted", extracted_content: "The programme is open for applications until 30 June 2027." },
       { url: "https://two.example/report", extraction_status: "extracted", extracted_content: "The programme closed for applications on 30 June 2027." },
@@ -110,11 +110,11 @@ describe("RIHO research trust", () => {
   });
 
   it("fails closed when a model invents source quotes for a contradiction", async () => {
-    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
-      verdict: "contradiction", confidence: 0.99, rationale: "Conflict.",
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({ items: [{
+      index: 0, verdict: "contradiction", confidence: 0.99, rationale: "Conflict.",
       quote_a: "Invented quote A that does not occur.",
       quote_b: "Invented quote B that does not occur.",
-    }) }) };
+    }] }) }) };
     const result = await auditCrossSourceTextContradictions(ai, "topic", [
       { url: "https://one.example", extraction_status: "extracted", extracted_content: "First source factual passage is available." },
       { url: "https://two.example", extraction_status: "extracted", extracted_content: "Second source factual passage is available." },
