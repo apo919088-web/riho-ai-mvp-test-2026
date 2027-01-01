@@ -112,14 +112,16 @@ export function parseSemanticEvidenceBatch(raw: string, tasks: SemanticEvidenceT
     if(!task.passageText.includes(item.evidenceQuote) && !normalizedPassage.includes(normalizedQuote)) return null;
     if(item.normalizedClaim===undefined || !item.normalizedClaim || typeof item.normalizedClaim!=="object" || Array.isArray(item.normalizedClaim)) return null;
     const n=item.normalizedClaim as Record<string,unknown>;
-    if(["entity","predicate","period","geography","unit"].some(key=>typeof n[key]!=="string" || !(n[key] as string).trim()) ||
-      (n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") ||
-      (n.polarity!=="positive" && n.polarity!=="negative" && n.polarity!=="neutral")) return null;
+    if(typeof n.entity!=="string" || !n.entity.trim() || typeof n.predicate!=="string" || !n.predicate.trim()) return null;
+    if(n.value!==undefined && n.value!==null && typeof n.value!=="string" && typeof n.value!=="number") return null;
+    const polarity=n.polarity==="positive" || n.polarity==="negative" || n.polarity==="neutral" ? n.polarity : "neutral";
     const normalizedClaim:SemanticNormalizedClaim={
-      entity:(n.entity as string).trim(),predicate:(n.predicate as string).trim(),
-      period:(n.period as string).trim(),geography:(n.geography as string).trim(),
-      unit:(n.unit as string).trim(),value:n.value as string|number|null,
-      polarity:n.polarity as "positive"|"negative"|"neutral",
+      entity:n.entity.trim(),predicate:n.predicate.trim(),
+      period:typeof n.period==="string" && n.period.trim() ? n.period.trim() : "unspecified",
+      geography:typeof n.geography==="string" && n.geography.trim() ? n.geography.trim() : "unspecified",
+      unit:typeof n.unit==="string" && n.unit.trim() ? n.unit.trim() : "none",
+      value:n.value===undefined ? null : n.value as string|number|null,
+      polarity,
     };
     seen.add(item.claimId);
     parsed.push({claimId:item.claimId,passageId:task.passageId,verdict:item.verdict as SemanticEvidenceVerdict,evidenceQuote:item.evidenceQuote,rationale:item.rationale.trim(),confidence,normalizedClaim});
