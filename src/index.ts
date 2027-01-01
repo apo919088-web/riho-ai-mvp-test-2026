@@ -1609,6 +1609,11 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       extracted_content: null as string | null,
       extraction_status: initialSourceExtractionState(source.url, source.title),
       extraction_error: null as string | null,
+      source_version_status: "not_checked" as string,
+      source_first_seen_at: null as string | null,
+      source_last_checked_at: null as string | null,
+      source_last_changed_at: null as string | null,
+      source_version_error: null as string | null,
     }));
     for (const source of auditedSources) {
       const attached = attachedDocuments.find((document) => {
