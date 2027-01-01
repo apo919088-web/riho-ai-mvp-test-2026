@@ -643,7 +643,8 @@ let unreadPages = [];
             ocrWorker = await window.Tesseract.createWorker("tur+eng", 1, {
               workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/worker.min.js",
               corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
-              langPath: "https://tessdata.projectnaptha.com/4.0.0_fast",
+              // Let Tesseract.js resolve each language from its maintained, language-specific npm data package.
+              // The legacy tessdata.projectnaptha.com host is deprecated and can leave worker initialization pending.
               gzip: true,
               logger: (message) => {
                 const status = String(message && message.status || "progress").replace(/[^a-z0-9_-]/giu, "_").slice(0, 40);
