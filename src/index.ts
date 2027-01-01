@@ -2245,6 +2245,7 @@ type ResearchEvidenceForValidation = {
   title?: string;
   snippet?: string;
   evidence_stage?: string;
+  pdf_ocr_page_confidence?: Record<string, number>;
 };
 
 function normalizeEvidenceLocator(value: string): string {
@@ -2584,6 +2585,26 @@ export function isResearchAnswerComplete(
           citedEvidenceExcerpt = citedEvidenceExcerpt.slice(pageStart, nextPage < 0 ? undefined : nextPage);
         }
         if (hasUnsupportedNumericEvidenceAnchor(claimText, citedEvidenceExcerpt)) return fail("unsupported_numeric_claim");
+        if (citedPdfPage) {
+          const ocrConfidence = actualSource.pdf_ocr_page_confidence?.[citedPdfPage];
+          if (ocrConfidence !== undefined && ocrConfidence < 85) return fail("pdf_ocr_confidence_below_threshold");
+          if (ocrConfidence !== undefined && /\\d/u.test(claimText)) {
+            const lineMatches = [...fullCitationLine.matchAll(/\\[(\\d+)\\]\\(https?:\\/\\//gu)];
+            const hasNonOcrCorroboration = lineMatches.some((otherMatch) => {
+              if (otherMatch[1] === match[1]) return false;
+              const otherRegistered = registerEntries.get(otherMatch[1]);
+              const otherSource = otherRegistered?.source;
+              if (!otherSource) return false;
+              const otherStart = (otherMatch.index ?? 0) + otherMatch[0].length;
+              const otherIndex = lineMatches.findIndex((candidate) => candidate.index === otherMatch.index);
+              const nextOther = lineMatches[otherIndex + 1];
+              const otherSuffix = fullCitationLine.slice(otherStart, nextOther?.index);
+              const otherPage = otherSuffix.match(/pdf\\s*s\\.?\\s*(\\d+)/iu)?.[1];
+              return !otherPage || otherSource.pdf_ocr_page_confidence?.[otherPage] === undefined;
+            });
+            if (!hasNonOcrCorroboration) return fail("ocr_numeric_claim_requires_non_ocr_corroboration");
+          }
+        }
         // A citation must share at least one substantive topic term with its exact excerpt.
         // This lexical gate is a conservative filter, not semantic entailment or independent corroboration.
         if (!claimExplicitlyUnverified && !hasLexicalEvidenceAnchor(claimText, citedEvidenceExcerpt)) {
