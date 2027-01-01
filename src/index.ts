@@ -1213,7 +1213,7 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
         max_tokens: 4096,
         stream: false,
       });
-      const raw = result.choices?.[0]?.message?.content;
+      const raw = result.choices?.[0]?.message?.content ?? result.response ?? "";
       if (typeof raw !== "string") return { status: "unavailable", complete: false, reason: "model_output_missing", taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10), assessments: [], contradictions: [] };
       const parsed = parseSemanticEvidenceBatch(raw, batch);
       if (!parsed) return { status: "unavailable", complete: false, reason: "invalid_model_output_batch", taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10), assessments: [], contradictions: [] };
