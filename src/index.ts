@@ -2392,16 +2392,7 @@ export function extractEvidenceLocatorExcerpt(extractedContent: string, locator:
     return lines.slice(headingIndex, end).join("\n");
   }
 
-  let end = headingIndex + 1;
-  let sawBody = false;
-  for (let index = headingIndex + 1; index < lines.length && index - headingIndex <= 20; index += 1) {
-    if (lines[index].trim()) {
-      sawBody = true;
-      end = index + 1;
-    } else if (sawBody) {
-      break;
-    }
-  }
+  const end = Math.min(lines.length, headingIndex + 21);
   return lines.slice(headingIndex, end).join("\n");
 }
 
