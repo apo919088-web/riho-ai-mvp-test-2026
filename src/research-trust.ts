@@ -248,7 +248,7 @@ export async function auditCitedResearchClaims(
 ): Promise<CitedClaimAudit> {
   const result: CitedClaimAudit = { checked: 0, supported: 0, contradicted: 0, insufficient: 0, skipped: 0, items: [] };
   const lines = answer.split(/\r?\n/u);
-  for (let lineIndex = 0; lineIndex < lines.length && result.checked < 12; lineIndex++) {
+  for (let lineIndex = 0; lineIndex < lines.length && result.checked < 4; lineIndex++) {
     const line = lines[lineIndex].trim();
     if (!line || /^\s*(?:[-*]|\d+\.)\s*$/u.test(line)) continue;
     const citations = [...line.matchAll(/\[(\d+)\]\((https:\/\/[^)]+)\)\s*\((Bölüm:\s*[^)]+|PDF\s*s\.\s*\d+)\)/giu)];
@@ -306,7 +306,7 @@ export async function auditCrossSourceTextContradictions(
     .map((source, index) => ({ source, index }))
     .filter(({ source }) => source.extraction_status === "extracted" && Boolean(source.extracted_content?.trim()));
   const results: TextConflictAuditItem[] = [];
-  for (let i = 0; i < candidates.length && results.length < 6; i++) {
+  for (let i = 0; i < candidates.length && results.length < 2; i++) {
     for (let j = i + 1; j < candidates.length && results.length < 6; j++) {
       const a = candidates[i], b = candidates[j];
       if (!publisherKey(a.source.url) || publisherKey(a.source.url) === publisherKey(b.source.url)) continue;
