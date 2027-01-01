@@ -230,12 +230,12 @@ describe("grouped citation numeric-anchor isolation", () => {
       "",
       "### Kaynak Kaydı",
       ...urls.map((url, index) => `[${index + 1}](${url}) — Fotosentez kimyasal denklem kaynağı. Tarih: tespit edilmedi; Kanıt aşaması: research; Okuma durumu: extracted; İncelenen bölüm/sayfa: Kimyasal Denklem.`),
-    ].join("\\n");
+    ].join("\n");
     const sources = urls.map((url) => ({
       url,
       source_type: "research_source",
       extraction_status: "extracted",
-      extracted_content: "# Kimyasal Denklem\\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.",
+      extracted_content: "# Kimyasal Denklem\nFotosentezin kimyasal denklemi 6CO2 + 6H2O → C6H12O6 + 6O2 şeklindedir.",
     }));
     expect(isResearchAnswerComplete(report, true, sources)).toBe(true);
   });
