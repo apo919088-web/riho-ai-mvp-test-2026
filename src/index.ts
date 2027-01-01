@@ -1215,8 +1215,17 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
           max_tokens: 4096,
           stream: false,
         });
-        const raw = result.choices?.[0]?.message?.content ?? result.response ?? "";
-        if (typeof raw !== "string") return { ok: false as const, reason: "model_output_missing" as const, parsed: null };
+        const aiResponse = result as unknown as {
+          choices?: Array<{ message?: { content?: unknown } }>;
+          response?: unknown;
+          result?: { choices?: Array<{ message?: { content?: unknown } }>; response?: unknown };
+        };
+        const raw = aiResponse.choices?.[0]?.message?.content ?? aiResponse.response ??
+          aiResponse.result?.choices?.[0]?.message?.content ?? aiResponse.result?.response ?? "";
+        if (typeof raw !== "string") {
+          const shape = result && typeof result === "object" ? Object.keys(result).join("_").slice(0,80) : "no_object";
+          return { ok: false as const, reason: ("model_output_missing_" + shape) as const, parsed: null };
+        }
         const parsed = parseSemanticEvidenceBatch(raw, batch);
         if (!parsed) return { ok: false as const, reason: "invalid_model_output_batch" as const, parsed: null };
         return { ok: true as const, reason: null, parsed };
