@@ -1904,7 +1904,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       return source;
     });
 
-    const freshnessPolicyMaxAgeDays = /(?:bugün|şu an|anlık|güncel|yürürlükte|mevzuat|başvuru|son tarih|tarife|fiyat|kur|piyasa|2026|2027)/iu.test(query) ? 7 : 365;
+    const freshnessPolicyMaxAgeDays = /(?:bugün|şu an|anlık|güncel|en son|son gelişme|today|latest|current price|exchange rate|market|başvuru|son tarih|tarife|fiyat|kur|piyasa)/iu.test(query)
+      ? 7
+      : /(?:yürürlükte|mevzuat|kanun|yönetmelik|resmî gazete|current law|regulation)/iu.test(query) ? 30 : 365;
     const freshnessCheckedAt = new Date(sourceVersionCheckedAt).toISOString();
     const claimDomain = /(?:kanun|mevzuat|yönetmelik|resmî gazete|hukuk|law|regulation)/iu.test(query)
       ? "law" as const
