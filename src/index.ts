@@ -2049,6 +2049,9 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
           (pdfReaderRequiredCount > 0 ? pdfReaderRequiredCount + " PDF kaynak sayfa bazlı okuyucu bekliyor. " : "") +
           (researchQuality.incomplete.length > 0
             ? "Kritik kanıt kontrolleri eksik: " + researchQuality.incomplete.map((item) => item.label).join(", ") + ". "
+            : "") +
+          (semanticAuditIncomplete
+            ? "Anlamsal iddia-kaynak denetimi en az bir iddiayı destekleyemedi, çelişki buldu veya yeterli alıntı bulamadı; bu iddialar doğrulanmış sonuç sayılmadı. "
             : "")
         : "Yanıt, getirilen web kaynakları temel alınarak oluşturuldu; kaynaklar bağımsız olarak doğrulanmadı.",
       partial: partialResearch,
