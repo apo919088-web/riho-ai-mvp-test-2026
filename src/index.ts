@@ -496,7 +496,7 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
   let sessionId: string | null = null;
   try {
     const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
-      ", { waitUntil: \\"domcontentloaded\\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
+      ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
     const response = await env.BROWSER.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
     sessionId = response.headers.get("cf-browser-session-id");
     if (!response.ok) throw new Error("BROWSER_RUN_HTTP_" + response.status);
