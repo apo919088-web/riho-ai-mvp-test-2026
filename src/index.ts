@@ -1147,7 +1147,7 @@ function repairCitationLocators(answer: string, sources: Array<{ url: string; ex
     .replace(/\r\n?/g, "\n")
     .split("\n")
     .map(line => line.trim().replace(/^\s*#{1,6}\s*/u, ""))
-    .filter(line => line.length >= 20 && line.length <= 180 && !/^https?:\/\//iu.test(line));
+    .filter(line => line.length >= 20 && line.length <= 180 && !/[()]/u.test(line) && !/^https?:\/\//iu.test(line));
   const bestLocator = (claim: string, content: string): string | null => {
     const stop = new Set(["about","after","also","and","are","from","into","that","the","this","with","what","when","where","which","while","yani","icin","olan","olarak","gore","daha","kadar","bir","ile","ve","veya","icin","nasıl","nedir"]);
     const claimTokens = new Set(normalizeEvidenceLocator(claim).match(/[a-z0-9]{3,}/gu)?.filter(token => !stop.has(token)) || []);
@@ -1173,8 +1173,9 @@ function repairCitationLocators(answer: string, sources: Array<{ url: string; ex
         try { return new URL(item.url).toString() === new URL(rawUrl.replace(/&amp;/gu, "&")).toString(); } catch { return false; }
       });
       if (!source || source.extraction_status !== "extracted" || !source.extracted_content) return whole;
-      if (locator && /pdf\s*s\.?\s*\d+/iu.test(locator)) return whole;
-      if (locator && extractEvidenceLocatorExcerpt(source.extracted_content, locator)) return whole;
+      const normalizedLocator = locator?.replace(/^\s*(?:bölüm|başlık)\s*:\s*/iu, "").trim();
+      if (normalizedLocator && /pdf\s*s\.?\s*\d+/iu.test(normalizedLocator)) return whole;
+      if (normalizedLocator && extractEvidenceLocatorExcerpt(source.extracted_content, normalizedLocator)) return whole;
       const replacement = bestLocator(claimText, source.extracted_content);
       return replacement ? "[" + _number + "](" + rawUrl + ") (" + replacement + ")" : whole;
     });
