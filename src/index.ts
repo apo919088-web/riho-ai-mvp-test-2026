@@ -1978,8 +1978,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       source.freshness_checked_at = freshnessCheckedAt;
       source.freshness_policy_max_age_days = freshnessPolicyMaxAgeDays;
       source.source_competence = sourceCompetence(
-        source.source_type === "government_domain" ? "primary_authority" :
-          source.source_type === "secondary" ? "reporting" : "unknown",
+        source.source_type === "government_domain" ? "primary_authority" : "unknown",
         claimDomain,
       );
     }
