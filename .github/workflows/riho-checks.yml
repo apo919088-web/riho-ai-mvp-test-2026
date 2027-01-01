@@ -12,6 +12,11 @@ on:
       - feature/ruvector-wasm-compatibility
   workflow_dispatch:
 
+# Keep Preview Browser Run jobs serialized across commits for this PR.
+concurrency:
+  group: riho-ai-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   issues: read
