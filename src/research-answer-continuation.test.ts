@@ -15,8 +15,18 @@ describe("bounded research answer continuation", () => {
     expect(shouldContinueResearchAnswer(undefined, ["unfinished_ending"], 0)).toBe(true);
   });
 
-  it("does not retry unrelated validation failures", () => {
-    expect(shouldContinueResearchAnswer("stop", ["missing_source_register_heading"], 0)).toBe(false);
+  it("continues when a normal model stop omits mandatory report sections", () => {
+    expect(shouldContinueResearchAnswer("stop", ["missing_limits_section"], 0)).toBe(true);
+    expect(shouldContinueResearchAnswer("stop", ["missing_source_register_heading"], 0)).toBe(true);
+    expect(shouldContinueResearchAnswer("stop", ["missing_evidence_status_table"], 0)).toBe(true);
+    expect(shouldContinueResearchAnswer("stop", ["empty_source_register"], 0)).toBe(true);
+    expect(shouldContinueResearchAnswer("stop", ["required_section_missing"], 0)).toBe(true);
+  });
+
+  it("does not retry evidence or citation failures that continuation cannot resolve", () => {
+    expect(shouldContinueResearchAnswer("stop", ["missing_official_topic_evidence"], 0)).toBe(false);
+    expect(shouldContinueResearchAnswer("stop", ["unsupported_numeric_claim"], 0)).toBe(false);
+    expect(shouldContinueResearchAnswer("stop", ["source_register_url_mismatch_source_2"], 0)).toBe(false);
   });
 
   it("enforces the bounded retry count", () => {
