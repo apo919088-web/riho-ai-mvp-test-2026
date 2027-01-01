@@ -22,6 +22,16 @@ describe("RIHO research trust", () => {
     expect(result.evidence_quotes).toHaveLength(1);
   });
 
+  it("rejects a semantic verdict whose supporting quote is absent from the exact excerpt", async () => {
+    const ai = { run: vi.fn().mockResolvedValue({ response: JSON.stringify({
+      verdict: "supported", confidence: 0.99, rationale: "The passage supports it.",
+      evidence_quotes: ["This invented sentence is not in the source."],
+    }) }) };
+    const result = await assessClaimSupport(ai, "The grant is 40%.", "The source says the grant is 30%.");
+    expect(result.verdict).toBe("insufficient");
+    expect(result.evidence_quotes).toHaveLength(0);
+  });
+
   it("rejects untrusted or oversized OCR image inputs before model invocation", async () => {
     const ai = { run: vi.fn() };
     expect(await ocrRenderedPdfPage(ai, "https://attacker.example/image.png")).toMatchObject({ status: "ocr_failed" });
