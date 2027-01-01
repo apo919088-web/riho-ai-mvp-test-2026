@@ -40,7 +40,7 @@ describe("server-controlled PDF Browser Run extraction", () => {
       ocrFailure: null,
     });
     expect(script).toHaveBeenCalledOnce();
-    expect(script.mock.calls[0][1]).toMatchObject({ library: "playwright", timeout: 60000 });
+    expect(script.mock.calls[0][1]).toMatchObject({ library: "playwright", timeout: 120000, keepAlive: 120000 });
     expect(closeSession).toHaveBeenCalledWith("session-test");
   });
 
