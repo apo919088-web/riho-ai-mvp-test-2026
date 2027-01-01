@@ -1187,6 +1187,9 @@ export function repairCitationLocators(answer: string, sources: Array<{ url: str
 async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>, env: Env): Promise<{
   status: "passed" | "insufficient" | "conflicted" | "unavailable" | "no_cited_passages";
   complete: boolean;
+  reason: string | null;
+  taskCount: number;
+  batchCount: number;
   assessments: Array<{ claimId: string; claimText: string; sourceUrl: string; passageId: string; verdict: string; evidenceQuote: string; confidence: number; rationale: string }>;
   contradictions: Array<ReturnType<typeof detectClaimContradictions>[number] & { leftClaimText: string; rightClaimText: string; leftSourceUrl: string; rightSourceUrl: string }>;
 }> {
@@ -1233,19 +1236,19 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
     }));
     const supported = semanticEvidencePasses(parsedAssessments);
     if (contradictions.length) return {
-      status: "conflicted", complete: false,
+      status: "conflicted", complete: false, reason: null, taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10),
       assessments: parsedAssessments.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", sourceUrl: taskById.get(claimId)?.sourceUrl || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions,
     };
     return {
       status: supported ? "passed" : "insufficient",
-      complete: supported,
+      complete: supported, reason: null, taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10),
       assessments: parsedAssessments.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", sourceUrl: taskById.get(claimId)?.sourceUrl || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions: [],
     };
   } catch (error) {
     console.error("Semantic evidence review unavailable:", error);
-    return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+    return { status: "unavailable", complete: false, reason: "model_call_failed", taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10), assessments: [], contradictions: [] };
   }
 }
 
