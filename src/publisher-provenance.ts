@@ -37,3 +37,29 @@ export function sourceCompetence(sourceClass: PublisherRecord["sourceClass"], cl
   if (sourceClass === "primary_authority" || sourceClass === "primary_data") return "medium";
   return "unknown";
 }
+
+export type PublisherIndependenceSummary = {
+  distinctDomains: number;
+  independentPairs: number;
+  dependentPairs: number;
+  unknownPairs: number;
+  status: "independence_established" | "some_dependencies_detected" | "independence_unknown";
+};
+/** Domain diversity is not editorial independence. Missing lineage stays unknown. */
+export function summarizePublisherIndependence(sources: PublisherRecord[]): PublisherIndependenceSummary {
+  const domains = new Set(sources.map((source) => registrableDomain(source.url)).filter(Boolean));
+  let independentPairs = 0, dependentPairs = 0, unknownPairs = 0;
+  for (let i=0;i<sources.length;i++) for (let j=i+1;j<sources.length;j++) {
+    const status=assessPublisherIndependence(sources[i],sources[j]);
+    if(status==="independent") independentPairs++;
+    else if(status==="dependent") dependentPairs++;
+    else unknownPairs++;
+  }
+  return {
+    distinctDomains:domains.size,
+    independentPairs,
+    dependentPairs,
+    unknownPairs,
+    status:independentPairs>0?"independence_established":dependentPairs>0?"some_dependencies_detected":"independence_unknown",
+  };
+}
