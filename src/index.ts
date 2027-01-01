@@ -1177,7 +1177,7 @@ export function containsHistoricalDateDeflection(answer: string, currentDate = n
   const currentYear = currentDate.getUTCFullYear();
   // Reject claims that the current year is still future or not officially announced.
   const staleCurrentYearClaim = currentYear >= 2026 &&
-    new RegExp("2026[^.\n]{0,220}(?:henuz[^.\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis)|gelecek donem)", "u").test(normalized);
+    new RegExp("2026[^.\\n]{0,220}(?:henuz[^.\\n]{0,100}(?:gelmedi|gerceklesmemis|olusturulmamis|yayinlanmamis|ilan edilmemis)|gelecek donem)", "u").test(normalized);
   // Reject an explicit stale year presented as the current date.
   const stalePresentYearClaim = [...normalized.matchAll(/su an itibariyla[^.\n]{0,100}\b(20\d{2})\s*yili?/gu)]
     .some((match) => Number(match[1]) < currentYear);
@@ -1953,7 +1953,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       item.startsWith("missing_concrete_citation_location")
     )) {
       const exactSourceMap = auditedSources.map((source, index) => {
-        const extractedText = (source.extracted_content || "").replace(/\\r\n|\n|\\r/g, "\n").replace(/\\r\n?/g, "\n");
+        const extractedText = (source.extracted_content || "").replace(/\\r\\n|\\n|\\r/g, "\n").replace(/\\r\n?/g, "\n");
         const headings = extractedText.split("\n")
           .map((line) => line.match(/^\s*#{1,6}\s+(.+?)\s*#*\s*$/u)?.[1]?.trim())
           .filter((heading): heading is string => Boolean(heading))
