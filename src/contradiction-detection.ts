@@ -6,7 +6,7 @@ export type NormalizedClaim = {
   geography: string;
   unit: string;
   value?: string | number | null;
-  polarity: "positive" | "negative";
+  polarity: "positive" | "negative" | "neutral";
   passageId: string;
 };
 export type ClaimConflict = { leftClaimId: string; rightClaimId: string; kind: "opposite_polarity" | "different_value" | "source_disagreement"; passageIds: [string,string] };
