@@ -26,8 +26,8 @@ export interface BrowserPdfExtraction {
 export async function extractOfficialPdfWithBrowserRun(browser: BrowserRunBinding | undefined, readerUrl: string): Promise<BrowserPdfExtraction> {
   if (!browser) throw new Error("BROWSER_RUN_NOT_CONFIGURED");
   const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
-    ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
-  const response = await browser.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
+    ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 110000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
+  const response = await browser.script(code, { library: "playwright", timeout: 120000, keepAlive: 120000 });
   const sessionId = response.headers.get("cf-browser-session-id");
   try {
     if (!response.ok) throw new Error("BROWSER_RUN_HTTP_" + response.status);
