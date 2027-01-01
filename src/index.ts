@@ -496,7 +496,7 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
   let sessionId: string | null = null;
   try {
     const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
-      ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
+      ", { waitUntil: \"domcontentloaded\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }).catch(() => null); return await page.evaluate(() => window.__rihoPdfResult); }";
     const response = await env.BROWSER.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
     sessionId = response.headers.get("cf-browser-session-id");
     if (!response.ok) { const detail = (await response.text().catch(() => "")).slice(0, 800); throw new Error("BROWSER_RUN_HTTP_" + response.status + (detail ? ": " + detail : "")); }
@@ -568,7 +568,7 @@ function handlePdfReaderPage(request: Request): Response {
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/tesseract.min.js"></script>
 <script>
-window.__rihoPdfResult = { done: false };
+window.__rihoPdfResult = { done: false, stage: "boot" };
 let ocrWorker = null;
 let ocrDisabled = false;
 let ocrPagesAttempted = 0;
@@ -579,6 +579,7 @@ let unreadPages = [];
 (async () => {
   try {
     if (!window.pdfjsLib) throw new Error("PDFJS_LOAD_FAILED");
+    window.__rihoPdfResult.stage = "pdfjs_ready";
     window.pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const sourceUrl = new URL(location.href).searchParams.get("url");
@@ -586,6 +587,7 @@ let unreadPages = [];
     const parsedSourceUrl = new URL(sourceUrl, location.origin);
     const isLocalOcrFixture = parsedSourceUrl.origin === location.origin && parsedSourceUrl.pathname === "/api/ocr-fixture.pdf";
     const pdfUrl = isLocalOcrFixture ? parsedSourceUrl.pathname : "/api/pdf?url=" + encodeURIComponent(sourceUrl);
+    window.__rihoPdfResult.stage = "loading_pdf";
     const pdf = await window.pdfjsLib.getDocument({
       url: pdfUrl,
       disableRange: true,
@@ -595,6 +597,7 @@ let unreadPages = [];
     if (!Number.isInteger(pdf.numPages) || pdf.numPages < 1 || pdf.numPages > 500) {
       throw new Error("PDF_PAGE_COUNT_UNSUPPORTED");
     }
+    window.__rihoPdfResult.stage = "pdf_loaded";
     const pages = [];
     unreadPages = [];
     let totalChars = 0;
@@ -605,6 +608,7 @@ let unreadPages = [];
         for (let remaining = pageNumber; remaining <= maxPages; remaining++) unreadPages.push(remaining);
         break;
       }
+      window.__rihoPdfResult.stage = "extracting_page_" + pageNumber;
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
       const text = content.items
@@ -621,6 +625,7 @@ let unreadPages = [];
         try {
           ocrPagesAttempted++;
           if (!ocrWorker) {
+            window.__rihoPdfResult.stage = "starting_ocr_worker";
             ocrWorker = await window.Tesseract.createWorker("tur+eng", 1, {
               workerPath: "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/7.0.0/worker.min.js",
               corePath: "https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
@@ -638,7 +643,9 @@ let unreadPages = [];
             unreadPages.push(pageNumber);
             continue;
           }
+          window.__rihoPdfResult.stage = "rendering_page_" + pageNumber;
           await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+          window.__rihoPdfResult.stage = "recognizing_page_" + pageNumber;
           const recognized = await ocrWorker.recognize(canvas);
           const ocrText = String(recognized.data.text || "").replace(/\s+/g, " ").trim();
           const confidence = Number(recognized.data.confidence);
@@ -678,6 +685,7 @@ let unreadPages = [];
     if (!pages.length) throw new Error("PDF_TEXT_NOT_FOUND_OCR_REQUIRED");
     window.__rihoPdfResult = {
       done: true,
+      stage: "done",
       totalPages: pdf.numPages,
       pages,
       unreadPages: [...new Set(unreadPages)].sort((a, b) => a - b),
@@ -687,6 +695,7 @@ let unreadPages = [];
     if (ocrWorker) await ocrWorker.terminate().catch(() => undefined);
     window.__rihoPdfResult = {
       done: true,
+      stage: "failed",
       error: error instanceof Error ? error.message : "PDF_BROWSER_PARSE_FAILED",
       ocrPagesAttempted, ocrPagesSucceeded, ocrPagesLowConfidence, ocrFailure,
       unreadPages,
