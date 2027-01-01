@@ -1085,8 +1085,8 @@ export async function mapWithConcurrency<T, R>(
 async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: string; extraction_status: string; extracted_content?: string | null }>, env: Env): Promise<{
   status: "passed" | "insufficient" | "conflicted" | "unavailable" | "no_cited_passages";
   complete: boolean;
-  assessments: Array<{ claimId: string; passageId: string; verdict: string; confidence: number; rationale: string }>;
-  contradictions: ReturnType<typeof detectClaimContradictions>;
+  assessments: Array<{ claimId: string; claimText: string; passageId: string; verdict: string; evidenceQuote: string; confidence: number; rationale: string }>;
+  contradictions: Array<ReturnType<typeof detectClaimContradictions>[number] & { leftClaimText: string; rightClaimText: string }>;
 }> {
   const tasks = buildSemanticEvidenceTasks(answer, sources, 20);
   if (!tasks.length) {
@@ -1108,15 +1108,20 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
     if (typeof raw !== "string") return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
     const parsed = parseSemanticEvidenceBatch(raw, tasks);
     if (!parsed) return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+    const taskById = new Map(tasks.map(task => [task.claimId, task]));
     const contradictions = detectClaimContradictions(parsed.flatMap(item => item.normalizedClaim ? [{
       id: item.claimId,
       passageId: item.passageId,
       ...item.normalizedClaim,
-    }] : []));
+    }] : [])).map(conflict => ({
+      ...conflict,
+      leftClaimText: taskById.get(conflict.leftClaimId)?.claimText || "",
+      rightClaimText: taskById.get(conflict.rightClaimId)?.claimText || "",
+    }));
     const supported = semanticEvidencePasses(parsed);
     if (contradictions.length) return {
       status: "conflicted", complete: false,
-      assessments: parsed.map(({ claimId, passageId, verdict, confidence, rationale }) => ({ claimId, passageId, verdict, confidence, rationale })),
+      assessments: parsed.map(({ claimId, passageId, verdict, evidenceQuote, confidence, rationale }) => ({ claimId, claimText: taskById.get(claimId)?.claimText || "", passageId, verdict, evidenceQuote, confidence, rationale })),
       contradictions,
     };
     return {
