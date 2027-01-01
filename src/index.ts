@@ -2354,7 +2354,11 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       return jsonResponse({ error: "Invalid JSON body" }, 400);
     }
     console.error("Error processing research request:", error);
-    return jsonResponse({ error: "Research request failed" }, 500);
+    const debugError = error instanceof Error ? (error.name + ": " + error.message).slice(0,300) : "Unknown error";
+    return jsonResponse({
+      error: "Research request failed",
+      ...(request.headers.get("x-riho-preview-debug") === "enabled" ? { debug_error: debugError } : {}),
+    }, 500);
   }
 }
 
