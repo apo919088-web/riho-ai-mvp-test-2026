@@ -494,7 +494,9 @@ window.__rihoPdfResult = { done: false };
     }
     const pages = [];
     const unreadPages = [];
+    const ocrImages = [];
     let totalChars = 0;
+    let totalImageChars = 0;
     const maxPages = Math.min(pdf.numPages, 40);
     for (let pageNumber = 1; pageNumber <= maxPages; pageNumber++) {
       if (totalChars >= 36000) {
@@ -510,7 +512,31 @@ window.__rihoPdfResult = { done: false };
         .replace(/\s+/g, " ")
         .trim();
       if (!text) {
-        unreadPages.push(pageNumber);
+        // Render at a bounded scale. Only the first eight image-only pages are
+        // sent to the Worker for OCR; images never come from the user browser.
+        if (ocrImages.length < 8) {
+          const viewport = page.getViewport({ scale: 1.35 });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.min(1800, Math.ceil(viewport.width));
+          canvas.height = Math.min(2400, Math.ceil(viewport.height));
+          const context = canvas.getContext("2d", { alpha: false });
+          if (context) {
+            await page.render({ canvasContext: context, viewport }).promise;
+            const image = canvas.toDataURL("image/jpeg", 0.68);
+            totalImageChars += image.length;
+            if (image.length <= 1500000 && totalImageChars <= 8000000) {
+              ocrImages.push({ pageNumber, image });
+            } else {
+              unreadPages.push(pageNumber);
+            }
+          } else {
+            unreadPages.push(pageNumber);
+          }
+          canvas.width = 0;
+          canvas.height = 0;
+        } else {
+          unreadPages.push(pageNumber);
+        }
         continue;
       }
       const remaining = 36000 - totalChars;
@@ -522,11 +548,12 @@ window.__rihoPdfResult = { done: false };
     if (pdf.numPages > maxPages) {
       for (let remaining = maxPages + 1; remaining <= pdf.numPages; remaining++) unreadPages.push(remaining);
     }
-    if (!pages.length) throw new Error("PDF_TEXT_NOT_FOUND_OCR_REQUIRED");
+    if (!pages.length && !ocrImages.length) throw new Error("PDF_TEXT_NOT_FOUND_OCR_REQUIRED");
     window.__rihoPdfResult = {
       done: true,
       totalPages: pdf.numPages,
       pages,
+      ocrImages,
       unreadPages: [...new Set(unreadPages)].sort((a, b) => a - b)
     };
   } catch (error) {
@@ -637,7 +664,7 @@ async function handleDocumentRequest(request: Request, env: Env): Promise<Respon
     try {
       const readerUrl = new URL("/api/pdf-reader", request.url);
       readerUrl.searchParams.set("url", documentUrl.toString());
-      const serverPdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString());
+      const serverPdf = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl.toString(), env.AI);
       pages = serverPdf.pages;
       declaredTotalPages = serverPdf.totalPages;
       unreadPages = serverPdf.unreadPages;
