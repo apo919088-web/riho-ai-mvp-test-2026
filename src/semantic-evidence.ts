@@ -26,7 +26,7 @@ function passageForLocator(content: string, suffix: string): { id: string; text:
   }
   const heading = suffix.match(/\(\s*(?:bölüm|başlık)\s*:\s*([^.;|)]+)\s*\)|\(\s*([^()]+?)\s*\)/iu)?.slice(1).find(Boolean)?.trim();
   if (!heading) return null;
-  const lines = content.replace(/\r\n?/gu,"\n").split("\n");
+  const lines = content.replace(/\\r\\n|\\n|\\r/gu,"\n").replace(/\r\n?/gu,"\n").split("\n");
   const target = normalize(heading);
   const start = lines.findIndex(line => normalize(line.replace(/^\s*#{1,6}\s*/u,"")).includes(target));
   if (start < 0) return null;
