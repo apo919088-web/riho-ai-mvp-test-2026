@@ -8,7 +8,7 @@ import { hasIncompleteYekdemTariffCoverage, hasYekdemPriceUnitMismatch } from ".
 import { buildResearchQualityPlan, evaluateResearchQuality, hasGenericTopicMatch, isSocialPlatformSource } from "./research-quality";
 import { hasLexicalEvidenceAnchor } from "./claim-evidence";
 import { summarizePublisherIndependence, sourceCompetence } from "./publisher-provenance";
-import { buildSemanticEvidenceTasks, detectSemanticSourceDisagreements, parseSemanticEvidenceBatch, semanticEvidencePasses } from "./semantic-evidence";
+import { buildSemanticEvidenceTasks, detectSemanticSourceDisagreements, parseSemanticEvidenceBatch, semanticEvidencePasses, type SemanticEvidenceTask } from "./semantic-evidence";
 import { detectClaimContradictions } from "./contradiction-detection";
 import { assessSourceFreshness } from "./research-freshness";
 import { resolveChatProvider } from "./integrations/provider-policy";
