@@ -80,13 +80,16 @@ export async function assessClaimSupport(
       ? parsed.evidence_quotes.filter((q): q is string => typeof q === "string" && q.length > 0 && q.length <= 500).slice(0, 3)
       : [];
     const verdict = parsed.verdict as ClaimAssessment["verdict"];
-    // Model confidence is not calibrated proof. Only high-confidence results
-    // may be surfaced as a candidate; low confidence remains insufficient.
+    const normalizeQuote = (value: string) => value.toLocaleLowerCase("tr-TR").replace(/\\s+/gu, " ").trim();
+    const hasVerbatimQuote = quotes.some((quote) => normalizeQuote(excerpt).includes(normalizeQuote(quote)));
+    // Model confidence is not calibrated proof. A positive/negative verdict
+    // also needs at least one verbatim quote present in the exact excerpt.
+    const accepted = confidence >= 0.82 && (verdict === "insufficient" || hasVerbatimQuote);
     return {
-      verdict: confidence >= 0.82 ? verdict : "insufficient",
+      verdict: accepted ? verdict : "insufficient",
       confidence,
       rationale: typeof parsed.rationale === "string" ? parsed.rationale.slice(0, 600) : "Model gerekçesi sunulmadı.",
-      evidence_quotes: quotes,
+      evidence_quotes: hasVerbatimQuote ? quotes : [],
     };
   } catch {
     return failClosed;
