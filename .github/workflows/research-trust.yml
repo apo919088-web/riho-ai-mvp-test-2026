@@ -95,7 +95,7 @@ jobs:
       - name: Run exact Preview research and optional PDF OCR acceptance
         env:
           PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
-          PDF_URL: ${{ secrets.RIHO_OCR_ACCEPTANCE_PDF_URL }}
-          REQUIRE_OCR: ${{ vars.RIHO_REQUIRE_OCR_ACCEPTANCE }}
+          PDF_URL: ${{ secrets.RIHO_OCR_ACCEPTANCE_PDF_URL || 'https://www.devletarsivleri.gov.tr/cdn?fileId=198' }}
+          REQUIRE_OCR: "true"
         run: node scripts/research-trust-preview-acceptance.mjs
 
