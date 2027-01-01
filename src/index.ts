@@ -1191,9 +1191,9 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
   contradictions: Array<ReturnType<typeof detectClaimContradictions>[number] & { leftClaimText: string; rightClaimText: string; leftSourceUrl: string; rightSourceUrl: string }>;
 }> {
   const tasks = buildSemanticEvidenceTasks(answer, sources, 41);
-  if (tasks.length > 40) return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+  if (tasks.length > 40) return { status: "unavailable", complete: false, reason: "task_limit_exceeded", taskCount: tasks.length, batchCount: 0, assessments: [], contradictions: [] };
   if (!tasks.length) {
-    return { status: "no_cited_passages", complete: false, assessments: [], contradictions: [] };
+    return { status: "no_cited_passages", complete: false, reason: "no_cited_passages", taskCount: 0, batchCount: 0, assessments: [], contradictions: [] };
   }
   try {
     const parsedAssessments: NonNullable<ReturnType<typeof parseSemanticEvidenceBatch>> = [];
@@ -1211,9 +1211,9 @@ async function runSemanticEvidenceReview(answer: string, sources: Array<{ url: s
         stream: false,
       });
       const raw = result.choices?.[0]?.message?.content;
-      if (typeof raw !== "string") return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+      if (typeof raw !== "string") return { status: "unavailable", complete: false, reason: "model_output_missing", taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10), assessments: [], contradictions: [] };
       const parsed = parseSemanticEvidenceBatch(raw, batch);
-      if (!parsed) return { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+      if (!parsed) return { status: "unavailable", complete: false, reason: "invalid_model_output_batch", taskCount: tasks.length, batchCount: Math.ceil(tasks.length/10), assessments: [], contradictions: [] };
       parsedAssessments.push(...parsed);
     }
     const taskById = new Map(tasks.map(task => [task.claimId, task]));
@@ -2055,7 +2055,7 @@ async function handleResearchRequestCore(request: Request, env: Env): Promise<Re
       evidence_stage: classifyResearchEvidence(source.title, source.snippet + " " + (source.extracted_content || ""), source.url),
     }));
     let researchAnswer = suppressFalseFutureDateReport(generatedResearchAnswer);
-    let semanticEvidenceReview: Awaited<ReturnType<typeof runSemanticEvidenceReview>> = { status: "unavailable", complete: false, assessments: [], contradictions: [] };
+    let semanticEvidenceReview: Awaited<ReturnType<typeof runSemanticEvidenceReview>> = { status: "unavailable", complete: false, reason: "pending", taskCount: 0, batchCount: 0, assessments: [], contradictions: [] };
     let answerValidationDiagnostics: string[] = [];
     let answerComplete = isResearchAnswerComplete(
       researchAnswer,
