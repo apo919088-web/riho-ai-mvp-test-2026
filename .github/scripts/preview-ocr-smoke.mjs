@@ -30,12 +30,22 @@ for (let attempt = 0; attempt < 60; attempt += 1) {
 }
 if (!previewUrl) throw new Error("Cloudflare Preview URL was not published for commit " + shortSha);
 
-const response = await fetch(previewUrl + "/api/ocr-self-test", {
-  method: "POST",
-  headers: { "x-riho-preview-debug": "enabled", accept: "application/json" },
-  signal: AbortSignal.timeout(120_000),
-});
-const body = await response.json().catch(() => ({}));
+let response;
+let body = {};
+for (let attempt = 0; attempt < 3; attempt += 1) {
+  response = await fetch(previewUrl + "/api/ocr-self-test", {
+    method: "POST",
+    headers: { "x-riho-preview-debug": "enabled", accept: "application/json" },
+    signal: AbortSignal.timeout(120_000),
+  });
+  body = await response.json().catch(() => ({}));
+  const rateLimited = response.status === 500 && typeof body.debug_error === "string" &&
+    /BROWSER_RUN_HTTP_429/u.test(body.debug_error);
+  if (!rateLimited || attempt === 2) break;
+  const retryAfter = Number(body.debug_error.match(/"retryAfter"\\s*:\\s*(\\d+)/u)?.[1] || 20);
+  console.log("Browser Run rate limited; retrying after " + retryAfter + " seconds.");
+  await new Promise(resolve => setTimeout(resolve, (retryAfter + 1) * 1000));
+}
 if (!response.ok) throw new Error("OCR smoke endpoint failed: HTTP " + response.status + " " + JSON.stringify(body));
 if (body.totalPages !== 1 || body.ocrPagesAttempted !== 1 || !body.recognizedRiho || body.recognizedTextLength < 3) {
   throw new Error("OCR runtime did not recognize the raster-only fixture: " + JSON.stringify(body));
