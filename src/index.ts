@@ -116,7 +116,7 @@ export default {
       if (request.headers.get("x-riho-preview-debug") !== "enabled") return jsonResponse({ error: "Not found" }, 404);
       const limited = await enforceRateLimit(request, env.RESEARCH_RATE_LIMITER);
       if (limited) return limited;
-      return handleOcrSelfTest(request, env);
+      return await handleOcrSelfTest(request, env);
     }
 
     if (url.pathname === "/api/pdf-reader") {
@@ -493,20 +493,46 @@ async function handleOcrSelfTest(request: Request, env: Env): Promise<Response> 
   if (!env.BROWSER) return jsonResponse({ error: "Browser Run is unavailable" }, 503);
   const fixtureUrl = new URL("/api/ocr-fixture.pdf", request.url).toString();
   const readerUrl = new URL("/api/pdf-reader?url=" + encodeURIComponent(fixtureUrl), request.url).toString();
-  const extracted = await extractOfficialPdfWithBrowserRun(env.BROWSER, readerUrl);
-  const page = extracted.pages.find(item => item.extractionMethod === "tesseract_ocr");
-  const recognizedText = page?.text || "";
-  return jsonResponse({
-    totalPages: extracted.totalPages,
-    ocrPagesAttempted: extracted.ocrPagesAttempted,
-    ocrPagesSucceeded: extracted.ocrPagesSucceeded,
-    ocrPagesLowConfidence: extracted.ocrPagesLowConfidence,
-    recognizedRiho: /\\bRIHO\\b/iu.test(recognizedText),
-    recognizedTextLength: recognizedText.length,
-    confidence: page?.ocrConfidence ?? null,
-    evidenceEligible: (page?.ocrConfidence ?? 0) >= 85,
-    unreadPages: extracted.unreadPages,
-  });
+  let sessionId: string | null = null;
+  try {
+    const code = "async ({ page }) => { await page.goto(" + JSON.stringify(readerUrl) +
+      ", { waitUntil: \\"domcontentloaded\\", timeout: 30000 }); await page.waitForFunction(() => Boolean(window.__rihoPdfResult && window.__rihoPdfResult.done === true), undefined, { timeout: 55000 }); return await page.evaluate(() => window.__rihoPdfResult); }";
+    const response = await env.BROWSER.script(code, { library: "playwright", timeout: 60000, keepAlive: 60000 });
+    sessionId = response.headers.get("cf-browser-session-id");
+    if (!response.ok) throw new Error("BROWSER_RUN_HTTP_" + response.status);
+    const wrapper = await response.json() as { success?: boolean; result?: unknown; errors?: Array<{ message?: string }> };
+    if (wrapper.success !== true || !wrapper.result || typeof wrapper.result !== "object") {
+      const reason = wrapper.errors?.map(item => item.message).filter(Boolean).join("; ");
+      throw new Error(reason || "OCR_BROWSER_RESULT_FAILED");
+    }
+    const result = wrapper.result as {
+      totalPages?: unknown; pages?: unknown; unreadPages?: unknown; error?: unknown;
+      ocrPagesAttempted?: unknown; ocrPagesSucceeded?: unknown; ocrPagesLowConfidence?: unknown; ocrFailure?: unknown;
+    };
+    if (typeof result.error === "string" && result.error) throw new Error("OCR_FIXTURE_PARSE_" + result.error);
+    if (!Array.isArray(result.pages)) throw new Error("OCR_FIXTURE_PAGES_MISSING");
+    const page = result.pages.find((item): item is Record<string, unknown> =>
+      Boolean(item && typeof item === "object" && (item as Record<string, unknown>).extractionMethod === "tesseract_ocr"));
+    const recognizedText = page && typeof page.text === "string" ? page.text : "";
+    const confidence = page && typeof page.ocrConfidence === "number" ? page.ocrConfidence : null;
+    return jsonResponse({
+      totalPages: result.totalPages,
+      ocrPagesAttempted: result.ocrPagesAttempted,
+      ocrPagesSucceeded: result.ocrPagesSucceeded,
+      ocrPagesLowConfidence: result.ocrPagesLowConfidence,
+      recognizedRiho: /\bRIHO\b/iu.test(recognizedText),
+      recognizedTextLength: recognizedText.length,
+      confidence,
+      evidenceEligible: confidence !== null && confidence >= 85,
+      unreadPages: result.unreadPages,
+      ocrFailure: typeof result.ocrFailure === "string" ? result.ocrFailure : null,
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? (error.name + ": " + error.message).slice(0,300) : "Unknown OCR smoke error";
+    return jsonResponse({ error: "OCR smoke test failed", debug_error: detail }, 500);
+  } finally {
+    if (sessionId && env.BROWSER.closeSession) await env.BROWSER.closeSession(sessionId).catch(() => undefined);
+  }
 }
 
 function handlePdfReaderPage(request: Request): Response {
