@@ -1,0 +1,64 @@
+name: RIHO research trust validation
+
+on:
+  # Live Preview acceptance is intentionally manual to prevent background AI
+  # requests from consuming the account's daily Workers AI allowance.
+  workflow_dispatch:
+    inputs:
+      preview_url:
+        description: Exact Cloudflare Preview URL for the tested commit
+        required: true
+        type: string
+      pdf_url:
+        description: Optional official HTTPS scanned PDF fixture URL
+        required: false
+        type: string
+      require_ocr:
+        description: Require at least one OCR page (only when pdf_url is supplied)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  unit-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run check
+
+  exact-preview-acceptance:
+    needs: unit-and-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Use the explicitly supplied exact-head Cloudflare Preview URL
+        id: preview
+        env:
+          SUPPLIED_PREVIEW_URL: ${{ inputs.preview_url }}
+        run: |
+          if ! [[ "$SUPPLIED_PREVIEW_URL" =~ ^https://[a-z0-9-]+-riho-ai-mvp-test-2026\.apo919088\.workers\.dev$ ]]; then
+            echo "::error::A valid exact RIHO Preview URL is required."
+            exit 1
+          fi
+          echo "preview_url=$SUPPLIED_PREVIEW_URL" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run explicitly requested Preview research and optional PDF OCR acceptance
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.preview_url }}
+          PDF_URL: ${{ inputs.pdf_url }}
+          REQUIRE_OCR: ${{ inputs.require_ocr }}
+        run: node scripts/research-trust-preview-acceptance.mjs
