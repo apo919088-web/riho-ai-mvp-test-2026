@@ -1,3 +1,4 @@
+import { compareSourceVersion } from "./source-versioning";
 import { DurableObject } from "cloudflare:workers";
 import { Lifecycle, type LifecycleJobContext, type LifecycleJobOutcome } from "agents/lifecycle";
 import type { Env } from "./types";
@@ -34,6 +35,9 @@ const VECTOR_ID_PATTERN = /^[a-zA-Z0-9_-]{16,100}$/;
 const VECTOR_NAMESPACE_PATTERN = /^[a-zA-Z0-9:_-]{1,80}$/;
 const VECTOR_SOURCE_ID_PATTERN = /^[a-zA-Z0-9:_-]{1,120}$/;
 const VECTOR_LANGUAGE_PATTERN = /^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/;
+const SOURCE_HASH_PATTERN = /^[a-f0-9]{64}$/i;
+const SOURCE_VERSION_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const MAX_SOURCE_VERSION_ROWS = 10_000;
 const VECTOR_SOURCE_TYPES = new Set(["research_source", "project_note", "agent_memory"]);
 
 export interface RihoVectorMetadata {
@@ -110,6 +114,17 @@ export class RihoAgentState extends DurableObject<Env> {
     this.ctx.storage.sql.exec(
       "CREATE INDEX IF NOT EXISTS idx_agent_vectors_namespace ON agent_vectors(namespace)",
     );
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS research_source_versions (
+        url_hash TEXT PRIMARY KEY,
+        content_hash TEXT NOT NULL,
+        first_seen_at INTEGER NOT NULL,
+        last_checked_at INTEGER NOT NULL,
+        last_changed_at INTEGER NOT NULL,
+        expires_at INTEGER NOT NULL
+      )
+    `);
+    this.ctx.storage.sql.exec("CREATE INDEX IF NOT EXISTS idx_research_source_versions_expiry ON research_source_versions(expires_at)");
     await this.scheduleNextExpiry();
   }
 
@@ -127,6 +142,50 @@ export class RihoAgentState extends DurableObject<Env> {
     // Rebuild HNSW from the surviving SQLite rows after removing expired namespaces.
     if (expiredTasks.length) this.vectorIndexPromise = undefined;
     await this.scheduleNextExpiry();
+  }
+
+  /** Persist only hashes and timestamps for public-source change detection; never source text or URLs. */
+  async recordSourceVersion(urlHash: string, contentHash: string, checkedAt = Date.now()): Promise<{
+    state: "first_seen" | "unchanged" | "changed";
+    firstSeenAt: number;
+    lastCheckedAt: number;
+    lastChangedAt: number;
+  } | { error: "INVALID_SOURCE_VERSION_METADATA" }> {
+    await this.lifecycle.start();
+    if (!SOURCE_HASH_PATTERN.test(urlHash) || !SOURCE_HASH_PATTERN.test(contentHash) ||
+        !Number.isSafeInteger(checkedAt) || checkedAt < 0) {
+      return { error: "INVALID_SOURCE_VERSION_METADATA" };
+    }
+    const now = checkedAt;
+    const expiresAt = now + SOURCE_VERSION_TTL_MS;
+    this.ctx.storage.sql.exec("DELETE FROM research_source_versions WHERE expires_at <= ?", now);
+    const previous = this.ctx.storage.sql.exec<{
+      content_hash: string; first_seen_at: number; last_checked_at: number; last_changed_at: number;
+    }>("SELECT content_hash, first_seen_at, last_checked_at, last_changed_at FROM research_source_versions WHERE url_hash = ?", urlHash.toLowerCase()).toArray()[0];
+    if (!previous) {
+      const count = this.ctx.storage.sql.exec<{ count: number }>("SELECT COUNT(*) AS count FROM research_source_versions").toArray()[0]?.count ?? 0;
+      if (count >= MAX_SOURCE_VERSION_ROWS) {
+        this.ctx.storage.sql.exec("DELETE FROM research_source_versions WHERE url_hash IN (SELECT url_hash FROM research_source_versions ORDER BY last_checked_at ASC LIMIT 100)");
+      }
+      this.ctx.storage.sql.exec(
+        "INSERT INTO research_source_versions (url_hash, content_hash, first_seen_at, last_checked_at, last_changed_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+        urlHash.toLowerCase(), contentHash.toLowerCase(), now, now, now, expiresAt,
+      );
+      return { state: "first_seen", firstSeenAt: now, lastCheckedAt: now, lastChangedAt: now };
+    }
+    const versionState = compareSourceVersion(previous.content_hash, contentHash);
+    const changed = versionState === "changed";
+    const lastChangedAt = changed ? now : previous.last_changed_at;
+    this.ctx.storage.sql.exec(
+      "UPDATE research_source_versions SET content_hash = ?, last_checked_at = ?, last_changed_at = ?, expires_at = ? WHERE url_hash = ?",
+      contentHash.toLowerCase(), now, lastChangedAt, expiresAt, urlHash.toLowerCase(),
+    );
+    return {
+      state: changed ? "changed" : "unchanged",
+      firstSeenAt: previous.first_seen_at,
+      lastCheckedAt: now,
+      lastChangedAt,
+    };
   }
 
   async createTask(

@@ -32,6 +32,19 @@ async function seedTasks(
 }
 
 describe("RIHO agent task state — Agents Lifecycle and real SQLite runtime", () => {
+
+  it("persists only bounded public source fingerprints and detects changed content", async () => {
+    const stub = newStub();
+    const urlHash = "b".repeat(64);
+    const first = await stub.recordSourceVersion(urlHash, "c".repeat(64), 1_800_000_000_000);
+    expect(first).toMatchObject({ state: "first_seen", firstSeenAt: 1_800_000_000_000 });
+    const unchanged = await stub.recordSourceVersion(urlHash, "c".repeat(64), 1_800_000_001_000);
+    expect(unchanged).toMatchObject({ state: "unchanged", firstSeenAt: 1_800_000_000_000, lastChangedAt: 1_800_000_000_000 });
+    const changed = await stub.recordSourceVersion(urlHash, "d".repeat(64), 1_800_000_002_000);
+    expect(changed).toMatchObject({ state: "changed", firstSeenAt: 1_800_000_000_000, lastChangedAt: 1_800_000_002_000 });
+    expect(await stub.recordSourceVersion("bad", "e".repeat(64))).toEqual({ error: "INVALID_SOURCE_VERSION_METADATA" });
+  });
+
   it("validates task IDs and SHA-256 fingerprints", async () => {
     const stub = newStub();
     expect(await stub.createTask("short", "research_quality", hash))

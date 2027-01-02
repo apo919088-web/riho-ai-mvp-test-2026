@@ -65,7 +65,7 @@ const payload = {
 
 const response = await fetch(previewUrl + "/api/research", {
   method: "POST",
-  headers: { "content-type": "application/json", accept: "application/json" },
+  headers: { "content-type": "application/json", accept: "application/json", "x-riho-preview-debug": "enabled" },
   body: JSON.stringify(payload),
   signal: AbortSignal.timeout(240_000),
 });
@@ -90,7 +90,7 @@ const extracted = sources.filter((source) =>
 const extractedSecondary = extracted.filter((source) => source.source_type === "secondary");
 const verifiedPdfSources = sources.filter((source) =>
   source.extraction_status === "extracted" &&
-  (/\\.pdf(?:$|[;?#])/iu.test(String(source.url || "")) || /pdf/iu.test(String(source.title || "")))
+  (/\.pdf(?:$|[;?#])/iu.test(String(source.url || "")) || /pdf/iu.test(String(source.title || "")))
 );
 const socialDomains = [
   "facebook.com", "instagram.com", "linkedin.com", "tiktok.com", "x.com",
@@ -130,6 +130,8 @@ const summary = {
     complete: quality.complete,
   },
   extraction: result.source_extraction || null,
+  publisher_independence: result.publisher_independence || null,
+  semantic_evidence_review: result.semantic_evidence_review || null,
   source_outcomes: sources.map((source) => ({
     url: source.url,
     host: (() => { try { return new URL(source.url).hostname; } catch { return "invalid-url"; } })(),
@@ -137,6 +139,13 @@ const summary = {
     source_type: source.source_type,
     extraction_status: source.extraction_status,
     extracted_chars: typeof source.extracted_content === "string" ? source.extracted_content.length : 0,
+    source_version_status: source.source_version_status,
+    freshness_status: source.freshness_status,
+    source_competence: source.source_competence,
+    ocr_page_confidence: source.pdf_ocr_page_confidence || {},
+    ocr_pages_attempted: source.pdf_ocr_pages_attempted || 0,
+    ocr_pages_succeeded: source.pdf_ocr_pages_succeeded || 0,
+    ocr_pages_low_confidence: source.pdf_ocr_pages_low_confidence || 0,
   })),
 };
 console.log(JSON.stringify(summary, null, 2));
@@ -174,6 +183,16 @@ if (result.source_extraction?.pdf_pages_require_page_reader > 0 && result.comple
 }
 if (quality.complete !== true || quality.verified < 1) {
   throw new Error("The generic research full-text source-coverage gate did not pass");
+}
+if (!result.semantic_evidence_review || result.semantic_evidence_review.status !== "passed" ||
+    !Array.isArray(result.semantic_evidence_review.assessments) || result.semantic_evidence_review.assessments.length < 1) {
+  throw new Error("Semantic claim-to-passage review did not pass: " + JSON.stringify(result.semantic_evidence_review || null));
+}
+if (result.publisher_independence?.independentPairs !== 0) {
+  throw new Error("Publisher independence was asserted without verified ownership/lineage metadata");
+}
+if (extracted.some((source) => source.source_version_status === "revalidation_unavailable")) {
+  throw new Error("Persistent source-version revalidation was unavailable for an extracted source");
 }
 // A source-coverage pass is not the same as a complete, validated answer.
 // The live acceptance test must fail on any incomplete report, and surface
