@@ -372,7 +372,7 @@ userInput.addEventListener("keydown", function (event) {
 });
 
 sendButton.addEventListener("click", sendMessage);
-researchButton.title = "Web’de araştır. Açık araştırma istekleri Gönder düğmesiyle de otomatik araştırılır.";
+researchButton.title = "Yalnızca bu düğme web araştırmasını başlatır. Gönder normal sohbeti çalıştırır.";
 researchButton.addEventListener("click", researchWeb);
 
 loadAssistantWorkspace();
@@ -878,28 +878,12 @@ async function readPdfSource(source, query, button, options = {}) {
   }
 }
 
-function shouldAutoResearch(message) {
-  const normalized = String(message || "").toLocaleLowerCase("tr-TR")
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .replace(/ı/g, "i");
-  // Explicit research verbs/commands must use the web-research pipeline even
-  // when the user presses the ordinary Send button or Enter on mobile.
-  const explicitResearch = /\b(?:arastir|arastirma yap|webde ara|web'de ara|internette ara|kaynaklari tara|kaynaklari incele|guncel kaynaklari bul|look up|research|search the web|browse the web|find current sources)\b/u.test(normalized);
-  // Requests to read/analyse an official PDF or specification are research
-  // tasks too; route them through source discovery instead of ordinary chat.
-  const documentResearch = /\b(?:pdf|sartname|ek-1|ek 1|belge|dokuman)\b/u.test(normalized) &&
-    /\b(?:oku|okum|incele|analiz|cikar|sayfa|tara|read|review|analyse|analyze|extract)\b/u.test(normalized);
-  return explicitResearch || documentResearch;
-}
+// Research is an explicit user-selected action. Ordinary Send never
+// changes modes based on words found in the message.
 
 async function sendMessage() {
   const message = userInput.value.trim();
   if (!message || isProcessing) return;
-  if (shouldAutoResearch(message)) {
-    return researchWeb();
-  }
-
   isProcessing = true;
   userInput.disabled = true;
   sendButton.disabled = true;
