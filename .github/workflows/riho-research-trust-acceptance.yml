@@ -1,0 +1,33 @@
+name: RIHO research trust acceptance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/riho-research-trust-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  exact-preview-acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the exact PR #49 source under test
+        uses: actions/checkout@v4
+        with:
+          ref: c90996726ee488027179078b2ba9bdb604d35863
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm audit --audit-level=high
+      - run: npm run check
+      - name: Run research and scanned-PDF OCR acceptance against exact Preview
+        env:
+          PREVIEW_URL: https://b8d33e43-riho-ai-mvp-test-2026.apo919088.workers.dev
+          PDF_URL: https://www.devletarsivleri.gov.tr/cdn?fileId=198
+          REQUIRE_OCR: "true"
+        run: node scripts/research-trust-preview-acceptance.mjs
